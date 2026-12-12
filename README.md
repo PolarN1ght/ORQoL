@@ -231,6 +231,7 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-25.0.2'   # 换成你的 JDK 25 路�
 ## 关于本仓库
 
 - **只开源源码，不分发成品 jar**。想用就自己编译：`.\gradlew.bat build`。
+- 成品 jar发布在QQ群【Originrealms起源领域互助群】：721332884
 - 作者不保证这里的代码与作者本机运行的版本随时同步；README 与代码不一致时，**以代码为准**。
 - 这是给 Origin Realms 用的客户端 mod，不保证适配其它服务器、其它 Minecraft 版本或其它加载器；`docs/` 是开发过程的取证与坑位记录，会滞后于代码（尤其 `docs/功能对照.md` 已过时）。
 
