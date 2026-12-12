@@ -1,0 +1,15 @@
+{
+  "key.orqol.config": "打开 OR+ 设置",
+  "key.category.orqol.main": "[起源增强] OR+",
+  "key.orqol.navigator": "打开服务器导航",
+  "key.orqol.gesture": "打开动作菜单",
+  "key.orqol.spawn": "执行 /spawn",
+  "key.orqol.realm": "执行 /realm tp",
+  "key.orqol.lang": "汉化开关",
+  "key.orqol.scan": "立即扫描物品文本",
+  "key.orqol.dump": "导出词表文件",
+  "modmenu.nameTranslation.orqol": "[起源增强] OR+ Fabric 26.3",
+  "key.orqol.streak": "每日獾提交材料清单开关",
+  "key.orqol.protect": "可疑方块防护开关",
+  "key.orqol.music_menu": "打开乐谱导入菜单"
+}

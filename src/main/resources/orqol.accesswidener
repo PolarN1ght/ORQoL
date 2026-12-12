@@ -1,0 +1,30 @@
+accessWidener v1 official
+accessible method net/minecraft/client/renderer/entity/LivingEntityRenderer addLayer (Lnet/minecraft/client/renderer/entity/layers/RenderLayer;)Z
+accessible method net/minecraft/client/gui/screens/inventory/InventoryScreen getRecipeBookButtonPosition ()Lnet/minecraft/client/gui/navigation/ScreenPosition;
+accessible method net/minecraft/client/gui/screens/Screen addRenderableWidget (Lnet/minecraft/client/gui/components/events/GuiEventListener;)Lnet/minecraft/client/gui/components/events/GuiEventListener;
+accessible method net/minecraft/world/entity/Display$TextDisplay getText ()Lnet/minecraft/network/chat/Component;
+accessible method net/minecraft/world/entity/Display$TextDisplay setText (Lnet/minecraft/network/chat/Component;)V
+# 服务端动作系统：把 item_display 的头颅改画成身体部件时，需要读取物品渲染状态里的
+# 显示上下文、图层与物品变换。
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState displayContext Lnet/minecraft/world/item/ItemDisplayContext;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState activeLayerCount I
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState layers [Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState itemTransform Lnet/minecraft/client/resources/model/cuboid/ItemTransform;
+# 漆面兼容：需要读图层渲染状态里的 tint / 渲染类型 / 图元，并应用物品变换。
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState tintLayers Lit/unimi/dsi/fastutil/ints/IntList;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState foilType Lnet/minecraft/client/renderer/item/ItemStackRenderState$FoilType;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState specialRenderer Lnet/minecraft/client/renderer/special/SpecialModelRenderer;
+accessible field net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState quads Lnet/minecraft/client/resources/model/geometry/ItemQuads;
+accessible method net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState applyTransform (Lcom/mojang/blaze3d/vertex/PoseStack$Pose;)V
+# 界面标题带：容器界面的面板顶边与标题行坐标（标题/头部保持英文，见 Lang.inTitleBand）。
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen topPos I
+accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScreen titleLabelY I
+# 世界悬停面板（Origin Realms 直接塞进 GUI 渲染状态的那种「逐字母夹定位字形」排版图）：
+# 需要读取/重建 GuiTextRenderState 的文本、坐标、颜色与阴影。
+accessible field net/minecraft/client/renderer/state/gui/GuiTextRenderState text Lnet/minecraft/util/FormattedCharSequence;
+accessible field net/minecraft/client/renderer/state/gui/GuiTextRenderState x I
+accessible field net/minecraft/client/renderer/state/gui/GuiTextRenderState y I
+accessible field net/minecraft/client/renderer/state/gui/GuiTextRenderState color I
+accessible field net/minecraft/client/renderer/state/gui/GuiTextRenderState backgroundColor I
+accessible field net/minecraft/client/renderer/state/gui/GuiTextRenderState dropShadow Z
+accessible field net/minecraft/client/renderer/state/gui/GuiTextRenderState includeEmpty Z

@@ -1,0 +1,35 @@
+# 只在物品 tooltip 里生效的条目（每行一个英文键，# 开头为注释）。
+#
+# 这些是装扮 / 宠物 / 漆面 / 画作这类**专有名词**。它们单独出现时和玩家名长得一模一样
+# （Charlotte、Raggedy 都是常见英文名），如果走通用路径，领域玩家列表、聊天、名牌里的
+# 玩家名也会被翻掉。所以只在 ItemStack 的 tooltip 行里查这张表，其它绘制一律按原文。
+Charlotte
+Raggedy
+Robodroid
+I-Beam
+Drill Excavator
+Fisherman Hat
+Globe Balloon
+Look Gesture
+Bubble Finish
+Chrome Finish
+Floral Finish
+Galaxy Finish
+Glitch Finish
+Gold Finish
+Iridescent Finish
+Matrix Finish
+Molten Finish
+Rainbow Finish
+Void Finish
+Starry Night
+The Ender Dragon
+The Outsider
+Twisted Titan
+Retro Bit
+Steampunk Sailor
+April Fools Exclusive
+Exclusive Bundle
+Herald Crown (Wings)
+Lovely Kitty Backpack (Love)
+Lovely Kitty Balloon (Lucky)

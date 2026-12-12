@@ -1,0 +1,14 @@
+{
+  "key.category.orqol.main": "OR+",
+  "key.orqol.navigator": "Open server navigator",
+  "key.orqol.gesture": "Open gesture menu",
+  "key.orqol.spawn": "Server command: spawn",
+  "key.orqol.realm": "Server command: realm tp",
+  "key.orqol.lang": "Toggle Chinese",
+  "key.orqol.scan": "Scan item texts now",
+  "key.orqol.dump": "Write translation harvest",
+  "modmenu.nameTranslation.orqol": "[起源增强] OR+ Fabric 26.3",
+  "key.orqol.streak": "Toggle streak task HUD",
+  "key.orqol.protect": "Toggle suspicious block protection",
+  "key.orqol.music_menu": "Open sheet import menu"
+}

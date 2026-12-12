@@ -1,0 +1,47 @@
+# ---------- 构建产物 ----------
+build/
+dist/
+.gradle/
+*.log
+!docs/*.log
+
+# ---------- 本地工具 / 缓存 ----------
+tools/gradle-9.8.2/
+tools/gradle-9.8.2-bin.zip
+tools/__pycache__/
+tools/tmp/
+tools/mc/
+tools/fapi/
+tools/nested/
+tools/vanilla/
+tools/orp/
+
+# ---------- 反编译参考 / 临时目录 ----------
+dec/
+dec26/
+dec26b/
+dec26c/
+dec26d/
+dec26e/
+tmp-agent/
+tmp-curjar/
+tmp-font/
+tmp-oldjar/
+tmp-serverpack/
+tmp-dec-statue/
+tmp_session_origin.jsonl
+backup/
+logs/
+test-music/
+pack/
+
+# ---------- 依赖 jar：libs 下的必须保留（见 libs/README.md） ----------
+!libs/*.jar
+!libs/fabric-api-nested/*.jar
+
+# ---------- 系统 / IDE ----------
+.idea/
+*.iml
+.vscode/
+Thumbs.db
+desktop.ini

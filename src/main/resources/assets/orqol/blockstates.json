@@ -1,0 +1,22 @@
+{
+  "originrealms:maple_log": {
+    "instrument": "BANJO",
+    "note": 1,
+    "powered": true
+  },
+  "originrealms:wisteria_log": {
+    "instrument": "BANJO",
+    "note": 13,
+    "powered": true
+  },
+  "originrealms:palm_crown": {
+    "instrument": "PLING",
+    "note": 23,
+    "powered": false
+  },
+  "originrealms:packed_dirt": {
+    "instrument": "BASS",
+    "note": 15,
+    "powered": false
+  }
+}

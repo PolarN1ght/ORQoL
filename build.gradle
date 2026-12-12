@@ -1,0 +1,173 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+loom {
+	accessWidenerPath = file("src/main/resources/orqol.accesswidener")
+}
+
+base {
+	archivesName = "OR+"
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	// Local copy of Fabric API, split into its nested module jars (avoids slow network resolution).
+	implementation files("libs/fabric-api-0.165.0+26.3.jar")
+	implementation fileTree(dir: "libs/fabric-api-nested", include: ["*.jar"])
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+	it.options.encoding = 'UTF-8'
+}
+
+// Plain-Java logic checks (no JUnit needed).
+tasks.named('test') {
+	enabled = false
+}
+
+tasks.register('logicTest', JavaExec) {
+	dependsOn 'testClasses', 'processResources'
+	// The layout maths and the bundled tint pin list deliberately have no Minecraft imports; the
+	// resource directory is on the classpath because the pin list ships as a jar resource.
+	classpath = files(sourceSets.test.output, sourceSets.main.output, sourceSets.main.output.resourcesDir)
+	mainClass = 'com.orqol.LogicSelfTest'
+}
+
+tasks.register('protocolTest', JavaExec) {
+	dependsOn 'testClasses'
+	// Needs the Minecraft classes (friendly byte buffers) but no game runtime.
+	classpath = files(sourceSets.test.output, sourceSets.main.output, configurations.compileClasspath)
+	mainClass = 'com.orqol.ProtocolSelfTest'
+}
+
+tasks.register('blocksTest', JavaExec) {
+	dependsOn 'testClasses', 'processResources'
+	// Needs Minecraft registries plus the bundled block list from processResources.
+	classpath = files(sourceSets.test.output, sourceSets.main.output,
+		sourceSets.main.output.resourcesDir, configurations.compileClasspath)
+	mainClass = 'com.orqol.BlocksSelfTest'
+}
+
+tasks.register('bootsTest', JavaExec) {
+	dependsOn 'testClasses'
+	// Needs Minecraft item/component classes and the item registry.
+	classpath = files(sourceSets.test.output, sourceSets.main.output, configurations.compileClasspath)
+	mainClass = 'com.orqol.BootsDataSelfTest'
+}
+
+tasks.register('payloadTest', JavaExec) {
+	dependsOn 'testClasses'
+	// Decodes a captured server payload with the real 26.3 item/component codecs.
+	classpath = files(sourceSets.test.output, sourceSets.main.output, configurations.compileClasspath)
+	mainClass = 'com.orqol.PayloadProbe'
+	workingDir = projectDir
+}
+
+tasks.register('musicTest', JavaExec) {
+	dependsOn 'testClasses'
+	// SheetLines parsing/comparison only: deliberately free of Minecraft classes.
+	classpath = files(sourceSets.test.output, sourceSets.main.output)
+	mainClass = 'com.orqol.MusicSheetSelfTest'
+}
+
+tasks.register('langTest', JavaExec) {
+	dependsOn 'testClasses', 'processResources'
+	// Needs Minecraft's Component classes but no game runtime.
+	classpath = files(sourceSets.test.output, sourceSets.main.output,
+		sourceSets.main.output.resourcesDir, configurations.compileClasspath)
+	mainClass = 'com.orqol.LangSelfTest'
+}
+
+tasks.register('overlayTest', JavaExec) {
+	dependsOn 'testClasses', 'processResources'
+	// 渲染层纯逻辑（间距/分段/命令网址判定）：需要 Minecraft 的 Component/Style 类，但不需要游戏运行时。
+	classpath = files(sourceSets.test.output, sourceSets.main.output,
+		sourceSets.main.output.resourcesDir, configurations.compileClasspath)
+	mainClass = 'com.orqol.OverlaySelfTest'
+}
+tasks.register('commandTest', JavaExec) {
+	dependsOn 'testClasses'
+	// Brigadier ships with Minecraft; no game runtime needed.
+	classpath = files(sourceSets.test.output, sourceSets.main.output, configurations.compileClasspath)
+	mainClass = 'com.orqol.command.CommandSelfTest'
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// ---------------------------------------------------------------------------
+// Release packaging
+//
+// The mod carries diagnostic commands (uidebug, tooltip, blockstates, dump, ...). They are the
+// tools used to match the server's interface and are removed from the build handed to other people.
+// One source tree, two jars: the release jar carries orqol-build.properties with release=true, and
+// com.orqol.BuildInfo stops registering those commands entirely (tab completion does not know them
+// either). `friendPack` then bundles that jar with a short install note.
+// ---------------------------------------------------------------------------
+
+def releaseProperties = layout.buildDirectory.file("release/orqol-build.properties")
+
+tasks.register("writeReleaseProperties") {
+	def output = releaseProperties
+	outputs.file(output)
+	doLast {
+		def file = output.get().asFile
+		file.parentFile.mkdirs()
+		file.text = "# Release build: the diagnostic commands are not registered (com.orqol.BuildInfo).\nrelease=true\n"
+	}
+}
+
+tasks.register("releaseJar", Jar) {
+	dependsOn tasks.named("jar"), tasks.named("writeReleaseProperties")
+	archiveClassifier = "release"
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+	from({ zipTree(tasks.named("jar").get().archiveFile.get().asFile) }) {
+		exclude "orqol-build.properties"
+		exclude "META-INF/MANIFEST.MF"
+	}
+	from(releaseProperties)
+}
+
+tasks.register("friendPack", Zip) {
+	dependsOn "releaseJar"
+	archiveFileName = "OR+_${project.version}_fabric-26.3.zip"
+	destinationDirectory = layout.buildDirectory.dir("dist")
+	from(tasks.releaseJar) {
+		rename { "OR+_${project.version}_fabric-26.3.jar" }
+	}
+	from("tools/friend-readme.txt") {
+		expand "version": project.version
+	}
+}
+
+dependencies {
+	// REI is optional at runtime; only the plugin class in com.orqol.rei references it, and that class
+	// is loaded by REI's own "rei_client" entrypoint. Compiling against the installed jar keeps the
+	// build offline.
+	compileOnly files("libs/roughlyenoughitems-26.3.824.jar")
+}
+
+dependencies {
+	// REI's widget API uses me.shedaniel.math (Point/Rectangle), which ships inside Cloth Config; both
+	// are optional at runtime and only the com.orqol.rei category needs them at compile time.
+	compileOnly files("libs/cloth-config-fabric-26.3.159.jar")
+}
+dependencies {
+	// me.shedaniel.math (Point/Rectangle) is a jar-in-jar of Cloth Config ("basic-math"); the REI widget
+	// API uses it in signatures, so it is needed to compile the category.
+	compileOnly files("libs/shedaniel-math.jar")
+}

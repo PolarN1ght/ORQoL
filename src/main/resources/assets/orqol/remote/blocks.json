@@ -1,0 +1,12 @@
+{
+  "blocks": {
+    "plant_box": {
+      "intractable": true,
+      "state": {
+        "instrument": "BANJO",
+        "note": 12,
+        "powered": false
+      }
+    }
+  }
+}
