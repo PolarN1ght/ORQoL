@@ -44,7 +44,7 @@ public abstract class OutboundSendMixin {
 		boolean dm = com.orqol.chat.ChatChannels.enabled()
 			&& com.orqol.chat.ChatChannels.hasDmTarget() && !message.startsWith("/");
 		com.orqol.config.OrqolConfig config = com.orqol.config.OrqolConfig.get();
-		boolean translate = config != null && config.langEnabled && config.chatAiEnabled
+		boolean translate = config != null && config.translationEnabled()
 			&& containsCjk(message) && ChatAi.canOutbound();
 		if (!translate) {
 			if (dm) {

@@ -4,10 +4,12 @@ import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.PoseStack.Pose;
+import com.mojang.math.Axis;
 import com.orqol.config.OrqolConfig;
 import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.Projection;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState.LayerRenderState;
@@ -43,8 +45,11 @@ import java.util.Map;
 public final class FinishRenderHelper {
 	private static final int[] NO_TINTS = new int[0];
 	private static final int MAX_FAILURES = 20;
+	/** 服务端 finish 16（finishBubble）读取 per-quad 的 faceUV；它必须逐面烘焙。 */
+	private static final int FACE_UV_FINISH_ID = 16;
 
 	private static int failures;
+	private static boolean facePathLogged;
 
 	private FinishRenderHelper() {
 	}
@@ -52,12 +57,24 @@ public final class FinishRenderHelper {
 	/** @return true 表示已完全接管这次提交，调用方应取消原渲染。 */
 	public static boolean submitWithCompatibility(ItemStackRenderState state, PoseStack poseStack,
 			SubmitNodeCollector collector, int packedLight, int packedOverlay, int outlineColor) {
-		if (!shouldHandle() || failures >= MAX_FAILURES) {
+		if (failures >= MAX_FAILURES || !shouldHandleBase()) {
+			return false;
+		}
+		FinishMarker[][] markersByLayer;
+		try {
+			markersByLayer = scanFinishMarkers(state);
+		} catch (Throwable t) {
+			failFail(t);
+			return false;
+		}
+		// 没有漆面的物品占绝大多数：先做零分配的 tint 扫描，再查光影状态；
+		// 避免每件物品都走两次 Iris 反射（旧顺序）。
+		if (markersByLayer == null || !shadersCanTakeOver()) {
 			return false;
 		}
 		List<PendingLayer> pending;
 		try {
-			pending = plan(state, poseStack, packedLight, packedOverlay);
+			pending = plan(state, poseStack, packedLight, packedOverlay, markersByLayer);
 		} catch (Throwable t) {
 			failFail(t);
 			return false;
@@ -87,31 +104,14 @@ public final class FinishRenderHelper {
 	 * @return 待提交的图层列表；返回 null 表示本件物品不该由这里接管（走原路径）。
 	 */
 	private static List<PendingLayer> plan(ItemStackRenderState state, PoseStack poseStack,
-			int packedLight, int packedOverlay) {
+			int packedLight, int packedOverlay, FinishMarker[][] markersByLayer) {
 		LayerRenderState[] layers = state.layers;
 		int activeLayers = state.activeLayerCount;
-		if (activeLayers <= 0) {
-			return null;
-		}
-		FinishMarker[][] markersByLayer = null;
-		for (int i = 0; i < activeLayers; i++) {
-			// 绝大多数物品根本没有漆面标记：先零分配扫一遍 tint 值，
-			// 不命中就直接跳过（旧写法每次都 toIntArray + new 标记数组，主城每秒 9 万次提交）。
-			if (!hasFinishMarker(layers[i])) {
-				continue;
-			}
-			FinishMarker[] markers = collectFinishMarkers(tintsOf(layers[i]));
-			if (markers != null) {
-				if (markersByLayer == null) {
-					markersByLayer = new FinishMarker[activeLayers][];
-				}
-				markersByLayer[i] = markers;
-			}
-		}
-		if (markersByLayer == null) {
+		if (activeLayers <= 0 || markersByLayer == null) {
 			return null;
 		}
 		List<PendingLayer> pending = new ArrayList<>();
+		boolean perspective = RenderSystem.getProjectionType() == ProjectionType.PERSPECTIVE;
 		for (int i = 0; i < activeLayers; i++) {
 			LayerRenderState layer = layers[i];
 			List<BakedQuad> quads = layer.quads.all();
@@ -145,19 +145,79 @@ public final class FinishRenderHelper {
 					sanitizedTints[marker.tintIndex()] = -1;
 				}
 			}
+			Pose layerPose = null;
+			Matrix4f layerModelView = null;
+			Matrix4f layerViewMatrix = null;
+			Matrix4f viewProjection = null;
 			for (Map.Entry<FinishGroupKey, List<BakedQuad>> entry : finishQuads.entrySet()) {
 				FinishGroupKey group = entry.getKey();
+				int finishId = group.marker().finishId();
 				// 烘焙参数走普通 uniform 缓冲 + writeToBuffer，不再等 fence，
 				// 因此 GUI/HUD 与世界都可以当场烘焙，不需要延迟登记。
 				FinishTextureCache.AtlasSample sample = FinishTextureCache.INSTANCE.resolveAnimated(
-					group.sprite(), group.marker().finishId(), 0.0F);
+					group.sprite(), finishId, 0.0F);
 				if (sample == null) {
 					// 烘焙失败（GUI 阶段不允许等 fence）：整件退回原版路径。
 					// 不能把漆面面挪进「基础面」——整件都是漆面面时那样会提交 0 个面，
 					// 外层又因「已接管」取消原版绘制，结果物品直接消失。
 					return null;
 				}
-				List<BakedQuad> baked = rewriteToAtlas(entry.getValue(), sample);
+				List<BakedQuad> quadsInGroup = entry.getValue();
+				boolean viewPath = perspective && isViewDependentFinish(finishId);
+				if (viewPath && viewProjection == null) {
+					viewProjection = currentViewProjection(state.displayContext);
+				}
+				if (viewPath && viewProjection == null) {
+					viewPath = false;
+				}
+				List<BakedQuad> baked;
+				if (viewPath || finishId == FACE_UV_FINISH_ID) {
+					if (viewPath && layerViewMatrix == null) {
+						layerPose = poseStack.last().copy();
+						layer.applyTransform(layerPose);
+						layerModelView = RenderSystem.getModelViewMatrixCopy();
+						layerViewMatrix = new Matrix4f(layerModelView).mul(layerPose.pose());
+					}
+					baked = new ArrayList<>(quadsInGroup.size());
+					int faceCount = 0;
+					for (BakedQuad quad : quadsInGroup) {
+						FinishFace face = FinishFace.from(quad);
+						FinishTextureCache.AtlasSample faceSample = null;
+						if (face != null) {
+							if (viewPath) {
+								Vector3f normal = layerPose.transformNormal(
+									quad.direction().getUnitVec3f(), new Vector3f());
+								FinishView view = FinishView.from(quad, layerViewMatrix, layerModelView,
+									viewProjection, normal);
+								if (view != null) {
+									faceSample = FinishTextureCache.INSTANCE.resolveView(
+										group.sprite(), finishId, face, view);
+								}
+							}
+							// 视角槽位不可用（图集满/几何退化）时，finish 16 仍退回已验收的静态逐面槽位。
+							if (faceSample == null && finishId == FACE_UV_FINISH_ID) {
+								faceSample = FinishTextureCache.INSTANCE.resolveAnimated(
+									group.sprite(), finishId, face, 0.0F);
+							}
+						}
+						if (faceSample != null) {
+							baked.add(rewriteQuadUvToAtlas(quad, faceSample, face));
+							faceCount++;
+						} else {
+							// 面数据退化或图集已满：保留整张贴图的旧近似，至少仍能正常显示。
+							baked.add(rewriteQuadUvToAtlas(quad, sample, null));
+						}
+					}
+					if (!facePathLogged && finishId == FACE_UV_FINISH_ID) {
+						facePathLogged = true;
+						com.orqol.OrQol.LOGGER.info(
+							"[ORQoL] 漆面逐面兼容启用：{} finish={}（{} 个面，{} 个逐面）",
+							group.sprite().contents().name(), finishId,
+							quadsInGroup.size(), faceCount);
+					}
+				} else {
+					baked = rewriteToAtlas(quadsInGroup, sample);
+				}
 				int light = group.marker().emissive() ? 15728880 : packedLight;
 				pending.add(new PendingLayer(layer, light, packedOverlay, NO_TINTS, baked));
 			}
@@ -231,15 +291,47 @@ public final class FinishRenderHelper {
 		return markers;
 	}
 
+	/** 预扫描所有活动图层的漆面标记；没有漆面时返回 null（不分配标记数组）。 */
+	private static FinishMarker[][] scanFinishMarkers(ItemStackRenderState state) {
+		LayerRenderState[] layers = state.layers;
+		int activeLayers = state.activeLayerCount;
+		if (activeLayers <= 0) {
+			return null;
+		}
+		FinishMarker[][] markersByLayer = null;
+		for (int i = 0; i < activeLayers; i++) {
+			if (!hasFinishMarker(layers[i])) {
+				continue;
+			}
+			FinishMarker[] markers = collectFinishMarkers(tintsOf(layers[i]));
+			if (markers != null) {
+				if (markersByLayer == null) {
+					markersByLayer = new FinishMarker[activeLayers][];
+				}
+				markersByLayer[i] = markers;
+			}
+		}
+		return markersByLayer;
+	}
+
 	private static BakedQuad rewriteQuadUvToAtlas(BakedQuad quad, FinishTextureCache.AtlasSample sample) {
+		return rewriteQuadUvToAtlas(quad, sample, null);
+	}
+
+	/**
+	 * 把面重写到槽位。{@code face} 非空表示 sample 只对应这个面的 UV 子矩形，需要先把四边形
+	 * 的精灵局部 UV 变换到面内坐标；为空时 sample 对应整张精灵，保持原逻辑。
+	 */
+	private static BakedQuad rewriteQuadUvToAtlas(BakedQuad quad, FinishTextureCache.AtlasSample sample,
+			FinishFace face) {
 		MaterialInfo material = quad.materialInfo();
 		TextureAtlasSprite sprite = material.sprite();
 		float uRange = Math.max(1.0E-6F, sprite.getU1() - sprite.getU0());
 		float vRange = Math.max(1.0E-6F, sprite.getV1() - sprite.getV0());
-		long uv0 = remapUv(quad.packedUV0(), sprite, uRange, vRange, sample);
-		long uv1 = remapUv(quad.packedUV1(), sprite, uRange, vRange, sample);
-		long uv2 = remapUv(quad.packedUV2(), sprite, uRange, vRange, sample);
-		long uv3 = remapUv(quad.packedUV3(), sprite, uRange, vRange, sample);
+		long uv0 = remapUv(quad.packedUV0(), sprite, uRange, vRange, sample, face);
+		long uv1 = remapUv(quad.packedUV1(), sprite, uRange, vRange, sample, face);
+		long uv2 = remapUv(quad.packedUV2(), sprite, uRange, vRange, sample, face);
+		long uv3 = remapUv(quad.packedUV3(), sprite, uRange, vRange, sample, face);
 		return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
 			uv0, uv1, uv2, uv3, quad.direction(), finishMaterial(material, sample.texture()));
 	}
@@ -253,19 +345,113 @@ public final class FinishRenderHelper {
 
 	private static long remapUv(long packedUv, TextureAtlasSprite sprite, float uRange, float vRange,
 			FinishTextureCache.AtlasSample sample) {
+		return remapUv(packedUv, sprite, uRange, vRange, sample, null);
+	}
+
+	private static long remapUv(long packedUv, TextureAtlasSprite sprite, float uRange, float vRange,
+			FinishTextureCache.AtlasSample sample, FinishFace face) {
 		float u = UVPair.unpackU(packedUv);
 		float v = UVPair.unpackV(packedUv);
 		float localU = Mth.clamp((u - sprite.getU0()) / uRange, 0.0F, 1.0F);
 		float localV = Mth.clamp((v - sprite.getV0()) / vRange, 0.0F, 1.0F);
+		if (face != null) {
+			localU = Mth.clamp((localU - face.u0()) / Math.max(1.0E-6F, face.uSpan()), 0.0F, 1.0F);
+			localV = Mth.clamp((localV - face.v0()) / Math.max(1.0E-6F, face.vSpan()), 0.0F, 1.0F);
+		}
 		return UVPair.pack(Mth.lerp(localU, sample.u0(), sample.u1()), Mth.lerp(localV, sample.v0(), sample.v1()));
 	}
 
-	private static boolean shouldHandle() {
-		// 贵的放最后：每秒十万次提交，光影没开时根本不需要查服务器门控。
+	private static boolean shouldHandleBase() {
+		// 不依赖光影的廉价门控；光影反射留到确认有漆面之后再查。
 		return OrqolConfig.get().finishCompatibility
-			&& ExternalShaderPipeline.isActive()
-			&& !ExternalShaderPipeline.isShadowPass()
 			&& com.orqol.blocks.OrqolGate.isOriginRealms();
+	}
+
+	private static boolean shadersCanTakeOver() {
+		return ExternalShaderPipeline.isActive() && !ExternalShaderPipeline.isShadowPass();
+	}
+
+	/**
+	 * 服务端 finishes.glsl（2026-12-21 的 d7e7ccad 资源包）里显式读取视线相关数据的 finish：
+	 * 8 = finishChrome、11 = finishCrate、12 = finishPearl（虹彩）、14 = finishSnow、
+	 * 15 = finishSoap、16 = finishBubble。其余 finish 只依赖 UV / GameTime，不重新逐面烘焙。
+	 * 其中 8/12/14 经 normalDir / normalDirSnow 读 normal 和 ModelViewMat；11 直接读 normal；
+	 * 15/16 读 viewPos（soapSurface 还看 ProjMat）。
+	 */
+	private static boolean isViewDependentFinish(int finishId) {
+		return switch (finishId) {
+			case 8, 11, 12, 14, 15, 16 -> true;
+			default -> false;
+		};
+	}
+
+	/**
+	 * 当前物品提交阶段，服务端 item.vsh 真正会使用的投影矩阵（CPU 侧副本）。
+	 *
+	 * <p>世界透视：以 cameraState.projectionMatrix 为底，复刻 GameRenderer.renderLevel 的
+	 * bobHurt / bobView 与传送门/反胃旋转；手持第一人称：按 GameRenderer.render3dHud 的同一组
+	 * 参数重建 hudProjection（它不走 level projection）。这样算出的
+	 * {@code ProjMat * ModelViewMat * Normal} 才能和原版 item.vsh 对上。
+	 */
+	private static Matrix4f currentViewProjection(ItemDisplayContext displayContext) {
+		var minecraft = Minecraft.getInstance();
+		var gameState = minecraft.gameRenderer.gameRenderState();
+		var cameraState = gameState.levelRenderState.cameraRenderState;
+		if (cameraState == null) {
+			return null;
+		}
+		if (displayContext.firstPerson()) {
+			Projection hudProjection = new Projection();
+			hudProjection.setupPerspective(0.05F, cameraState.depthFar, cameraState.hudFov,
+				gameState.windowRenderState.width, gameState.windowRenderState.height);
+			return hudProjection.getMatrix(new Matrix4f());
+		}
+		Matrix4f projection = new Matrix4f(cameraState.projectionMatrix);
+		PoseStack bobStack = new PoseStack();
+		var entity = cameraState.entityRenderState;
+		if (entity.isLiving) {
+			float hurt = entity.hurtTime;
+			if (entity.isDeadOrDying) {
+				float duration = Math.min(entity.deathTime, 20.0F);
+				bobStack.rotateDegrees(Axis.ZP, 40.0F - 8000.0F / (duration + 200.0F));
+			}
+			if (!(hurt < 0.0F)) {
+				hurt /= entity.hurtDuration;
+				hurt = Mth.sin(hurt * hurt * hurt * hurt * (float) Math.PI);
+				float hurtDir = entity.hurtDir;
+				bobStack.rotateDegrees(Axis.YP, -hurtDir);
+				float tiltAmount = (float)(-hurt * 14.0
+					* gameState.optionsRenderState.damageTiltStrength);
+				bobStack.rotateDegrees(Axis.ZP, tiltAmount);
+				bobStack.rotateDegrees(Axis.YP, hurtDir);
+			}
+		}
+		if (gameState.optionsRenderState.bobView && entity.isPlayer) {
+			float walk = entity.backwardsInterpolatedWalkDistance;
+			float bob = entity.bob;
+			bobStack.translate(
+				Mth.sin(walk * (float) Math.PI) * bob * 0.5F,
+				-Math.abs(Mth.cos(walk * (float) Math.PI) * bob),
+				0.0F);
+			bobStack.rotateDegrees(Axis.ZP, Mth.sin(walk * (float) Math.PI) * bob * 3.0F);
+			bobStack.rotateDegrees(Axis.XP,
+				Math.abs(Mth.cos(walk * (float) Math.PI - 0.2F) * bob) * 5.0F);
+		}
+		projection.mul(bobStack.last().pose());
+		var playerState = gameState.levelRenderState.playerRenderState;
+		float screenEffectScale = gameState.optionsRenderState.screenEffectScale;
+		float spinning = Math.max(playerState.portalEffectIntensity, playerState.nauseaEffectIntensity)
+			* (screenEffectScale * screenEffectScale);
+		if (spinning > 0.0F) {
+			float skew = 5.0F / (spinning * spinning + 5.0F) - spinning * 0.04F;
+			skew *= skew;
+			Vector3f axis = new Vector3f(0.0F, Mth.SQRT_OF_TWO / 2.0F, Mth.SQRT_OF_TWO / 2.0F);
+			float angle = playerState.spinningEffectAngle * (float) (Math.PI / 180.0);
+			projection.rotate(angle, axis);
+			projection.scale(1.0F / skew, 1.0F, 1.0F);
+			projection.rotate(-angle, axis);
+		}
+		return projection;
 	}
 
 	private static float estimateRequestedScale(List<BakedQuad> quads, PoseStack poseStack,

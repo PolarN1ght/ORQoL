@@ -1,0 +1,21 @@
+# Exact strings never translated (player custom signatures / DNT).
+my brave little spark
+AcidicPlate
+ShatteredShield
+TatteredShield
+Crocobike
+Crepi
+Elite
+ELITE
+MVP
+VIP
+Fabrick
+PRO
+ULTRA
+MYTHIC
+• VIP
+• PRO
+• MVP
+• ELITE
+• ULTRA
+• MYTHIC

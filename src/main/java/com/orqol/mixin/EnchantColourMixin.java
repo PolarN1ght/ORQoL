@@ -32,10 +32,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class EnchantColourMixin {
 	/** 序列重载：把字形自身的渐变颜色改掉（只改绘制参数无效的那几行）。 */
-	/** 诊断：把每一次文本绘制（路径/文本/颜色）追加进 logs/orqol-tooltip.txt。 */
-	private static void orqol$dump(String kind, String text, int colour) {
-		Lang.dumpDraw(kind, text, colour);
-	}
 
 	@ModifyVariable(method = {
 		"text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;III)V",
@@ -46,9 +42,6 @@ public abstract class EnchantColourMixin {
 		if (text == null || !OrqolGate.isOriginRealms()) {
 			return text;
 		}
-		if (Lang.tooltipDump()) {
-			orqol$dump("seq", Lang.sequenceText(text), 0);
-		}
 		return Lang.paintSequence(text);
 	}
 
@@ -57,9 +50,6 @@ public abstract class EnchantColourMixin {
 		"text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)V"
 	}, at = @At("HEAD"), argsOnly = true, index = 5)
 	private int orqol$componentColour(int colour, Font font, Component text) {
-		if (Lang.tooltipDump()) {
-			orqol$dump("comp", text == null ? null : text.getString(), colour);
-		}
 		return text == null ? colour : orqol$colour(text.getString(), colour);
 	}
 
@@ -81,9 +71,6 @@ public abstract class EnchantColourMixin {
 		"centeredText(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"
 	}, at = @At("HEAD"), argsOnly = true, index = 5)
 	private int orqol$stringColour(int colour, Font font, String text) {
-		if (Lang.tooltipDump()) {
-			orqol$dump("str", text, colour);
-		}
 		return orqol$colour(text, colour);
 	}
 

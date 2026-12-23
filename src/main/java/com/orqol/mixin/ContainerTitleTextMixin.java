@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 容器标题的重绘接管点（P2）。只在 {@link ContainerTitleOverlay} 的上下文窗口内生效，
- * 窗口外等同原版；开关 {@code containerTitleOverlay} 默认关闭。
+ * 窗口外等同原版。
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class ContainerTitleTextMixin {

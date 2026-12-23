@@ -122,6 +122,11 @@ public final class ChatChannels {
 		return menuOpen;
 	}
 
+	/** Top edge of the channel menu in GUI coordinates, or -1 before it has been drawn once. */
+	public static int menuTop() {
+		return menuY;
+	}
+
 	private static long lastClickHandled;
 
 

@@ -37,7 +37,7 @@ public final class HttpTransport {
 				if (c == null) {
 					c = HttpClient.newBuilder()
 						.version(HttpClient.Version.HTTP_1_1)
-						.followRedirects(HttpClient.Redirect.NORMAL)
+						.followRedirects(HttpClient.Redirect.NEVER)
 						.proxy(NoProxy.INSTANCE)
 						.connectTimeout(Duration.ofSeconds(2))
 						.build();
@@ -50,12 +50,14 @@ public final class HttpTransport {
 
 	/** POST JSON：先试 Java 客户端，失败再退回 curl.exe。 */
 	public static Response postJson(String url, String json, String bearer, int timeoutSeconds) throws Exception {
+		if (bearer == null || bearer.isBlank() || !TranslationApi.validUrl(url))
+			throw new IllegalArgumentException("Missing credentials or invalid translation endpoint");
 		if (curlOnly) {
 			return curlPost(url, json, bearer, timeoutSeconds);
 		}
 		try {
 			HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-				.timeout(Duration.ofSeconds(Math.min(timeoutSeconds, 3)))
+				.timeout(Duration.ofSeconds(timeoutSeconds))
 				.header("Content-Type", "application/json")
 				.header("Authorization", "Bearer " + bearer)
 				.POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
@@ -63,7 +65,7 @@ public final class HttpTransport {
 			HttpResponse<String> response =
 				client().send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 			return new Response(response.statusCode(), response.body());
-		} catch (Throwable e) {
+		} catch (java.net.ConnectException | java.net.http.HttpConnectTimeoutException e) {
 			curlOnly = true;
 			LOG.warn("[网络] Java 客户端失败（{}），本会话后续一律改用 curl.exe", e.toString());
 			return curlPost(url, json, bearer, timeoutSeconds);
@@ -72,16 +74,18 @@ public final class HttpTransport {
 
 	private static Response curlPost(String url, String json, String bearer, int timeoutSeconds) throws Exception {
 		ProcessBuilder pb = new ProcessBuilder(List.of(
-			"curl.exe", "-s", "-m", String.valueOf(timeoutSeconds),
+			"curl.exe", "-q", "--globoff", "-s", "-m", String.valueOf(timeoutSeconds),
 			"-o", "-", "-w", "\n__STATUS__:%{http_code}",
 			"-X", "POST", url,
 			"-H", "Content-Type: application/json",
-			"-H", "Authorization: Bearer " + bearer,
-			"--data-binary", "@-"));
+			"--config", "-"));
 		pb.redirectErrorStream(true);
 		Process process = pb.start();
 		try (OutputStream in = process.getOutputStream()) {
-			in.write(json.getBytes(StandardCharsets.UTF_8));
+			// Neither the key nor the text should appear in the process command line.
+			String config = "header = \"Authorization: Bearer " + quote(bearer)
+					+ "\"\ndata-binary = \"" + quote(json) + "\"\n";
+			in.write(config.getBytes(StandardCharsets.UTF_8));
 		}
 		String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 		process.waitFor();
@@ -98,6 +102,10 @@ public final class HttpTransport {
 		}
 		LOG.info("[网络] curl 返回 status={} bodyLen={}", status, body.length());
 		return new Response(status, body.strip());
+	}
+
+	private static String quote(String input) {
+		return input.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r");
 	}
 
 	private static final class NoProxy extends java.net.ProxySelector {

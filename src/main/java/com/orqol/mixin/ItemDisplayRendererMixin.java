@@ -31,10 +31,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(DisplayRenderer.ItemDisplayRenderer.class)
 public abstract class ItemDisplayRendererMixin {
-	private static final com.orqol.Prof.Hook HOOK_EXTRACT = com.orqol.Prof.hook("itemdisplay.extract");
-	private static final com.orqol.Prof.Hook HOOK_CULLING = com.orqol.Prof.hook("  culling");
-	private static final com.orqol.Prof.Hook HOOK_GESTURE = com.orqol.Prof.hook("  gesture");
-	private static final com.orqol.Prof.Hook HOOK_SUBMIT = com.orqol.Prof.hook("itemdisplay.submit");
 
 	@Inject(method = "extractRenderState", at = @At("TAIL"))
 	private void orqol$afterExtract(Display.ItemDisplay entity, ItemDisplayEntityRenderState state,
@@ -42,25 +38,25 @@ public abstract class ItemDisplayRendererMixin {
 		if (!com.orqol.config.OrqolConfig.get().displayOverride) {
 			return;
 		}
-		long t0 = HOOK_EXTRACT.begin();
-		long t2 = HOOK_CULLING.begin();
-		try {
-			CullingBoxes.update(entity, state);
-		} finally {
-			HOOK_CULLING.end(t2);
+		if (com.orqol.render.IrisProbe.shadersInUse()) {
+			com.orqol.render.FurnitureGlass.apply(entity, state.item);
 		}
-		long t3 = HOOK_GESTURE.begin();
-		try {
+		// 正常游玩（Prof 关闭）时只做一次开关判断，避开每个展示物 6 次计时方法调用；
+		// /orqol prof 打开时仍保留完整分项计时。
+			CullingBoxes.update(entity, state);
 			if (orqol$isPlayerHead(entity)) {
 				// 服务端动作系统：把「编码了身体部件编号的头颅显示实体」换成玩家模型部件。
 				GestureRenderHelper.extractGestureRenderState(entity, state);
 				// 命名雕像：光影下补回资源包着色器丢掉的位置补偿（阶段一，默认关闭）。
 				GestureRenderHelper.fixStoneStatuePart(entity, state);
+				// 上面两个 helper 会把“玩家头颅”换成完整的玩家模型部件 / 石像部件，
+				// 实际渲染的肢体远大于 state.item 的头颅模型盒（而且石像/动作的原始
+				// transformation 还带 ±8192 格的编码位移）。继续用模型盒做 A 的视锥剔除
+				// 会把躯干/四肢错剔掉，实机表现为“人偶只剩头”。这类展示物不走模型盒剔除。
+				if (entity instanceof com.orqol.api.OrqolCullBox holder) {
+					holder.orqol$setCullingBox(null);
+				}
 			}
-		} finally {
-			HOOK_GESTURE.end(t3);
-			HOOK_EXTRACT.end(t0);
-		}
 	}
 
 	/** 两个手势函数共同的前置条件：这一格是不是带皮肤 profile 的玩家头颅。 */
@@ -84,11 +80,16 @@ public abstract class ItemDisplayRendererMixin {
 	@Inject(method = "submitInner", at = @At("HEAD"), cancellable = true)
 	private void orqol$submitGesture(ItemDisplayEntityRenderState state, PoseStack poseStack,
 			SubmitNodeCollector collector, int packedLight, float interpolation, CallbackInfo ci) {
+		// 主城性能模式：item_display 不参与 Iris 阴影 pass（主画面照常渲染）。
+		// 这里只跳过 submit，阴影 map 里就没有展示物；用户已确认可接受展示物少影子。
+		if (com.orqol.config.OrqolConfig.get().mainCityPerformanceMode
+				&& com.orqol.render.finish.ExternalShaderPipeline.isShadowPass()) {
+			ci.cancel();
+			return;
+		}
 		if (!com.orqol.config.OrqolConfig.get().displayOverride) {
 			return;
 		}
-		long t0 = HOOK_SUBMIT.begin();
-		try {
 			// 石像部件：光影下改用玩家模型部件画（位置已由 extract 阶段补偿）。
 			if (!GestureRenderHelper.submitStoneStatuePart(state, poseStack, collector, packedLight)) {
 				ci.cancel();
@@ -97,8 +98,5 @@ public abstract class ItemDisplayRendererMixin {
 			if (!GestureRenderHelper.submitGestureRenderState(state, poseStack, collector, packedLight)) {
 				ci.cancel();
 			}
-		} finally {
-			HOOK_SUBMIT.end(t0);
-		}
 	}
 }

@@ -8,14 +8,18 @@ layout(std140) uniform OeFinishBakeInfo {
     mat4 ModelViewMat;
     vec4 UvTransform;
     vec4 FinishParams;
+    vec4 FaceU;
+    vec4 FaceV;
+    vec4 PatchRect;
+    vec4 ViewOrigin;
+    vec4 ViewU;
+    vec4 ViewV;
 };
 
 //? if >=26.3 {
 layout(location = 0) out vec2 texCoord0;
-layout(location = 1) out vec4 normal;
 //?} else {
 //out vec2 texCoord0;
-//out vec4 normal;
 //?}
 
 const vec2[] positions = vec2[](
@@ -34,5 +38,4 @@ void main() {
     //vec2 uv = positions[gl_VertexID % 6];
     gl_Position = ProjectionMatrix * SpriteMatrix * vec4(uv, 0.0, 1.0);
     texCoord0 = uv * UvTransform.xy + UvTransform.zw;
-    normal = vec4(0.0, 0.0, 1.0, 0.0);
 }

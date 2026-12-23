@@ -1,6 +1,5 @@
 package com.orqol.render.overlay;
 
-import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
 import com.orqol.lang.TextMask;
 import java.util.ArrayList;
@@ -119,10 +118,6 @@ public final class BossBarOverlay {
 			return false;
 		}
 		if (depth <= 0) {
-			return false;
-		}
-		OrqolConfig config = OrqolConfig.get();
-		if (config == null || !config.bossBarOverlay) {
 			return false;
 		}
 		if (graphics == null || font == null || text == null) {

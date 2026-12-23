@@ -2,156 +2,335 @@ package com.orqol.client;
 
 import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
-import net.minecraft.client.Minecraft;
+import com.orqol.lang.MyMemory;
+import com.orqol.lang.FreeService;
+import com.orqol.config.OrqolConfig.TranslationMode;
+import com.orqol.lang.TranslationApi;
+import com.orqol.lang.TranslationApi.Provider;
+import com.orqol.lingua.LinguaPort;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import java.net.URI;
+import java.util.concurrent.CompletableFuture;
 
-import java.util.List;
-
-/**
- * 聊天 AI 翻译的接口设置：端点、模型、API Key，外加说明与操作提示。
- *
- * <p>打开路径：OR+ 设置（{@code /orqol config} 或 O 键）→「AI 接口设置」。
- * 三个输入框直接读写 {@link OrqolConfig} 的字段，点「保存」即写回 config/orqol.json
- * 并清空翻译缓存，下一条玩家发言就会用新配置请求。
- */
+/** Draft survives resize and link confirmation. Only Save commits the three fields. */
 public final class ChatAiScreen extends Screen {
-	private static final int FIELD_WIDTH = 360;
-	private static final int FIELD_HEIGHT = 20;
+    private final Screen parent;
+    private Provider provider;
+    private TranslationMode mode;
+    private FreeService freeService;
+    private String freeKey;
+    private boolean groqConfirmed;
+    private String url, model, key, status = "";
+    private boolean advanced, testing;
+    private int left, top, span, keyY, actions, revision;
+    private Button testButton, providerButton, linkButton;
+    private SecretBox secret;
 
-	/** 顶部说明：这一页是干什么的。 */
-	private static final List<String> INTRO = List.of(
-		"这里填「聊天 AI 翻译」用的接口。留空 API Key 就不会发任何请求，聊天只走本地词库。",
-		"只翻玩家发言与私聊；服务器公告、任务、拍卖等系统消息不翻，也不会发给 AI。");
+    public ChatAiScreen(Screen parent) {
+        super(Component.literal("翻译接口"));
+        this.parent = parent;
+        var c = OrqolConfig.get();
+        mode = c.selectedMode();
+        loadFree(c.freeService == null ? FreeService.MYMEMORY : c.freeService);
+        var api = new TranslationApi(c.chatAiEndpoint, c.chatAiModel, c.chatAiApiKey);
+        url = api.endpoint();
+        model = api.model();
+        key = api.key();
+        provider = Provider.of(url);
+        advanced = provider == Provider.CUSTOM || provider == Provider.QWEN || model.isBlank()
+                || !url.equals(TranslationApi.normalize(provider.base)) || !model.equals(provider.model);
+    }
 
-	/** 每个字段下面的说明。 */
-	private static final List<String> HINT_ENDPOINT = List.of(
-		"OpenAI 兼容的对话接口地址，默认 DeepSeek；结尾必须是 /chat/completions。");
-	private static final List<String> HINT_MODEL = List.of(
-		"模型名，需与上面的服务商一致：DeepSeek 用 deepseek-chat，OpenAI 用 gpt-4o-mini 等。");
-	private static final List<String> HINT_KEY = List.of(
-		"服务商控制台的 API Key，整串粘贴进来；只保存在本机 config/orqol.json，不会上传别处。");
+    private Button button(int x, int y, int w, String label, Button.OnPress onPress) {
+        return addRenderableWidget(Button.builder(Component.literal(label), onPress).bounds(x,y,w,20).build());
+    }
 
-	/** 底部操作提示。 */
-	private static final List<String> FOOTER = List.of(
-		"怎么拿 Key：DeepSeek 开放平台 → API keys → 创建；其它服务商同理。",
-		"填错会怎样：请求失败时保留英文原文并写一行日志，不影响游戏与本地词库翻译。",
-		"生效时机：点保存后立刻生效，下一条玩家发言就会用新配置。");
+    private void change() {
+        revision++;
+        status = "";
+    }
 
-	private final Screen parent;
-	private EditBox endpointField;
-	private EditBox modelField;
-	private EditBox keyField;
+    private void cycle(int step) {
+        Provider[] all = Provider.values();
+        provider = all[Math.floorMod(provider.ordinal() + step, all.length)];
+        url = provider.base;
+        model = provider.model;
+        key = "";
+        advanced = provider == Provider.CUSTOM || provider == Provider.QWEN || model.isEmpty();
+        change();
+        rebuildWidgets();
+    }
 
-	public ChatAiScreen(Screen parent) {
-		super(Component.literal("聊天 AI 翻译接口"));
-		this.parent = parent;
-	}
+    private void loadFree(FreeService service) {
+        freeService = service;
+        freeKey = OrqolConfig.get().freeKey(service);
+        groqConfirmed = service == FreeService.GROQ && !freeKey.isEmpty();
+    }
 
-	@Override
-	protected void init() {
-		OrqolConfig config = OrqolConfig.get();
-		int left = this.width / 2 - FIELD_WIDTH / 2;
-		int y = 100;
+    private void cycleFree(int step) {
+        var options = FreeService.values();
+        loadFree(options[Math.floorMod(freeService.ordinal()+step, options.length)]);
+        change();
+        rebuildWidgets();
+    }
 
-		this.endpointField = new EditBox(this.font, left, y, FIELD_WIDTH, FIELD_HEIGHT,
-			Component.literal("接口地址"));
-		this.endpointField.setMaxLength(512);
-		this.endpointField.setValue(config.chatAiEndpoint == null ? "" : config.chatAiEndpoint);
-		addRenderableWidget(this.endpointField);
+    private void freeControls() {
+        int y = top + 26;
+        button(left, y, 24, "<", b -> cycleFree(-1));
+        button(left+27, y, span-54, freeService.title, b -> cycleFree(1))
+                .setTooltip(Tooltip.create(Component.literal("切换服务商会丢弃未保存的密钥，每家密钥单独保存。")));
+        button(left+span-24, y, 24, ">", b -> cycleFree(1));
+        if (freeService == FreeService.MYMEMORY) {
+            button(left+(span-112)/2, top+108, 112, "服务与隐私条款",
+                    ConfirmLinkScreen.confirmLink(this, URI.create(freeService.link)));
+            actions = top+152;
+        } else {
+            secret = new SecretBox(font, left, top+88, span-48, 20, Component.literal("API Key"));
+            secret.setMaxLength(512);
+            secret.setValue(freeKey);
+            secret.setHint(Component.literal(OrqolConfig.get().freeKey(freeService).isEmpty() ? "粘贴本平台 API Key" : "保存后移除密钥，改用本地翻译"));
+            secret.setResponder(v -> {
+                freeKey = v;
+                change();
+                if (freeService == FreeService.GROQ) {
+                    groqConfirmed = false;
+                    confirmPlan.setMessage(planLabel());
+                }
+            });
+            addRenderableWidget(secret);
+            button(left+span-45, top+88, 45, "显示",
+                    b -> b.setMessage(Component.literal(secret.toggle() ? "隐藏" : "显示")));
+            boolean groq = freeService == FreeService.GROQ;
+            button(left, top+113, groq ? 105 : span, "注册 / 获取密钥",
+                    ConfirmLinkScreen.confirmLink(this, URI.create(freeService.link)));
+            if (groq) confirmPlan = button(left+110, top+113, span-110, planLabel().getString(), b -> {
+                groqConfirmed = !groqConfirmed;
+                b.setMessage(planLabel());
+                change();
+            });
+            actions = top+184;
+        }
+        footer();
+    }
 
-		y += 52;
-		this.modelField = new EditBox(this.font, left, y, FIELD_WIDTH, FIELD_HEIGHT,
-			Component.literal("模型名"));
-		this.modelField.setMaxLength(128);
-		this.modelField.setValue(config.chatAiModel == null ? "" : config.chatAiModel);
-		addRenderableWidget(this.modelField);
+    private Button confirmPlan;
+    private Component planLabel() {
+        return Component.literal((groqConfirmed ? "[x] " : "[ ] ") + "我使用 Free 套餐");
+    }
 
-		y += 52;
-		this.keyField = new EditBox(this.font, left, y, FIELD_WIDTH, FIELD_HEIGHT,
-			Component.literal("API Key"));
-		this.keyField.setMaxLength(512);
-		this.keyField.setValue(config.chatAiApiKey == null ? "" : config.chatAiApiKey);
-		addRenderableWidget(this.keyField);
+    private boolean checkFree(boolean test) {
+        if (freeService == FreeService.MYMEMORY) return true;
+        if (!test && freeKey.isBlank() && !OrqolConfig.get().freeKey(freeService).isBlank()) return true;
+        status = freeService.api(freeKey).problem();
+        if (!status.isEmpty()) return false;
+        if (freeService == FreeService.GROQ && !groqConfirmed) {
+            status = "请先确认此密钥属于 Free 套餐";
+            return false;
+        }
+        return true;
+    }
 
-		int buttonY = y + 48;
-		addRenderableWidget(Button.builder(Component.literal("保存"), b -> save())
-			.bounds(this.width / 2 - 105, buttonY, 100, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("取消"), b -> back())
-			.bounds(this.width / 2 + 5, buttonY, 100, 20).build());
-	}
+    private String console() {
+        return switch (provider) {
+            case DEEPSEEK -> "https://platform.deepseek.com/api_keys";
+            case QWEN -> "https://bailian.console.aliyun.com/";
+            case ARK -> "https://console.volcengine.com/ark";
+            case GLM -> "https://open.bigmodel.cn/";
+            case KIMI -> "https://platform.kimi.com/";
+            case SILICON -> "https://cloud.siliconflow.cn/";
+            case BAIDU -> "https://console.bce.baidu.com/qianfan/";
+            case CUSTOM -> "";
+        };
+    }
 
-	private void save() {
-		OrqolConfig config = OrqolConfig.get();
-		config.chatAiEndpoint = this.endpointField.getValue().trim();
-		config.chatAiModel = this.modelField.getValue().trim();
-		config.chatAiApiKey = this.keyField.getValue().trim();
-		// 填了 Key 就顺手打开「聊天 AI 翻译」，否则用户会以为没生效（之前必须重启才生效）。
-		if (config.chatAiApiKey != null && !config.chatAiApiKey.isBlank()) {
-			config.chatAiEnabled = true;
-		}
-		config.save();
-		// 热启动：把最新 Key/端点/模型推回 LF 运行期配置，并清掉我们自己的翻译缓存。
-		com.orqol.lingua.LinguaPort.refreshChatAiSettings();
-		Lang.invalidateTranslationCaches();
-		back();
-	}
+    private EditBox field(int y, String value, String label, int size) {
+        EditBox box = new EditBox(font, left, y, span, 20, Component.literal(label));
+        box.setMaxLength(size);
+        box.setValue(value);
+        return addRenderableWidget(box);
+    }
 
-	private void back() {
-		Minecraft client = Minecraft.getInstance();
-		if (client != null && client.gui != null) {
-			client.gui.setScreen(this.parent);
-		}
-	}
+    @Override protected void init() {
+        span = Math.min(354, width - 24);
+        left = (width - span) / 2;
+        boolean personal = mode == TranslationMode.PERSONAL;
+        int size = mode == TranslationMode.FREE ? (freeService == FreeService.MYMEMORY ? 174 : 206)
+                : personal && advanced ? 226 : 158;
+        top = Math.max(3, (height - size) / 2);
+        int tab = (span - 8) / 3;
+        for (var m : TranslationMode.values()) {
+            String label = switch (m) {
+                case LOCAL -> "仅本地";
+                case FREE -> "免费在线";
+                case PERSONAL -> "个人 API";
+            };
+            button(left + m.ordinal() * (tab+4), top, tab, label, b -> {
+                mode = m;
+                change();
+                rebuildWidgets();
+            }).active = mode != m;
+        }
+        if (mode == TranslationMode.FREE) {
+            freeControls();
+            return;
+        }
+        if (!personal) {
+            actions = top + 137;
+            footer();
+            return;
+        }
+        int y = top + 26;
+        button(left, y, 24, "<", b -> cycle(-1));
+        providerButton = button(left+27, y, span-54, provider.title, b -> cycle(1));
+        providerButton.setTooltip(Tooltip.create(Component.literal("切换服务商会清空当前输入的密钥")));
+        button(left+span-24, y, 24, ">", b -> cycle(1));
+        y += 24;
+        int extra = console().isEmpty() ? 0 : 84;
+        button(left, y, span-extra, advanced ? "收起高级设置" : "高级设置", b -> {
+            advanced = !advanced;
+            rebuildWidgets();
+        });
+        linkButton = null;
+        if (extra > 0) linkButton = button(left+span-80, y, 80, "获取密钥", ConfirmLinkScreen.confirmLink(this, URI.create(console())));
+        y += 34;
+        if (advanced) {
+            EditBox address = field(y, url, "接口地址", 512);
+            address.setHint(Component.literal("粘贴 Base URL 或完整对话接口地址"));
+            address.setResponder(v -> {
+                boolean reset = !key.isBlank() && !TranslationApi.sameOrigin(url, v);
+                url = v;
+                change();
+                if (provider != Provider.CUSTOM && TranslationApi.validUrl(v) && Provider.of(v) != provider) {
+                    provider = Provider.CUSTOM;
+                    providerButton.setMessage(Component.literal(provider.title));
+                    if (linkButton != null) linkButton.active = false;
+                }
+                if (reset) {
+                    secret.setValue("");
+                    status = "地址已切换，请重新填写密钥";
+                }
+            });
+            EditBox name = field(y+34, model, "模型 ID", 128);
+            name.setHint(Component.literal("填写控制台中的模型或接入点 ID"));
+            name.setResponder(v -> { model = v; change(); });
+            y += 68;
+        }
+        keyY = y;
+        secret = new SecretBox(font, left, y, span-48, 20, Component.literal("API Key"));
+        secret.setMaxLength(512);
+        secret.setValue(key);
+        secret.setHint(Component.literal("粘贴 API Key，留空仅用本地翻译"));
+        secret.setResponder(v -> { key = v; change(); });
+        addRenderableWidget(secret);
+        button(left+span-45, y, 45, "显示", b -> b.setMessage(Component.literal(secret.toggle() ? "隐藏" : "显示")));
+        actions = y + 53;
+        footer();
+    }
 
-	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-		int centerX = this.width / 2;
-		int left = centerX - FIELD_WIDTH / 2;
+    private void footer() {
+        int w = (span - 8) / 3;
+        button(left, actions, w, "保存", b -> save());
+        testButton = button(left+w+4, actions, w, "测试翻译", b -> test());
+        testButton.active = !testing && mode != TranslationMode.LOCAL;
+        testButton.setTooltip(Tooltip.create(Component.literal(mode == TranslationMode.LOCAL ? "本地模式不联网" : "仅发送 Diamond sword 测试，消耗额度，不保存设置。")));
+        button(left+2*w+8, actions, span-2*w-8, "取消", b -> onClose());
+    }
 
-		graphics.centeredText(this.font, this.title, centerX, 42, 0xFFFFFFFF);
-		int y = 60;
-		for (String line : INTRO) {
-			graphics.text(this.font, line, left, y, 0xFF9FD0FF);
-			y += 12;
-		}
+    private TranslationApi draft() {
+        var api = new TranslationApi(url, model, key);
+        if (!api.problem().isEmpty()) {
+            status = api.problem();
+            if (!advanced && (!TranslationApi.validUrl(url) || model.isBlank())) {
+                advanced = true;
+                rebuildWidgets();
+            }
+            return null;
+        }
+        return api;
+    }
 
-		int fieldY = 100;
-		int labelY = fieldY - 12;
-		graphics.text(this.font, "接口地址（OpenAI 兼容 /chat/completions）", left, labelY, 0xFFA0A0A0);
-		drawLines(graphics, HINT_ENDPOINT, left, fieldY + FIELD_HEIGHT + 4, 0xFF808080);
+    private void test() {
+        if (testing || mode == TranslationMode.LOCAL) return;
+        if (OrqolConfig.get().safeMode) { status = "安全模式下无法联网测试"; return; }
+        boolean free = mode == TranslationMode.FREE;
+        if (free && !checkFree(true)) return;
+        boolean anonymous = free && freeService == FreeService.MYMEMORY;
+        var api = anonymous ? null : free ? freeService.api(freeKey) : draft();
+        if (!anonymous && api == null) return;
+        int version = revision;
+        testing = true;
+        testButton.active = false;
+        status = "正在测试翻译…";
+        var client = minecraft;
+        CompletableFuture.supplyAsync(() -> anonymous ? MyMemory.test() : api.test()).whenComplete((s, ex) -> client.execute(() -> {
+            testing = false;
+            testButton.active = mode != TranslationMode.LOCAL;
+            if (version == revision) status = ex == null ? s : "测试失败，请检查网络";
+        }));
+    }
 
-		fieldY += 52;
-		labelY = fieldY - 12;
-		graphics.text(this.font, "模型名", left, labelY, 0xFFA0A0A0);
-		drawLines(graphics, HINT_MODEL, left, fieldY + FIELD_HEIGHT + 4, 0xFF808080);
+    private void save() {
+        var c = OrqolConfig.get();
+        var api = new TranslationApi(url, model, key);
+        boolean personal = mode == TranslationMode.PERSONAL;
+        if (personal && (!api.key().isEmpty() || !TranslationApi.validUrl(api.endpoint()) || api.model().isEmpty())
+                && draft() == null) return;
+        if (mode == TranslationMode.FREE && !checkFree(false)) return;
+        synchronized (c) {
+            if (mode == TranslationMode.FREE) c.selectFreeService(freeService, freeKey);
+            if (personal) {
+                c.chatAiEndpoint = api.endpoint();
+                c.chatAiModel = api.model();
+                c.chatAiApiKey = api.key();
+            }
+            c.translationMode = mode == TranslationMode.FREE && freeService != FreeService.MYMEMORY && freeKey.isBlank()
+                    ? TranslationMode.LOCAL : mode;
+            c.save();
+        }
+        LinguaPort.refreshChatAiSettings();
+        Lang.invalidateTranslationCaches();
+        onClose();
+    }
 
-		fieldY += 52;
-		labelY = fieldY - 12;
-		graphics.text(this.font, "API Key（留空 = 不发请求）", left, labelY, 0xFFA0A0A0);
-		drawLines(graphics, HINT_KEY, left, fieldY + FIELD_HEIGHT + 4, 0xFF808080);
+    @Override public void onClose() { minecraft.gui.setScreen(parent); }
 
-		int footerY = this.height - 16 - FOOTER.size() * 12;
-		for (String line : FOOTER) {
-			graphics.text(this.font, line, left, footerY, 0xFF707070);
-			footerY += 12;
-		}
-	}
-
-	private void drawLines(GuiGraphicsExtractor graphics, List<String> lines, int x, int y, int color) {
-		int cursor = y;
-		for (String line : lines) {
-			graphics.text(this.font, line, x, cursor, color);
-			cursor += 11;
-		}
-	}
-
-	@Override
-	public void onClose() {
-		back();
-	}
+    @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float tick) {
+        super.extractRenderState(g, mx, my, tick);
+        if (mode == TranslationMode.FREE) {
+            boolean anonymous = freeService == FreeService.MYMEMORY;
+            g.centeredText(font, freeService.hint, width/2, top+53, 0xFFA2D8FF);
+            if (anonymous) {
+                g.centeredText(font, "未命中的聊天、私聊、界面和搜索词会发给第三方。", width/2, top+71, 0xFFE4E8ED);
+                g.centeredText(font, "文本可能被长期保存。额度用尽后保留原文。", width/2, top+88, 0xFFFFD68A);
+            } else {
+                g.centeredText(font, "模型 · " + freeService.model, width/2, top+69, 0xFFE4E8ED);
+                g.centeredText(font, "密钥保存在本机，聊天、私聊等待译文本会发给服务商。", width/2, top+140, 0xFFBCC7CD);
+                g.centeredText(font, "额度以平台为准，不自动切换服务商。", width/2, top+153, 0xFFBCC7CD);
+            }
+            if (!status.isEmpty()) g.centeredText(font, font.plainSubstrByWidth(status, span), width/2, actions-14,
+                    status.startsWith("测试译文") || status.startsWith("翻译成功") ? 0xFF8DE5AE : 0xFFFFD68A);
+            return;
+        }
+        if (mode == TranslationMode.LOCAL) {
+            g.centeredText(font, "仅使用本地词库和缓存", width/2, top+33, 0xFFA2D8FF);
+            g.centeredText(font, "不发送翻译请求，未命中时显示原文。", width/2, top+50, 0xFFE4E8ED);
+            g.centeredText(font, "已保存的密钥会保留。", width/2, top+65, 0xFFBCC7CD);
+            return;
+        }
+        if (advanced) {
+            String label = provider == Provider.QWEN ? "接口地址 · 可换成百炼工作空间地址" : "接口地址 · Base URL 或完整地址";
+            g.text(font, label, left, keyY-79, 0xFFC4D1DC);
+            g.text(font, provider == Provider.ARK ? "模型 ID 或接入点 ID" : "模型 ID", left, keyY-45, 0xFFC4D1DC);
+        }
+        g.text(font, "API Key", left, keyY-11, 0xFFC4D1DC);
+        g.centeredText(font, "密钥保存在本机，待译文本会发给服务商，可能计费。", width/2, keyY+25, 0xFFBCC7CD);
+        if (!status.isEmpty()) g.centeredText(font, status, width/2, keyY+39,
+                status.startsWith("翻译成功") ? 0xFF8DE5AE : 0xFFFFD68A);
+    }
 }

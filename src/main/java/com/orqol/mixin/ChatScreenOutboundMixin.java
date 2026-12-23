@@ -233,7 +233,7 @@ public abstract class ChatScreenOutboundMixin {
 	private void orqol$preview(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick,
 			CallbackInfo ci) {
 		OrqolConfig config = OrqolConfig.get();
-		if (config == null || !config.langEnabled || !config.chatAiEnabled || input == null) {
+		if (config == null || !config.translationEnabled() || input == null) {
 			return;
 		}
 		try {

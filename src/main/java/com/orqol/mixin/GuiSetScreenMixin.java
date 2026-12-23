@@ -1,6 +1,5 @@
 package com.orqol.mixin;
 
-import com.orqol.client.TooltipScanner;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,6 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Gui.class)
 public abstract class GuiSetScreenMixin {
+	@Inject(method = "setScreen", at = @At("TAIL"))
+	private void orqol$trackNavigatorScreen(Screen screen, CallbackInfo ci) {
+		com.orqol.gui.NavigatorReturn.screenChanged();
+	}
 
 	/**
 	 * 邀请弹窗活动时，任何“关闭当前界面”的请求都先被我们接管：
@@ -40,34 +43,91 @@ public abstract class GuiSetScreenMixin {
 		ci.cancel();
 	}
 
+	/**
+	 * 快速上架窗口显示期间，服务器 GUI（关拍卖行时服务端会重新打开上一层界面）不要再顶掉窗口：
+	 * 新界面不显示，只把它的菜单记进 {@code player.containerMenu}，由 AuctionQuickList 继续关。
+	 */
+	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, require = 0)
+	private void orqol$keepQuickListOnTop(Screen screen, CallbackInfo ci) {
+		if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
+				&& com.orqol.gui.AuctionListScreen.blocksContainerScreens()) {
+			ci.cancel();
+		}
+	}
+
+	/**
+	 * OR+ 主菜单：原版标题界面一设置就把整个界面换成 {@link com.orqol.gui.BeyondTitleScreen}。
+	 * 只匹配 TitleScreen 本身（不是子类），避免误伤其它模组自己的标题界面；可在设置里关闭。
+	 */
+	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, require = 0)
+	private void orqol$replaceTitleScreen(Screen screen, CallbackInfo ci) {
+		if (screen == null || screen.getClass() != net.minecraft.client.gui.screens.TitleScreen.class) {
+			return;
+		}
+		com.orqol.config.OrqolConfig config = com.orqol.config.OrqolConfig.get();
+		if (!config.beyondMainMenu || config.safeMode) {
+			return;
+		}
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc == null || mc.gui == null) {
+			return;
+		}
+		ci.cancel();
+		mc.gui.setScreen(new com.orqol.gui.BeyondTitleScreen());
+	}
+
+	/**
+	 * OR+ 暂停菜单：只替换正常的暂停界面（showsPauseMenu=true），不碰那些把 PauseScreen
+	 * 当作背景的子界面；可在设置或 safeMode 下关闭。
+	 */
+	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, require = 0)
+	private void orqol$replacePauseScreen(Screen screen, CallbackInfo ci) {
+		if (!(screen instanceof net.minecraft.client.gui.screens.PauseScreen pause)
+				|| screen.getClass() != net.minecraft.client.gui.screens.PauseScreen.class
+				|| !pause.showsPauseMenu()) {
+			return;
+		}
+		com.orqol.config.OrqolConfig config = com.orqol.config.OrqolConfig.get();
+		if (!config.beyondPauseMenu || config.safeMode) {
+			return;
+		}
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc == null || mc.gui == null) {
+			return;
+		}
+		ci.cancel();
+		mc.gui.setScreen(new com.orqol.gui.BeyondPauseScreen());
+	}
+
+	/**
+	 * OR+ 断开界面：原版 DisconnectedScreen 只负责保存 parent/details，界面本身全部由我们的
+	 * BeyondDisconnectedScreen 重画（Connection Failed + 原因、Change IP / Back）。只匹配类本身。
+	 */
+	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, require = 0)
+	private void orqol$replaceDisconnectedScreen(Screen screen, CallbackInfo ci) {
+		if (!(screen instanceof net.minecraft.client.gui.screens.DisconnectedScreen)
+				|| screen.getClass() != net.minecraft.client.gui.screens.DisconnectedScreen.class) {
+			return;
+		}
+		com.orqol.config.OrqolConfig config = com.orqol.config.OrqolConfig.get();
+		if (!config.beyondConnectScreens || config.safeMode) {
+			return;
+		}
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc == null || mc.gui == null) {
+			return;
+		}
+		DisconnectedScreenAccessor access = (DisconnectedScreenAccessor) (Object) screen;
+		ci.cancel();
+		mc.gui.setScreen(new com.orqol.gui.BeyondDisconnectedScreen(access.orqol$parent(),
+			access.orqol$details(), screen.getTitle()));
+	}
+
 	@Inject(method = "setScreen", at = @At("HEAD"))
 	private void orqol$scanOnScreenOpen(Screen screen, CallbackInfo ci) {
-		// The music importer sends one composer click at a time and treats a redrawn dialog as the
-		// acknowledgement; this counter is the only signal it needs.
-		com.orqol.music.MusicImport.bumpScreenEpoch();
 		if (screen != null) {
-			TooltipScanner.requestScan();
 			// 提交清单只在界面打开时补扫几次，不做常态轮询（省掉每秒遍历几十个槽位取名字/lore）。
 			com.orqol.client.StreakTasks.onScreenOpened(screen);
-		}
-		// No command can be typed while a menu is open, so the only moment a "what is in this screen"
-		// report can be taken is the moment the screen appears. Development builds only: the release
-		// jar must not write a paragraph per menu into the player's log.
-		if (screen != null && !com.orqol.BuildInfo.release()) {
-			// Even when the dump below has nothing to say, the class name is the answer to "which
-			// drawing path owns this panel" — Origin Realms' avatar grids are not container screens,
-			// so without this line a missing-head report cannot be traced to a renderer.
-			com.orqol.OrQol.LOGGER.info("[ORQoL] screen {} super={} menu={}",
-				screen.getClass().getName(), screen.getClass().getSuperclass().getName(),
-				(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> container)
-					? container.getMenu().getClass().getSimpleName() : "-");
-			com.orqol.music.MusicProbe.onScreen(screen);
-			for (String line : com.orqol.client.DialogDump.lines(screen)) {
-				com.orqol.OrQol.LOGGER.info("[ORQoL] ui {}", line);
-			}
-			// Items usually arrive after the screen opens, so the list above is empty exactly for the
-			// server panels that matter; re-dump once the packet has landed.
-			com.orqol.client.DialogDump.scheduleDump(screen);
 		}
 	}
 }

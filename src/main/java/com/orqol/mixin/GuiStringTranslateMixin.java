@@ -21,7 +21,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiStringTranslateMixin {
-	private static long ORQOL_PROBE_AT;
 	/** 仅在 tooltip 绘制期间允许替换 Component，避免影响 OR 自绘界面。 */
 	private static final ThreadLocal<Boolean> IN_TOOLTIP = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
@@ -53,18 +52,31 @@ public abstract class GuiStringTranslateMixin {
 	 * OR 的自绘 tooltip / 面板文字走 {@code text(Font, Component, …)}，不经过 tooltip 序列。
 	 * 这里用 LF 的组件翻译（保留每个叶子的 Style）；已经是中文的组件不再二次翻译。
 	 */
+	private static boolean hasDialogGlyphFont(Component text) {
+		if (text == null) {
+			return false;
+		}
+		net.minecraft.network.chat.FontDescription font = text.getStyle().getFont();
+		if (font instanceof net.minecraft.network.chat.FontDescription.Resource resource) {
+			String path = resource.id().getPath();
+			if (path.contains("dialogs/pets") || path.contains("dialogs/composer")) {
+				return true;
+			}
+		}
+		for (Component sibling : text.getSiblings()) {
+			if (hasDialogGlyphFont(sibling)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static Component translateIfEnglish(Component text) {
 		if (text == null) {
 			return null;
 		}
+		if (!com.orqol.lang.Lang.translationOn()) return text;
 		String flat = text.getString();
-		// 一次性诊断：定位歌集 tooltip 的实际绘制/翻译接缝。
-		if (flat != null && (flat.contains("Plays its Music Sheets") || flat.contains("I Love You So"))
-				&& System.currentTimeMillis() - ORQOL_PROBE_AT > 5000L) {
-			ORQOL_PROBE_AT = System.currentTimeMillis();
-			org.slf4j.LoggerFactory.getLogger("ORQoL/TooltipProbe").info("[ORQoL][probe] gui-component text={}", flat);
-			new Throwable("music-probe").printStackTrace();
-		}
 		try {
 			String unmasked = com.orqol.lang.Lang.unmask(flat);
 			if (!unmasked.equals(flat)) {
@@ -72,29 +84,11 @@ public abstract class GuiStringTranslateMixin {
 			}
 		} catch (Throwable ignored) {
 		}
-		try {
-			if (flat.contains("Purchase") || flat.contains("购买")) {
-				org.slf4j.LoggerFactory.getLogger("ORQoL/Probe").info(
-					"[ORQoL][probe] seam=gui-component text=\"{}\"", flat.replace("\n", "\\n"));
-			}
-		} catch (Throwable ignored) {
-		}
 		if (flat.isEmpty()) {
 			return text;
 		}
 		// 乐谱/歌集里登记过的“歌名 + 作者”行：OR 自绘界面也走这里翻译，必须同样放行原文。
-		if (com.orqol.lang.Lang.musicSequenceSkip(flat)) {
-			return text;   // 乐谱/歌本：按叶子顺序保护歌名与作者
-		}
-		try {
-			String restored = com.orqol.lang.Lang.restoreMusicEnglish(flat);
-			if (restored != null) {
-				return net.minecraft.network.chat.Component.literal(restored).withStyle(text.getStyle());
-			}
-		} catch (Throwable ignored) {
-		}
 		if (com.orqol.lang.Lang.isSongLineText(flat)) {
-			org.slf4j.LoggerFactory.getLogger("ORQoL/Song").info("[ORQoL][song] GUI 放行原文: {}", flat);
 			return text;
 		}
 		for (int i = 0; i < flat.length(); i++) {
@@ -103,13 +97,38 @@ public abstract class GuiStringTranslateMixin {
 				return text;
 			}
 		}
+		// Server dialog/container labels use private-use ASCII glyph pages. If this
+		// component is drawn through GuiGraphicsExtractor.text (custom container UI),
+		// decode the glyph leaf and let the normal dictionary translate it even
+		// outside the tooltip window. This mirrors ContainerTitleOverlay's masking
+		// role, but at the component draw seam rather than the container-title seam.
+		boolean privateGlyph = false;
+		for (int i = 0; i < flat.length(); i++) {
+			char c = flat.charAt(i);
+			if (c >= '\uE000' && c <= '\uF8FF') {
+				privateGlyph = true;
+				break;
+			}
+		}
+		if (privateGlyph && hasDialogGlyphFont(text)) {
+			try {
+				Component glyphZh = com.orqol.lang.Lang.translateDialogComponent(text);
+				if (glyphZh != null && glyphZh != text
+						&& !glyphZh.getString().equals(flat)) {
+					return glyphZh;
+				}
+			} catch (Throwable ignored) {
+			}
+		}
 		// 只在 tooltip 绘制期间替换 Component；容器界面标题/说明由 ContainerTitleOverlay 的
 		// 掩码重绘负责（它保持原坐标，不会让界面错位）。
 		if (!IN_TOOLTIP.get()) {
 			return text;
 		}
-		Component zh = com.orqol.lang.Lang.translate(text);
-		return zh == null ? text : zh;
+			Component zh = com.linguafranca.TextTranslator.withChannel(
+					com.linguafranca.Channel.UI,
+					() -> com.orqol.lang.Lang.translate(text));
+			return zh == null ? text : zh;
 	}
 
 	/**

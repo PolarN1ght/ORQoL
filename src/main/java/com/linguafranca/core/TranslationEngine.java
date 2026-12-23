@@ -1,6 +1,9 @@
 package com.linguafranca.core;
 
+import com.linguafranca.Channel;
+
 import java.io.Closeable;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -33,6 +36,11 @@ public final class TranslationEngine implements Closeable {
 
     private final Glossary glossary;
     private volatile Glossary serverGlossary;
+    /**
+     * 随 jar 携带的 LF 本机缓存种子：只作为旧机翻的最后兜底层。
+     * 它排在磁盘缓存之后、AI 之前，永远不会覆盖 glossary 里的定稿词条。
+     */
+    private volatile Glossary seedGlossary;
 
     public Glossary glossary() {
         return glossary;
@@ -40,6 +48,10 @@ public final class TranslationEngine implements Closeable {
 
     public void setServerGlossary(Glossary g) {
         this.serverGlossary = g;
+    }
+
+    public void setSeedGlossary(Glossary g) {
+        this.seedGlossary = g;
     }
     private final TranslationCache cache;
     private final Backend backend;
@@ -106,8 +118,22 @@ public final class TranslationEngine implements Closeable {
         });
     }
 
+
     /** 只查本地，绝不阻塞；给渲染线程用。 */
     public Result lookupOnly(String raw) {
+        return lookupOnly(raw, Channel.UNKNOWN);
+    }
+
+    /**
+     * 带来源通道的查词。通道不参与翻译决策，只写入 provenance 旁路文件，
+     * 供“只把界面/物品文本合入本体”筛选。
+     */
+    public Result lookupOnly(String raw, Channel channel) {
+        Result result = lookupOnly0(raw, channel);
+        return result;
+    }
+
+    private Result lookupOnly0(String raw, Channel channel) {
         long t0 = System.nanoTime();
         String clean = Normalizer.clean(raw);
         lookups.incrementAndGet();
@@ -159,10 +185,38 @@ public final class TranslationEngine implements Closeable {
             return new Result(clean, composed.text(), Source.GLOSSARY, millis(t0), false);
         }
 
+        // 2.5 本体词表里的 # 模板（如 "Days Until Streak Resets: #"）。
+        // 服务端词表已有这一步，主词表之前漏了，导致随 jar 带的模板永远用不上。
+        if (!templateKey.equals(key)) {
+            String glossaryTpl = glossary.exact(templateKey);
+            if (glossaryTpl != null) {
+                glossaryHits.incrementAndGet();
+                return new Result(clean, TermFix.apply(fill(glossaryTpl, clean)),
+                        Source.GLOSSARY, millis(t0), false);
+            }
+        }
+
         // 3. 本地持久缓存（含历史机翻与导入的社区词库），命中即零 token
         if (hit != null) {
             cacheHits.incrementAndGet();
             return new Result(clean, TermFix.apply(hit.text()), Source.CACHE, millis(t0), false);
+        }
+
+        // 3.5 随 jar 携带的 LF 缓存种子：磁盘缓存没有时才用，永不覆盖上面的词表。
+        Glossary seed = seedGlossary;
+        if (seed != null) {
+            String seedWhole = seed.exact(clean);
+            if (seedWhole != null) {
+                cacheHits.incrementAndGet();
+                return new Result(clean, TermFix.apply(seedWhole), Source.CACHE, millis(t0), false);
+            }
+            if (!templateKey.equals(key)) {
+                String seedTpl = seed.exact(templateKey);
+                if (seedTpl != null) {
+                    cacheHits.incrementAndGet();
+                    return new Result(clean, TermFix.apply(fill(seedTpl, clean)), Source.CACHE, millis(t0), false);
+                }
+            }
         }
 
         Long backoff = failedUntil.get(key);
@@ -188,14 +242,23 @@ public final class TranslationEngine implements Closeable {
         return new Result(clean, null, Source.NONE, millis(t0), backend != null);
     }
 
+
     /** 需要时自动排队机器翻译；同一个句子只会发一次请求。 */
     public CompletableFuture<Result> translate(String raw) {
-        return translateFrom(lookupOnly(raw));
+        return translate(raw, Channel.UNKNOWN);
+    }
+
+    public CompletableFuture<Result> translate(String raw, Channel channel) {
+        return translateFrom(lookupOnly(raw, channel));
     }
 
     /** 只要结果、不关心 future：命中直接返回，未命中顺手排队（不重复做词表匹配）。 */
     public Result quickWithEnqueue(String raw) {
-        Result quick = lookupOnly(raw);
+        return quickWithEnqueue(raw, Channel.UNKNOWN);
+    }
+
+    public Result quickWithEnqueue(String raw, Channel channel) {
+        Result quick = lookupOnly(raw, channel);
         if (quick.pending() && inflight.size() < MAX_INFLIGHT) {
             String key = Normalizer.cacheKey(quick.original());
             CompletableFuture<Result> created = new CompletableFuture<>();
@@ -228,10 +291,14 @@ public final class TranslationEngine implements Closeable {
     private static boolean aiAllowed() {
         try {
             var cfg = com.orqol.config.OrqolConfig.get();
-            return cfg != null && cfg.langEnabled;
+            return cfg != null && cfg.langEnabled && cfg.onlineTranslation();
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    public void clearApiBackoff() {
+        failedUntil.clear();
     }
 
     private void submitWorker(Result quick, String key, CompletableFuture<Result> created) {
@@ -446,7 +513,7 @@ public final class TranslationEngine implements Closeable {
         if (cached != null) {
             return CompletableFuture.completedFuture(cached);
         }
-        if (backend == null) {
+        if (backend == null || !aiAllowed()) {
             return CompletableFuture.completedFuture(null);
         }
         String key = "out:" + Normalizer.cacheKey(chinese);

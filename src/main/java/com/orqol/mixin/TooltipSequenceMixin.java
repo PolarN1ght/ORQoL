@@ -1,5 +1,7 @@
 package com.orqol.mixin;
 
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import com.orqol.lang.Lang;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
@@ -32,23 +34,11 @@ public interface TooltipSequenceMixin {
 		if (sequence == null || !Lang.translationOn()) {
 			return;
 		}
-		try {
-			String text = sequenceText(sequence);
-			if (com.orqol.config.OrqolConfig.get() != null
-					&& com.orqol.config.OrqolConfig.get().uiProbe) {
-				com.orqol.debug.UiProbe.dump("tooltip-seq", componentOf(sequence));
-				if (text.contains("Cosmetic") || text.contains("Preview")) {
-					org.slf4j.LoggerFactory.getLogger("ORQoL/TooltipProbe")
-						.info("[ORQoL] tooltip-seq raw=\"{}\" styles={}", text, stylesOf(sequence));
-				}
-			}
-		} catch (Throwable ignored) {
-			// 探针失败不影响翻译
-		}
 
 		// 乐谱/歌本：服务器用颜色区分作品名与作者名；作者行在送翻译之前直接跳过。
 
-		FormattedCharSequence translated = Lang.translateSequence(sequence);
+		FormattedCharSequence translated = TextTranslator.withChannel(Channel.TOOLTIP,
+			() -> Lang.translateSequence(sequence));
 		if (translated != null && translated != sequence) {
 			cir.setReturnValue(new ClientTextTooltip(translated));
 		}

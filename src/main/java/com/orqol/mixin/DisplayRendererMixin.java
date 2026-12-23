@@ -17,6 +17,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(DisplayRenderer.class)
 public abstract class DisplayRendererMixin {
+	/**
+	 * 主城无损优化 A：26.3 的 EntityRenderer.shouldRender 在 affectedByCulling() 为 false 时直接
+	 * return true，连 getBoundingBoxForCulling 都不调用。noCulling 的 Display 正是这种情况，所以
+	 * CullingBoxes 算出的模型包围盒对它们完全不起作用。只要已经有有效模型盒，就让原版继续走
+	 * 它自己的视锥检查（下一步会拿到上面的紧凑盒）；没有盒时仍保持原版行为，不会扩大剔除范围。
+	 */
+	@Inject(method = "affectedByCulling(Lnet/minecraft/world/entity/Display;)Z", at = @At("HEAD"), cancellable = true)
+	private void orqol$cullWithModelBox(Display entity, CallbackInfoReturnable<Boolean> cir) {
+		OrqolConfig config = OrqolConfig.get();
+		if (!config.cullingOptimization || !config.mainCityLosslessOptimization || !config.losslessCulling) {
+			return;
+		}
+		if (entity instanceof OrqolCullBox holder && holder.orqol$cullingBox() != null) {
+			cir.setReturnValue(true);
+		}
+	}
+
 	@Inject(method = "getBoundingBoxForCulling", at = @At("HEAD"), cancellable = true)
 	private void orqol$useModelBox(Display entity, float partialTicks, CallbackInfoReturnable<AABB> cir) {
 		if (!OrqolConfig.get().cullingOptimization) {

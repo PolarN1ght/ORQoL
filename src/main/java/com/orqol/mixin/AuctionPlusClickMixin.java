@@ -28,7 +28,7 @@ public abstract class AuctionPlusClickMixin {
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true, require = 0)
 	private void orqol$auctionPlus(MouseButtonEvent event, boolean doubled, CallbackInfoReturnable<Boolean> cir) {
 		// 26.3 的窗口是 SDL：左键 = 1（不是老版本的 0）。
-		if (event == null || event.button() != 1) {
+		if (event == null || !com.orqol.gui.MouseButtons.isLeft(event.button())) {
 			return;
 		}
 		if (!com.orqol.config.OrqolConfig.get().auctionQuickList) {

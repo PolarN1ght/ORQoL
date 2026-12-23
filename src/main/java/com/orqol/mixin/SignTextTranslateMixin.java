@@ -1,5 +1,7 @@
 package com.orqol.mixin;
 
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import com.orqol.render.sign.SignTranslator;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -28,8 +30,8 @@ public abstract class SignTextTranslateMixin {
 	private void orqol$translateSign(boolean filtered,
 			java.util.function.Function<Component, FormattedCharSequence> converter,
 			CallbackInfoReturnable<FormattedCharSequence[]> cir) {
-		FormattedCharSequence[] translated =
-			SignTranslator.translate((SignText) (Object) this, converter, filtered);
+		FormattedCharSequence[] translated = TextTranslator.withChannel(Channel.SIGN,
+			() -> SignTranslator.translate((SignText) (Object) this, converter, filtered));
 		if (translated != null) {
 			cir.setReturnValue(translated);
 		}

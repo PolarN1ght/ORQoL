@@ -1,0 +1,253 @@
+# hours and # minutes	#小时#分钟
+# minutes and # seconds	#分#秒
+# days and # hours ago	#天#小时前
+# hours and # minutes ago	#小时#分钟前
+# day and # hours	#天#小时
+# hour and # minutes	#小时#分钟
+# months and # days ago	#个月#天前
+# hours	#小时
+# days and # hour ago	#天#小时前
+# minutes and # seconds ago	#分#秒前
+# month and # days ago	#个月零#天前
+# selected:	已选择#项：
+# day and # hour	#天#小时
+# seconds	# 秒
+# years and # months ago	#年#个月前
+# months and # days	#个月#天
+# days ago	#天前
+# hours and # minute ago	#小时#分钟前
+# days and # hours	#天#小时
+# year and # months ago	#年#个月前
+# minutes	#分钟
+# days	#天
+# months	#个月
+# years	#年
+# hours ago	#小时前
+# minutes ago	#分钟前
+# months ago	#个月前
+# years ago	#年前
+#x# size	#x# 尺寸
+(Slot #)	(槽位 #)
+Change Favorite #	更改收藏 #
+# month and # days	#个月#天
+Catches: #	渔获：#
+# day and # hours ago	#天#小时前
+time left: # minutes and # seconds	剩余时间：#分#秒
+time left: # hours and # minute	剩余时间：#小时#分钟
+time left: # hours	剩余时间：#小时
+# of # left	剩余 #/# 个
+# / # left	剩余 #/# 个
+# of # remaining	剩余 #/# 个
+remaining: # / #	剩余 #/# 个
+last online: # hours and # minutes ago	最后在线：#小时#分钟前
+joined: # hours and # minutes ago	加入于：#小时#分钟前
+fragments: #	碎片：#
+next reset: # hours and # minutes	下次重置：#小时#分钟
+rubies: #	红宝石：#
+rubies: #,#	红宝石：#,#
+basic: (#/#)	基础：(#/#)
+playtime: # days and # hours	游戏时长：#天#小时
+# hours and # minute	#小时#分钟
+your planter box must be watered in order for your crop to grow each day at # am.	你的种植箱必须每天上午#点浇水，作物才能生长。
+crops grow each day at # am in-game time as long as your planter box is watered.	只要你的种植箱浇水了，作物就会在游戏时间每天早上#点生长。
+time left: # hour and # minutes	剩余时间：#小时#分钟
+time left: # day and # hours	剩余时间：#天#小时
+online: now joined: # hours and # minutes ago	在线：当前加入：#小时#分钟前
+Spend more than $# on our webstore to earn the MYTHIC rank.	在我们的网店消费满 $# 即可获得 MYTHIC 等级。
+Spend more than $# on our webstore to earn the VIP rank.	在我们的网店消费满 $# 即可获得 VIP 等级。
+Spend more than $# on our webstore to earn the PRO rank.	在我们的网店消费满 $# 即可获得 PRO 等级。
+Spend more than $# on our webstore to earn the MVP rank.	在我们的网店消费满 $# 即可获得 MVP 等级。
+Spend more than $# on our webstore to earn the ELITE rank.	在我们的网店消费满 $# 即可获得 ELITE 等级。
+Spend more than $# on our webstore to earn the ULTRA rank.	在我们的网店消费满 $# 即可获得 ULTRA 等级。
+time left: # hours and # minutes	剩余时间：#小时#分钟
+sold: # months and # days ago	售出：#个月#天前
+sold: # days and # hours ago	售出：#天#小时前
+next available: # hours and # minutes	下次可用：#小时#分钟
+joined: # days and # hours ago	加入于：#天#小时前
+cmd: {{#}} [name]	命令：{{#}} [名称]
+cmd: {{#}} [price]	命令：{{#}} [价格]
+completed: # year and # months ago	已完成：#年#个月前
+sold: # month and # days ago	售出：# 个月 # 天前
+sold: # hours and # minutes ago	售出：#小时#分钟前
+position: #, #, #	位置：#, #, #
+# years and # months	#年#个月
+time left: # day	剩余时间：#天
+joined: # days and # hours	已加入：#天#小时
+seeds:#x pineapple seeds	种子：#个菠萝种子
+joined: # years and # months ago	加入时间：#年#个月前
+badger crate: # days	獾宝箱：#天
+last online: # month and # days ago	上次在线：#个月#天前
+time left: # hour	剩余时间：#小时
+playtime: # months and # days	游戏时长：#个月#天
+last online: # days and # hours ago	上次在线：#天#小时前
+joined: # hours and # minutes	已加入：#小时#分钟
+gives # items when opened	打开时给予#个物品
+last online: # months and # days ago	最后在线：#个月#天前
+webstore to earn the {{#}} rank.	前往网页商店获取{{#}}等级。
+by {{#}}	由 {{#}} 制作
+world: {{#}}'s realm	世界：{{#}}的境界
+visit {{#}}	访问 {{#}}
+world:{{#}}'s realm	世界：{{#}}的领域
+last seen # days and # hours ago	最后在线：#天#小时前
+friends with {{#}}	与{{#}}成为好友
+last online: # year and # months ago	上次在线：#年#个月前
+to grow each day at # am.	每天上午#点生长。
+completed: # months and # days ago	完成于：#个月#天前
+crops grow each day at # am	作物每天早上#点生长
+last online: # years and # months ago	上次在线：#年#个月前
+time left: # day and # hour	剩余时间：#天#小时
+joined: # years and # months	加入时间：#年#个月
+# day	#天
+total spent: $#	总花费：$#
+last seen #天#小时 ago	最后在线 #天#小时前
+last online: # day and # hours ago	上次在线：#天#小时前
+last seen # hours ago	上次在线：#小时前
+intermediate: (#/#)	中级：(#/#)
+playtime: # month and # days	游戏时长：#个月#天
+# days and # hour	#天#小时
+# hour	#小时
+# rubies	# 红宝石
+# hour and # minute	#小时#分钟
+notes: #/#	音符：#/#
+days until streak resets: #	距离连续登录重置还有：#天
+# minute and # seconds ago	#分#秒前
+# note	# 音符
+# notes	# 个音符
+# seconds ago	#秒前
+(transparent) and #% (visible).	（透明）和 #%（可见）。
+you sent a trade request to {{0}}!	你向 {{0}} 发送了交易请求！
+you must wait # seconds before advertising again!	你必须等待 # 秒才能再次发布广告！
+you must wait # minute and # seconds before advertising again!	你必须等待 # 分钟 # 秒才能再次发布广告！
+you are now trading with {{0}}!	你现在正在与 {{0}} 交易！
+you've received # rubies from {{0}}!	你已从 {{0}} 处收到 # 红宝石！
+you have no teleport requests from {{0}}!	你没有来自 {{0}} 的传送请求！
+you are not friends with {{0}}!	你和 {{0}} 不是好友！
+you invited {{0}} to a party! they have # seconds to accept.	你邀请了 {{0}} 加入队伍！对方有 # 秒时间接受。
+thank you {{0}} for your store purchase. you can support origin realms by visiting	感谢 {{0}} 的商店购买。您可以通过访问以下网址来支持 Origin Realms
+i love you so(p#) - the walters	我爱你如此（第#部分） - the walters
+catches: # # cm | # cm | # cm # cm | # cm | # cm	捕获：# # 厘米 | # 厘米 | # 厘米 # 厘米 | # 厘米 | # 厘米
+basic: (#/#) time left: # hours and # minutes	基础：(#/#) 剩余时间：#小时#分钟
+use {{#}} to advertise globally!	使用{{#}}进行全服公告！
+grand piano (# notes)	三角钢琴（# 音）
+electric guitar (# notes)	电吉他（#音符）
+{{#}} li#	{{#}} 等级#
+accordion (# notes)	手风琴（#个音符）
+completed: # days and # hour ago	已完成：#天#小时前
+players: # next reset: # hours and # minutes	玩家：# 下次重置：# 小时 # 分钟
+players: # next reset: # hour and # minutes	玩家：# 下次重置：#小时#分钟
+hard: (#/#) time left: # hours and # minutes	难度：(#/#) 剩余时间：#小时#分钟
+view {{#}}'s profile	查看 {{#}} 的个人资料
+watered in order for your crop to grow each day at # am.	每天早晨#点浇水，作物才能生长。
+world: {{#}}'s realm position: #, #, #	世界：{{#}} 的境界位置：#, #, #
+lyre (# notes)	里拉琴（#个音符）
+{{#}} cannot teleport to you, you are in a realm they cannot access!	{{#}} 无法传送到你身边，你所在的天境他们无法进入！
+last seen #	最后在线 #
+time cost:#d	耗时：#天
+# aether guard	# 天境守卫
+# hour and # minutes ago	#小时#分钟前
+teleport request sent to {{#}}!	已向 {{#}} 发送传送请求！
+challenging: (#/#) time left: # hours and # minutes	挑战难度：(#/#) 剩余时间：# 小时 # 分钟
+back to normal over the course of # in-game day!	在#个游戏日内恢复正常！
+completed: # days and # hours ago	已完成：#天#小时前
+next cycle: # day and # hours	下个周期：#天#小时
+- time left: # day	- 剩余时间：#天
+# month and # day ago	#个月零#天前
+elevator-#	电梯-#
+task complete! you have completed task ##! + # rubies and # badger coins	任务完成！你已完成任务 ##！+ # 红宝石和 # 獾币
+task complete! you have progressed your streak! + # rubies and # badger coins	任务完成！你的连续进度已推进！+ # 红宝石和 # 獾币
+completed: # day and # hours ago	已完成：# 天 # 小时前
+- world: {{#}}'s realm	- 世界：{{#}} 的领域
+{{#}} is requesting you teleport to them!	{{#}} 正在请求你传送到他们那里！
+#% chance	#% 几率
+organ (# notes)	管风琴（#个音符）
+# months and # day ago	#个月零#天前
+# day and # hour ago	#天#小时前
+intermediate: (#/#) time left: # hours and # minutes	中级：(#/#) 剩余时间：# 小时 # 分钟
+last online: # year and # months ago joined: # years and # months ago	上次在线：#年#个月前 加入：#年#个月前
+- time left: # minutes	- 剩余时间：#分钟
+all tasks complete! you have completed today's tasks! + # rubies and # badger coins	所有任务已完成！你已完成今日任务！+ # 红宝石和 # 獾币
+{{#}} has accepted your teleport request!	{{#}} 已接受你的传送请求！
+spend more than $# on our webstore to earn the {{#}} rank.	在我们的网店消费满 $# 即可获得 {{#}} 等级。
+- webstore to earn the {{#}} rank.	- 前往网页商店获取{{#}}等级。
+# notes, muted	# 个音符，已静音
+catches: # # cm | # cm | # cm	捕获数：# # 厘米 | # 厘米 | # 厘米
+{{#}} would like to teleport to you!	{{#}} 想传送到你身边！
+{{#}} has friend invites disabled!	{{#}} 已禁用好友邀请！
+players: # next reset: # minutes and # seconds	玩家：# 下次重置：#分#秒
+teleporting to {{#}}!	正在传送至 {{#}}！
+time left: # minutes	剩余时间：# 分钟
+guitar (# notes)	吉他（#个音符）
+fertilizer:#x produce multiplier fertilizer	肥料：#倍产量倍率肥料
+teleporting to {{#}}'s realm...	正在传送至 {{#}} 的领域...
+(# cm)	(# 厘米)
+sells for: #	售价：#
+# second ago	#秒前
+sold: # day and # hours ago	售出：#天#小时前
+sold: # days and # hour ago	售出：#天#小时前
+sold: # month ago	售出：#个月前
+yellow perch(# cm)	黄鲈(#厘米)
+# of # sold	已售出 #/#
+time left: # minute and # seconds	剩余时间：#分#秒
+set it as a pet's home in {{#}}	将其设为 {{#}} 中宠物的家
+sold: # minutes and # seconds ago	售出：#分#秒前
+sold: # hour and # minutes ago	售出：#小时#分钟前
+sold: # minute and # seconds ago	已售出：#分#秒前
+catfish (# cm)	鲶鱼 (# 厘米)
+ready to roll (#-#)	准备就绪 (#-#)
+time left: # hour and # minute	剩余时间：#小时#分钟
+completed: # month and # day ago	已完成：#个月#天前
+# month	#个月
+yellow perch (# cm)	黄鲈（#厘米）
+sold: # months ago	售出：#个月前
+from: {{#}}	来自：{{#}}
+completed: # minutes and # seconds ago	已完成：#分#秒前
+# minute and # seconds	#分#秒
+sold: # months and # day ago	售出：#个月#天前
+playtime: # days and # hour	游戏时长：#天#小时
+sold: # month and # day ago	售出：#个月#天前
+completed: # month and # days ago	已完成：#个月零#天前
+hang in there <#	坚持住 <#
+({{#}} find)	({{#}} 次发现)
+its finish slot in {{#}} with it.	它在{{#}}中的炫彩槽位。
+you have #	你有 #
+if you dont have physical rubbies do {{#}} {{#}}	如果你没有实体红宝石，请执行 {{#}} {{#}}
+sold: # second ago	已售出：#秒前
+sold: # hours and # minute ago	已售出：#小时#分钟前
+offered rubies: #,#	已提供红宝石：#,#
+use {{#}} to view	使用 {{#}} 查看
+playtime: # month	游戏时长：#个月
+sold: # hours ago	售出：#小时前
+completed: # month ago	已完成：#个月前
+({{#}} worlds)	({{#}} 个世界)
+# month ago	#个月前
+# below	低于#
+welcome to the public xp farm since #/#	欢迎来到公共经验农场，自#年#月起开放
+its skin slot in {{#}} with it.	在{{#}}中为其皮肤槽位。
+next reset: # hour and # minutes	下次重置：#小时#分钟
+and # more	以及另外 # 个
+#-checker	#格检查器
+your model between #	你的模型在 # 之间
+for your model between #	适用于你的型号，介于 # 之间
+offered rubies: #,#,#	已提供红宝石：#,#,#
+you have #,#	你有 #,#
+{{#}} was here	{{#}} 曾在此
+recipes: blank music #	配方：空白音乐唱片 #
+vol #	音量 #
+# bpm	# 拍/分
+edition ## / #	版本 ## / #
+buy #x for #	以 # 购买 # 个
+mutton collected (#/#)	已收集羊肉 (#/#)
+sweet berrie(s) collected (#/#)	已收集甜浆果 (#/#)
+sweet berries collected (#/#)	已收集甜浆果 (#/#)
+sweet berry collected (#/#)	已收集甜浆果 (#/#)
+gives # items when opened not on sale right now	打开后可获得 # 件物品，目前未出售
+poppies collected (#/#)	已收集虞美人 (#/#)
+last online: # day and # hour ago	上次在线：#天#小时前
+last online: # days and # hour ago	上次在线：#天#小时前
+last online: # hour and # minute ago	上次在线：#小时#分钟前
+last online: # hour and # minutes ago	上次在线：#小时#分钟前
+last online: # hours and # minute ago	上次在线：#小时#分钟前
+last online: # minute and # second ago	上次在线：#分钟#秒前
+last online: # minute and # seconds ago	上次在线：#分钟#秒前
+last online: # minutes and # second ago	上次在线：#分钟#秒前
+last online: # minutes and # seconds ago	上次在线：#分钟#秒前

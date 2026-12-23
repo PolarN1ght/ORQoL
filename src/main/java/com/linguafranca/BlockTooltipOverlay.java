@@ -45,6 +45,11 @@ public final class BlockTooltipOverlay {
     private static final java.util.regex.Pattern LEFTOVER = java.util.regex.Pattern.compile(
             "(?i)to|the|a|an|of|for|in|on|at|and|or|with|by|from|as|is|are|be|it|this|that|your|you");
 
+    /** On/Off 是开关状态值，不能当英文虚词丢弃。 */
+    private static boolean isStateWord(String s) {
+        return "on".equalsIgnoreCase(s) || "off".equalsIgnoreCase(s);
+    }
+
     private static final String GENERATED_NS = "generated";
     private static final String BLOCK_TOOLTIP_PREFIX = "block_tooltip/line";
     private static final String MINECRAFT_NS = "minecraft";
@@ -83,6 +88,14 @@ public final class BlockTooltipOverlay {
     private static final float COLUMN_GAP_PX = 10.0f;
     private static final int MAX_EXPLICIT_GAP_PX = 64;
     private static final int MAX_LEFT_INDENT_PX = 16;
+    private static boolean isJukebox(String title) {
+        if (title == null) {
+            return false;
+        }
+        String lower = title.trim().toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("jukebox") || lower.contains("record player");
+    }
+
     private static final int GRADIENT_COLOR_DIST = 72;
 
     private static final FontDescription DEFAULT_FONT = new FontDescription.Resource(
@@ -159,7 +172,13 @@ public final class BlockTooltipOverlay {
             Set<String> protect = buildProtected(row);
             List<RenderOp> ops = new ArrayList<>(row.parts.size());
             int rowWidth = 0;
+            String rowCtxText = plainRow(row);
+            String titleCtx = plainRow(parsed.rows.get(1));
+            String prevCtx = line > 1 ? plainRow(parsed.rows.get(line - 1)) : "";
+            String nextCtx = line < totalRows ? plainRow(parsed.rows.get(line + 1)) : "";
+            int partIndex = 0;
             for (RowPart part : row.parts) {
+                int currentPart = ++partIndex;
                 if (part instanceof GapPart gap) {
                     ops.add(new GapOp(gap.pixels));
                     rowWidth += gap.pixels;
@@ -175,7 +194,8 @@ public final class BlockTooltipOverlay {
                     String symTrim = sym.text == null ? "" : sym.text.trim();
                     // 符号段里也可能夹着英文虚词（服务端把 " to " 单独放在一个 symbol run 里），
                     // 相邻段已出中文时直接丢弃。
-                    if (anyTranslated && !symTrim.isEmpty() && LEFTOVER.matcher(symTrim).matches()) {
+                    if (anyTranslated && !symTrim.isEmpty() && !isStateWord(symTrim)
+                            && LEFTOVER.matcher(symTrim).matches()) {
                         continue;
                     }
                     Component symComp = Component.literal(sym.text).setStyle(sym.style);
@@ -190,13 +210,22 @@ public final class BlockTooltipOverlay {
                         if (!trimmed.isEmpty()
                                 && !protect.contains(trimmed)
                                 && !NameGuard.isKnownName(trimmed)) {
-                            String zh = TextTranslator.translateTooltipSegment(trimmed, protect);
+                            String zh;
+                                // 唱片机里 Playing: 表示“正在播放”，不是“正在游玩”。
+                                // 同一份 world panel 的 player status 仍使用默认译法。
+                                if (isJukebox(titleCtx) && trimmed.equalsIgnoreCase("Playing:")) {
+                                    zh = "正在播放：";
+                                } else {
+                                    zh = TextTranslator.translateTooltipSegment(trimmed, protect);
+                                }
                             if (zh != null && !zh.equals(trimmed)) {
                                 rendered = preserveEdgeSpaces(original, trimmed, zh);
                                 anyTranslated = true;
-                            } else if (anyTranslated && LEFTOVER.matcher(trimmed).matches()) {
+                            } else if (anyTranslated && !isStateWord(trimmed)
+                                    && LEFTOVER.matcher(trimmed).matches()) {
                                 // 服务端把提示行切成多段，同段里的英文虚词（to / the / of …）单独查不到；
                                 // 相邻段已译成中文时，这些孤立虚词直接丢弃，避免中英混杂。
+                                // On/Off 是开关状态值，不能按虚词丢弃（否则 "Loop: On" 只剩 "循环："）。
                                 rendered = "";
                             }
                         }
@@ -217,36 +246,142 @@ public final class BlockTooltipOverlay {
             }
             // 行级兜底：逐段翻译会留下英文残词（"Right-Click" / "to" / "Purchase" 中 "to"
             // 单独查不到而残留），整行再翻一次并合并成一个文字段，避免中英混杂。
-            StringBuilder plainRow = new StringBuilder();
-            for (RowPart part : row.parts) {
-                if (part instanceof TextPart tp2) {
-                    plainRow.append(tp2.text);
-                } else if (part instanceof SymbolPart sp2) {
-                    plainRow.append(sp2.text);
-                }
-            }
-            String rowText = plainRow.toString();
-            boolean rowHasLetters = rowText.chars().anyMatch(ch -> (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'));
+            String rowText = rowCtxText;
             boolean rowAlreadyTranslated = false;
+            boolean rowStillHasEnglish = false;
+            boolean rowHasIconPart = false;
             for (RenderOp op : ops) {
-                if (op instanceof TextOp textOp && textOp.component().getString().chars()
-                        .anyMatch(ch -> ch >= '\u3400' && ch <= '\u9fff')) {
-                    rowAlreadyTranslated = true;
-                    break;
+                if (op instanceof IconOp) {
+                    rowHasIconPart = true;
+                }
+                if (op instanceof TextOp textOp) {
+                    String text = textOp.component().getString();
+                    if (hasPrivateGlyph(text)) {
+                        rowHasIconPart = true;
+                    }
+                    if (text.chars().anyMatch(ch -> ch >= '\u3400' && ch <= '\u9fff')) {
+                        rowAlreadyTranslated = true;
+                    }
+                    if (text.chars().anyMatch(ch -> (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'))) {
+                        rowStillHasEnglish = true;
+                    }
                 }
             }
-            if (rowHasLetters && rowAlreadyTranslated) {
+            // 行内带图标时不能像以前那样完全跳过兜底：右键/左键提示常被拆成
+            // "- Right-Click to " + "Place" 两个 style run，前半段单独查不到，
+            // 后半段直接命中“放置”，结果只留下前半截英文。这里用去掉私有区字形
+            // 的整行文本查词，替换时仍保留 IconOp，避免图标被重新染色。
+            if (rowHasIconPart) {
+                rowText = withoutPrivateGlyphs(rowText);
+            }
+            // 只有“逐段译完后仍残留英文”才做行级重译。整行已经全中文时保留逐段 TextOp，
+            // 否则会把白标题/灰说明/青操作行的颜色压成同一段样式，也会丢掉原有间距。
+            // 渔获行（Bass (60 cm)）的鱼名与尺寸是两个独立样式段。
+            // 行级兜底会按“最长文字段”选一种颜色重画整行，导致鱼名被尺寸的灰色吞掉；
+            // 即使尺寸暂时没译出，也保留每一段自己的颜色，等模板把尺寸译成中文。
+            String stockRowZh = com.orqol.lang.Lang.stockLineTranslation(rowText.trim());
+            if (stockRowZh == null) {
+                stockRowZh = com.orqol.lang.Lang.editionLineTranslation(rowText.trim());
+            }
+            if (stockRowZh == null) {
+                stockRowZh = com.orqol.lang.Lang.petUseTranslation(rowText.trim());
+            }
+            if (stockRowZh == null) {
+                stockRowZh = com.orqol.lang.Lang.otherFormulaTranslation(rowText.trim());
+            }
+            if ((rowStillHasEnglish && rowAlreadyTranslated
+                    && !com.orqol.lang.Lang.isCatchSizeLine(rowCtxText))
+                    || stockRowZh != null) {
                 String rowTrimmed = rowText.trim();
-                String rowZh = rowTrimmed.isEmpty() ? null
-                        : TextTranslator.translateTooltipSegment(rowTrimmed, protect);
+                String rowZh;
+                if (stockRowZh != null) {
+                    // The per-part pass already turned "left" into 左手. Resolve the
+                    // complete stock phrase before that can become the only text.
+                    rowZh = stockRowZh;
+                } else {
+                        rowZh = rowTrimmed.isEmpty() ? null
+                                : TextTranslator.translateTooltipSegment(rowTrimmed, protect);
+                }
                 boolean zhHasLetters = rowZh != null
                         && rowZh.chars().anyMatch(ch -> (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'));
                 if (rowZh != null && !rowZh.equals(rowTrimmed) && !zhHasLetters) {
+                    // 行级替换时丢掉所有文字段（避免重复），但把整行译文插到**第一个文字段原来的位置**，
+                    // 而不是追加到整行末尾；否则前置 GapOp 会把译文顶出缩进。
+                    // 样式取最长的文字段，并保留它的渐变表（不能只取单一 color）。
+                    TextPart stylePart = null;
+                    for (RowPart part : row.parts) {
+                        if (part instanceof TextPart tp3
+                                && (stylePart == null || tp3.text.length() > stylePart.text.length())) {
+                            stylePart = tp3;
+                        }
+                    }
+                    String rowRendered = preserveEdgeSpaces(rowText, rowTrimmed, rowZh);
+                    // 动作行的前半段（"- Right-Click to "，浅蓝）和动作词
+                    // （"Place"，深蓝）是两个 style run。整行兜底若只用最长
+                    // 文字段的样式重画，动作词会被染成前缀的浅蓝色。
+                    // 找到最后一个纯英文文字段，按它的译文拆出尾部，分别保留
+                    // 前缀和动作词原来的颜色。
+                    TextPart tailPart = null;
+                    for (int i = row.parts.size() - 1; i >= 0; i--) {
+                        if (row.parts.get(i) instanceof TextPart candidate
+                                && !candidate.text.isBlank()
+                                && candidate.text.chars().anyMatch(ch ->
+                                    (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z'))
+                                && candidate.text.chars().noneMatch(ch ->
+                                    ch >= '\u3400' && ch <= '\u9fff')) {
+                            tailPart = candidate;
+                            break;
+                        }
+                    }
+                    String tailZh = null;
+                    if (tailPart != null) {
+                        String tailTrimmed = tailPart.text.trim();
+                        if (!tailTrimmed.isEmpty()) {
+                            tailZh = TextTranslator.translateTooltipSegment(tailTrimmed, protect);
+                        }
+                    }
+                    boolean splitTail = tailZh != null
+                            && !tailZh.isBlank()
+                            && !tailZh.equals(rowRendered)
+                            && rowRendered.endsWith(tailZh)
+                            && rowRendered.length() > tailZh.length();
+                    TextPart prefixPart = stylePart == null
+                            ? new TextPart(rowRendered, null, null, false, false, false, false, false)
+                            : new TextPart(rowRendered, stylePart.color(), stylePart.gradientRgb(),
+                                stylePart.bold(), stylePart.italic(), stylePart.underlined(),
+                                stylePart.strikethrough(), stylePart.obfuscated());
+                    Component rowComp;
+                    Component prefixComp = null;
+                    int prefixWidth = 0;
+                    if (splitTail) {
+                        String prefixRendered = rowRendered.substring(0, rowRendered.length() - tailZh.length());
+                        TextPart prefixStyle = new TextPart(prefixRendered, prefixPart.color(),
+                                prefixPart.gradientRgb(), prefixPart.bold(), prefixPart.italic(),
+                                prefixPart.underlined(), prefixPart.strikethrough(),
+                                prefixPart.obfuscated());
+                        prefixComp = buildTextComponent(prefixRendered, prefixStyle);
+                        prefixWidth = font.width(prefixComp);
+                        rowComp = buildTextComponent(tailZh, tailPart);
+                    } else {
+                        rowComp = buildTextComponent(rowRendered, prefixPart);
+                    }
+                    int rowCompWidth = font.width(rowComp);
                     List<RenderOp> kept = new ArrayList<>();
                     int newWidth = 0;
-                    // 行级替换时**丢掉所有文字段**（包括已经逐段译成中文的），只保留图标与间距，
-                    // 否则会保留逐段译文再拼上整行译文，出现「消防栓消防栓」「购买-右键点击购买」这种重复。
+                    boolean inserted = false;
                     for (RenderOp op : ops) {
+                        if (op instanceof TextOp) {
+                            if (!inserted) {
+                                if (splitTail) {
+                                    kept.add(new TextOp(prefixComp, prefixWidth));
+                                    newWidth += prefixWidth;
+                                }
+                                kept.add(new TextOp(rowComp, rowCompWidth));
+                                newWidth += rowCompWidth;
+                                inserted = true;
+                            }
+                            continue;
+                        }
                         if (op instanceof IconOp iconOp) {
                             kept.add(iconOp);
                             newWidth += iconOp.width();
@@ -255,22 +390,14 @@ public final class BlockTooltipOverlay {
                             newWidth += gapOp.pixels();
                         }
                     }
-                    Style rowStyle = Style.EMPTY;
-                    for (RowPart part : row.parts) {
-                        if (part instanceof TextPart tp3) {
-                            rowStyle = Style.EMPTY
-                                    .withColor(tp3.color())
-                                    .withBold(tp3.bold())
-                                    .withItalic(tp3.italic())
-                                    .withUnderlined(tp3.underlined())
-                                    .withStrikethrough(tp3.strikethrough());
-                            break;
+                    if (!inserted) {
+                        if (splitTail) {
+                            kept.add(new TextOp(prefixComp, prefixWidth));
+                            newWidth += prefixWidth;
                         }
+                        kept.add(new TextOp(rowComp, rowCompWidth));
+                        newWidth += rowCompWidth;
                     }
-                    Component rowComp = Component.literal(preserveEdgeSpaces(rowText, rowTrimmed, rowZh)).setStyle(rowStyle);
-                    int rowCompWidth = font.width(rowComp);
-                    kept.add(new TextOp(rowComp, rowCompWidth));
-                    newWidth += rowCompWidth;
                     ops.clear();
                     ops.addAll(kept);
                     rowWidth = newWidth;
@@ -523,6 +650,35 @@ public final class BlockTooltipOverlay {
         int g = Math.round(((c0 >> 8) & 0xFF) * (1.0f - f) + ((c1 >> 8) & 0xFF) * f);
         int b = Math.round((c0 & 0xFF) * (1.0f - f) + (c1 & 0xFF) * f);
         return (r << 16) | (g << 8) | b;
+    }
+
+    /** 去掉服务端图标字体字形，用于行级查词；图标本身仍由 IconOp 保留。 */
+    private static String withoutPrivateGlyphs(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= '\uE000' && c <= '\uF8FF') || c == '\uFFD0'
+                    || (c >= '\uA000' && c <= '\uA4CF')
+                    || (c >= '\uA880' && c <= '\uA8DF')
+                    || (c >= '\uAC00' && c <= '\uD7AF')) {
+                continue;
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
+    private static boolean hasPrivateGlyph(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= '\uE000' && c <= '\uF8FF') || c == '\uFFD0'
+                    || (c >= '\uA000' && c <= '\uA4CF')
+                    || (c >= '\uA880' && c <= '\uA8DF')
+                    || (c >= '\uAC00' && c <= '\uD7AF')) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void logDebugOnce(ParsedTooltip parsed, boolean anyTranslated) {
@@ -1037,6 +1193,22 @@ public final class BlockTooltipOverlay {
             boolean underlined,
             boolean strikethrough,
             boolean obfuscated) implements RowPart {
+    }
+
+    /** 供详细来源探针使用：一行里所有可见文字（图标/间距除外）。 */
+    private static String plainRow(ParsedRow row) {
+        if (row == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder();
+        for (RowPart part : row.parts) {
+            if (part instanceof TextPart text) {
+                out.append(text.text);
+            } else if (part instanceof SymbolPart symbol) {
+                out.append(symbol.text);
+            }
+        }
+        return out.toString();
     }
 
     record SymbolPart(String text, Style style) implements RowPart {

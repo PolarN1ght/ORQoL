@@ -20,6 +20,8 @@ public final class OrqolGate {
 			return true;
 		}
 		Minecraft minecraft = Minecraft.getInstance();
+		// A client language lookup can run before the client singleton is assigned.
+		if (minecraft == null) return false;
 		ServerData server = minecraft.getCurrentServer();
 		if (server == null || server.ip == null) {
 			return false;
@@ -34,5 +36,14 @@ public final class OrqolGate {
 		gated = result;
 		gatedIp = server.ip;
 		return result;
+	}
+
+	/**
+	 * 连接线程尚未建立、握手还没完成时，用待连接的 {@link ServerData} 单独判断目标服务器。
+	 * 与 {@link #isOriginRealms()} 使用同一地址规则（地址包含 originrealms）。
+	 */
+	public static boolean isOriginRealms(ServerData server) {
+		return server != null && server.ip != null
+			&& server.ip.toLowerCase(Locale.ROOT).contains("originrealms");
 	}
 }

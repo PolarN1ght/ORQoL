@@ -6,6 +6,7 @@ import com.linguafranca.LinguaConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -16,12 +17,18 @@ import java.util.List;
  * OR+ 设置界面：逐项开关本模组自带功能，默认值就是当前代码里的默认值。
  *
  * <p>打开方式：{@code /orqol config}。所有开关即时生效并写回 config/orqol.json，
- * 其中「汉化总开关」在开启时会顺带强制启用内置中文资源包并重载。
+ * 汉化与聊天翻译共用 P 键和命令使用的总开关。
  */
 public final class OrqolConfigScreen extends Screen {
-	private static final int PER_PAGE = 24;
+	/** 单个 OR+ 开关条目；供本界面和 ESC 设置里的 OR+ 页共用同一份目录。 */
+	public record Toggle(String label, String description, java.util.function.BooleanSupplier get, Runnable flip) {
+        public Component tooltip() {
+            return Component.literal(label + (get.getAsBoolean() ? "（已开启）" : "（已关闭）") + "\n" + description);
+        }
 
-	private record Toggle(String label, java.util.function.BooleanSupplier get, Runnable flip) {
+		public String compactLabel() {
+			return ConfigPageLayout.shortName(label);
+		}
 	}
 
 	private final List<Toggle> toggles;
@@ -38,68 +45,69 @@ public final class OrqolConfigScreen extends Screen {
 		this.toggles = buildToggles();
 	}
 
+	/** 返回一份新的 OR+ 开关目录；标签、顺序与本界面完全一致。 */
+	public static List<Toggle> toggleCatalog() {
+		return buildToggles();
+	}
+
 	private static List<Toggle> buildToggles() {
 		List<Toggle> list = new ArrayList<>();
-		OrqolConfig c = OrqolConfig.get();
+		list.add(new Toggle("汉化与聊天翻译", "翻译服务器界面、物品说明和聊天内容。聊天翻译还受翻译服务配置影响。", () -> OrqolConfig.get().langEnabled, Lang::toggle));
+		list.add(new Toggle("本地学习库", "在本机保存并复用译文，遇到相同内容时减少重复翻译。", () -> OrqolConfig.get().langCache, () -> flip(cfg -> cfg.langCache = !cfg.langCache)));
+		list.add(new Toggle("大字形支持", "支持服务器资源包中的超大字形，避免菜单背景和图标缺失。切换后建议重载资源。", () -> OrqolConfig.get().largeGlyphs, () -> flip(cfg -> cfg.largeGlyphs = !cfg.largeGlyphs)));
+		list.add(new Toggle("玩家名保护", "翻译时尽量保留玩家名，避免名字被当作普通单词翻译。", () -> OrqolConfig.get().nameProtection, () -> flip(cfg -> cfg.nameProtection = !cfg.nameProtection)));
 
-		list.add(new Toggle("汉化总开关", () -> OrqolConfig.get().langEnabled, () -> {
-			OrqolConfig cfg = OrqolConfig.get();
-			cfg.langEnabled = !cfg.langEnabled;
-			cfg.save();
-			com.orqol.lingua.LinguaPort.applyEnabled(cfg.langEnabled);
-			Lang.invalidateTranslationCaches();
-			if (cfg.langEnabled) {
-	
-			}
-		}));
-		list.add(new Toggle("聊天 AI 翻译", () -> OrqolConfig.get().chatAiEnabled, () -> {
-			OrqolConfig cfg = OrqolConfig.get();
-			cfg.chatAiEnabled = !cfg.chatAiEnabled;
-			cfg.save();
-			com.orqol.lingua.LinguaPort.applyEnabled(cfg.chatAiEnabled);
-			Lang.invalidateTranslationCaches();
-		}));
-		list.add(new Toggle("AI 兜底", () -> OrqolConfig.get().langAiFallback, () -> flip(cfg -> cfg.langAiFallback = !cfg.langAiFallback)));
-		list.add(new Toggle("本地学习库", () -> OrqolConfig.get().langCache, () -> flip(cfg -> cfg.langCache = !cfg.langCache)));
-		list.add(new Toggle("容器标题翻译", () -> OrqolConfig.get().containerTitleOverlay, () -> flip(cfg -> cfg.containerTitleOverlay = !cfg.containerTitleOverlay)));
-		list.add(new Toggle("菜单说明翻译", () -> OrqolConfig.get().menuNoteOverlay, () -> flip(cfg -> cfg.menuNoteOverlay = !cfg.menuNoteOverlay)));
-		list.add(new Toggle("世界悬浮面板", () -> OrqolConfig.get().worldTooltipOverlay, () -> flip(cfg -> cfg.worldTooltipOverlay = !cfg.worldTooltipOverlay)));
-		list.add(new Toggle("Boss 血条翻译", () -> OrqolConfig.get().bossBarOverlay, () -> flip(cfg -> cfg.bossBarOverlay = !cfg.bossBarOverlay)));
-		list.add(new Toggle("进度提示翻译", () -> OrqolConfig.get().toastOverlay, () -> flip(cfg -> cfg.toastOverlay = !cfg.toastOverlay)));
-		list.add(new Toggle("木牌翻译", () -> OrqolConfig.get().signTranslate, () -> flip(cfg -> cfg.signTranslate = !cfg.signTranslate)));
-		list.add(new Toggle("HUD 横幅翻译", () -> OrqolConfig.get().hudBannerTranslate, () -> flip(cfg -> cfg.hudBannerTranslate = !cfg.hudBannerTranslate)));
-		list.add(new Toggle("大字形支持", () -> OrqolConfig.get().largeGlyphs, () -> flip(cfg -> cfg.largeGlyphs = !cfg.largeGlyphs)));
-		list.add(new Toggle("玩家名保护", () -> OrqolConfig.get().nameProtection, () -> flip(cfg -> cfg.nameProtection = !cfg.nameProtection)));
-
-		list.add(new Toggle("火箭 HUD", () -> OrqolConfig.get().rocketHudEnabled, () -> flip(cfg -> cfg.rocketHudEnabled = !cfg.rocketHudEnabled)));
-		list.add(new Toggle("火箭 HUD 预览", () -> OrqolConfig.get().rocketHudPreview, () -> flip(cfg -> cfg.rocketHudPreview = !cfg.rocketHudPreview)));
-		list.add(new Toggle("提交清单 HUD", () -> OrqolConfig.get().streakHudEnabled, () -> {
+		list.add(new Toggle("火箭 HUD", "在屏幕上显示火箭靴的剩余燃料。", () -> OrqolConfig.get().rocketHudEnabled, () -> flip(cfg -> cfg.rocketHudEnabled = !cfg.rocketHudEnabled)));
+		list.add(new Toggle("提交清单 HUD", "在屏幕上列出每日提交任务所需的材料和数量。", () -> OrqolConfig.get().streakHudEnabled, () -> {
 			flip(cfg -> cfg.streakHudEnabled = !cfg.streakHudEnabled);
 			if (OrqolConfig.get().streakHudEnabled) {
 				// 与 Z 键开关同一行为：打开时主动静默拉一次清单（不弹界面）。
 				com.orqol.client.StreakTasks.requestIfStale();
 			}
 		}));
-		list.add(new Toggle("提交清单自动请求", () -> OrqolConfig.get().streakAutoRequest, () -> flip(cfg -> cfg.streakAutoRequest = !cfg.streakAutoRequest)));
-		list.add(new Toggle("命令宏", () -> OrqolConfig.get().commandMacrosEnabled, () -> flip(cfg -> cfg.commandMacrosEnabled = !cfg.commandMacrosEnabled)));
-		list.add(new Toggle("命令补全", () -> OrqolConfig.get().autoCompletion, () -> flip(cfg -> cfg.autoCompletion = !cfg.autoCompletion)));
-		list.add(new Toggle("剔除优化", () -> OrqolConfig.get().cullingOptimization, () -> flip(cfg -> cfg.cullingOptimization = !cfg.cullingOptimization)));
-		list.add(new Toggle("皮肤缓存修复", () -> OrqolConfig.get().skinCacheRepair, () -> flip(cfg -> cfg.skinCacheRepair = !cfg.skinCacheRepair)));
-		list.add(new Toggle("强制无边框全屏", () -> OrqolConfig.get().forceBorderlessFullscreen, () -> flip(cfg -> cfg.forceBorderlessFullscreen = !cfg.forceBorderlessFullscreen)));
-		list.add(new Toggle("可疑方块保护", () -> OrqolConfig.get().protectSuspiciousBlocks, () -> flip(cfg -> cfg.protectSuspiciousBlocks = !cfg.protectSuspiciousBlocks)));
-		list.add(new Toggle("拍卖成交提示音", () -> OrqolConfig.get().auctionPing, () -> flip(cfg -> cfg.auctionPing = !cfg.auctionPing)));
-		list.add(new Toggle("快速上架窗口", () -> OrqolConfig.get().auctionQuickList, () -> flip(cfg -> cfg.auctionQuickList = !cfg.auctionQuickList)));
-		list.add(new Toggle("炫彩兼容", () -> OrqolConfig.get().finishCompatibility, () -> flip(cfg -> cfg.finishCompatibility = !cfg.finishCompatibility)));
-		list.add(new Toggle("雕像着色器修复", () -> OrqolConfig.get().statueShaderFix, () -> flip(cfg -> cfg.statueShaderFix = !cfg.statueShaderFix)));
-		list.add(new Toggle("社交菜单过滤", () -> OrqolConfig.get().socialMenuFilter, () -> flip(cfg -> cfg.socialMenuFilter = !cfg.socialMenuFilter)));
-		list.add(new Toggle("过场动画增强", () -> OrqolConfig.get().cutsceneEnhancements, () -> flip(cfg -> cfg.cutsceneEnhancements = !cfg.cutsceneEnhancements)));
-		list.add(new Toggle("自定义物品 ID", () -> OrqolConfig.get().customItemIds, () -> flip(cfg -> cfg.customItemIds = !cfg.customItemIds)));
-		list.add(new Toggle("自定义方块物品", () -> OrqolConfig.get().customBlockItemPass, () -> flip(cfg -> cfg.customBlockItemPass = !cfg.customBlockItemPass)));
-		list.add(new Toggle("自定义方块平滑破坏", () -> OrqolConfig.get().customBlockBreakSmooth, () -> flip(cfg -> cfg.customBlockBreakSmooth = !cfg.customBlockBreakSmooth)));
-		list.add(new Toggle("UI 调试日志", () -> OrqolConfig.get().uiProbe, () -> flip(cfg -> cfg.uiProbe = !cfg.uiProbe)));
-		list.add(new Toggle("交互请求提醒", () -> OrqolConfig.get().interactionAlerts, () -> flip(cfg -> cfg.interactionAlerts = !cfg.interactionAlerts)));
-		list.add(new Toggle("聊天频道固定", () -> OrqolConfig.get().chatChannelsEnabled, () -> flip(cfg -> cfg.chatChannelsEnabled = !cfg.chatChannelsEnabled)));
-		list.add(new Toggle("邀请确认弹窗", () -> OrqolConfig.get().requestPopupEnabled, () -> flip(cfg -> cfg.requestPopupEnabled = !cfg.requestPopupEnabled)));
+		list.add(new Toggle("提交清单自动请求", "清单需要更新时自动向服务器发送 /streaks。关闭后可手动打开任务菜单刷新。", () -> OrqolConfig.get().streakAutoRequest, () -> flip(cfg -> cfg.streakAutoRequest = !cfg.streakAutoRequest)));
+		list.add(new Toggle("命令宏", "允许通过绑定的快捷键执行你保存的命令。命令会发送给服务器。", () -> OrqolConfig.get().commandMacrosEnabled, () -> flip(cfg -> cfg.commandMacrosEnabled = !cfg.commandMacrosEnabled)));
+		list.add(new Toggle("背包导航栏", "在背包界面显示常用菜单的快捷入口。", () -> OrqolConfig.get().inventoryNavigator, () -> flip(cfg -> cfg.inventoryNavigator = !cfg.inventoryNavigator)));
+		list.add(new Toggle("配方快捷查询", "在容器内将鼠标移到物品上，默认按 R 查配方、按 U 查用途。", () -> OrqolConfig.get().recipeLookup, () -> flip(cfg -> cfg.recipeLookup = !cfg.recipeLookup)));
+		list.add(new Toggle("OR+ 主菜单", "使用 OR+ 的游戏主菜单。关闭后恢复原有主菜单。", () -> OrqolConfig.get().beyondMainMenu, () -> flip(cfg -> cfg.beyondMainMenu = !cfg.beyondMainMenu)));
+		list.add(new Toggle("OR+ 暂停菜单", "按 Esc 时显示 OR+ 暂停菜单及内置设置页。", () -> OrqolConfig.get().beyondPauseMenu, () -> flip(cfg -> cfg.beyondPauseMenu = !cfg.beyondPauseMenu)));
+		list.add(new Toggle("OR+ 加载画面", "使用 OR+ 的资源加载画面。", () -> OrqolConfig.get().beyondLoadingScreen, () -> flip(cfg -> cfg.beyondLoadingScreen = !cfg.beyondLoadingScreen)));
+		list.add(new Toggle("OR+ 连接/断开界面", "使用 OR+ 的连接进度和断开连接页面。", () -> OrqolConfig.get().beyondConnectScreens, () -> flip(cfg -> cfg.beyondConnectScreens = !cfg.beyondConnectScreens)));
+		list.add(new Toggle("命令补全", "输入聊天内容时，用 @ 补全玩家名，用英文冒号补全表情。", () -> OrqolConfig.get().autoCompletion, () -> flip(cfg -> cfg.autoCompletion = !cfg.autoCompletion)));
+		list.add(new Toggle("剔除优化", "跳过视野外的展示实体等不需要绘制的内容。发现模型异常消失时可关闭排查。", () -> OrqolConfig.get().cullingOptimization, () -> flip(cfg -> cfg.cullingOptimization = !cfg.cullingOptimization)));
+		list.add(new Toggle("皮肤缓存修复", "翻页时刷新失效的皮肤缓存，减少头像显示错误或纹理丢失。", () -> OrqolConfig.get().skinCacheRepair, () -> flip(cfg -> cfg.skinCacheRepair = !cfg.skinCacheRepair)));
+		list.add(new Toggle("强制无边框全屏", "全屏时使用覆盖桌面的无边框窗口，方便切换应用。", () -> OrqolConfig.get().forceBorderlessFullscreen, () -> flip(cfg -> cfg.forceBorderlessFullscreen = !cfg.forceBorderlessFullscreen)));
+		list.add(new Toggle("可疑方块保护", "降低误挖可疑方块的风险，方便使用刷子考古。", () -> OrqolConfig.get().protectSuspiciousBlocks, () -> flip(cfg -> cfg.protectSuspiciousBlocks = !cfg.protectSuspiciousBlocks)));
+		list.add(new Toggle("拍卖成交提示音", "自己的拍卖物品成交时播放提示音。", () -> OrqolConfig.get().auctionPing, () -> flip(cfg -> cfg.auctionPing = !cfg.auctionPing)));
+		list.add(new Toggle("快速上架窗口", "点击拍卖界面的加号选择物品并定价。确认后会换到主手并发送两次上架命令，第二次完成上架。", () -> OrqolConfig.get().auctionQuickList, () -> flip(cfg -> cfg.auctionQuickList = !cfg.auctionQuickList)));
+		list.add(new Toggle("炫彩兼容", "开启光影时重建服务器物品的特殊漆面，减少整件物品变成洋红色等异常。", () -> OrqolConfig.get().finishCompatibility, () -> flip(cfg -> cfg.finishCompatibility = !cfg.finishCompatibility)));
+		list.add(new Toggle("雕像着色器修复", "在光影下还原命名雕像各部件的位置和材质，减少雕像消失或错位。", () -> OrqolConfig.get().statueShaderFix, () -> flip(cfg -> cfg.statueShaderFix = !cfg.statueShaderFix)));
+		list.add(new Toggle("社交菜单过滤", "在社交菜单中隐藏 NPC、表情等占用玩家列表的虚拟角色。", () -> OrqolConfig.get().socialMenuFilter, () -> flip(cfg -> cfg.socialMenuFilter = !cfg.socialMenuFilter)));
+		list.add(new Toggle("过场动画增强", "在以雕刻南瓜触发的过场中锁定鼠标并将视野固定为 70。", () -> OrqolConfig.get().cutsceneEnhancements, () -> flip(cfg -> cfg.cutsceneEnhancements = !cfg.cutsceneEnhancements)));
+		list.add(new Toggle("自定义物品 ID", "开启高级物品提示（F3+H）后显示服务器物品的真实 ID，方便区分使用相同原版物品的不同道具。", () -> OrqolConfig.get().customItemIds, () -> flip(cfg -> cfg.customItemIds = !cfg.customItemIds)));
+		list.add(new Toggle("原版放置逻辑", "未潜行时，手持方块右键点不可交互的音符盒装饰方块，可尝试贴着它放置。手持其他物品时会尝试使用。关闭后装饰方块会拦下右键，仍不会调音。模拟潜行和快速放置由其他开关控制。", () -> OrqolConfig.get().customBlockItemPass, () -> flip(cfg -> cfg.customBlockItemPass = !cfg.customBlockItemPass)));
+		list.add(new Toggle("自定义方块平滑破坏", "减少网络延迟导致的自定义方块破坏后短暂重现或闪烁。", () -> OrqolConfig.get().customBlockBreakSmooth, () -> flip(cfg -> cfg.customBlockBreakSmooth = !cfg.customBlockBreakSmooth)));
+		list.add(new Toggle("交互请求提醒", "收到传送、交易、私聊或被人提及时，在右上角显示通知并播放提示音。", () -> OrqolConfig.get().interactionAlerts, () -> flip(cfg -> cfg.interactionAlerts = !cfg.interactionAlerts)));
+		list.add(new Toggle("聊天频道固定", "记住选中的聊天频道或私聊对象，发言时自动补上对应的命令前缀。", () -> OrqolConfig.get().chatChannelsEnabled, () -> flip(cfg -> cfg.chatChannelsEnabled = !cfg.chatChannelsEnabled)));
+		list.add(new Toggle("邀请确认弹窗", "收到传送、交易、好友、领域或组队邀请时显示确认窗口。", () -> OrqolConfig.get().requestPopupEnabled, () -> flip(cfg -> cfg.requestPopupEnabled = !cfg.requestPopupEnabled)));
+		// —— OR Stash 0.5.9 纯客户端功能 ——
+		list.add(new Toggle("单价 Lore", "在成组物品的价格下方显示每件的平均价格，方便比较。", () -> OrqolConfig.get().pricePerItem, () -> flip(cfg -> cfg.pricePerItem = !cfg.pricePerItem)));
+		list.add(new Toggle("手势拥有提示", "在手势代币说明中标注是否已拥有，依据服务器返回的手势命令补全判断。", () -> OrqolConfig.get().gestureLore, () -> flip(cfg -> cfg.gestureLore = !cfg.gestureLore)));
+		list.add(new Toggle("饰品拥有提示", "在饰品说明中标注是否已拥有，结果取决于已读取的饰品信息。", () -> OrqolConfig.get().cosmeticLore, () -> flip(cfg -> cfg.cosmeticLore = !cfg.cosmeticLore)));
+		list.add(new Toggle("作物星级", "在物品格左上角用星星显示作物品质。", () -> OrqolConfig.get().cropStars, () -> flip(cfg -> cfg.cropStars = !cfg.cropStars)));
+		list.add(new Toggle("特殊颜色 Lore", "在可染色物品的说明中标明是否为特殊颜色。", () -> OrqolConfig.get().specialColorLore, () -> flip(cfg -> cfg.specialColorLore = !cfg.specialColorLore)));
+		list.add(new Toggle("表情选择器", "打开聊天时提供表情选择入口，点选即可插入表情。", () -> OrqolConfig.get().emojiPicker, () -> flip(cfg -> cfg.emojiPicker = !cfg.emojiPicker)));
+		list.add(new Toggle("快捷设家", "左键设家，Shift 加左键删除，右键查看列表。可用滚轮切换目标，操作会发送服务器命令。", () -> OrqolConfig.get().quickSethome, () -> flip(cfg -> cfg.quickSethome = !cfg.quickSethome)));
+		list.add(new Toggle("移除聊天指示条", "隐藏聊天消息旁的指示条，仅改变显示效果。", () -> OrqolConfig.get().removeChatIndicators, () -> flip(cfg -> cfg.removeChatIndicators = !cfg.removeChatIndicators)));
+		list.add(new Toggle("屏蔽 Genie 广告和提示音", "隐藏 Genie 随机推送的商店广告，并屏蔽对应提示音。", () -> OrqolConfig.get().hideGenieStoreAds, () -> flip(cfg -> cfg.hideGenieStoreAds = !cfg.hideGenieStoreAds)));
+		list.add(new Toggle("队伍消息提示音", "收到队伍聊天消息时播放提示音。", () -> OrqolConfig.get().partyPing, () -> flip(cfg -> cfg.partyPing = !cfg.partyPing)));
+		list.add(new Toggle("主播模式", "隐藏部分位置和领域信息，包括相关界面和 Discord 状态。不会遮挡所有聊天或个人信息。", () -> OrqolConfig.get().streamerMode, () -> flip(cfg -> cfg.streamerMode = !cfg.streamerMode)));
+		list.add(new Toggle("刷子大图预览", "刷可疑方块到第二阶段时，放大显示里面的物品。可用 /orqol brush 调整位置和大小。", () -> OrqolConfig.get().bigSusItem, () -> flip(cfg -> cfg.bigSusItem = !cfg.bigSusItem)));
+		list.add(new Toggle("自定义方块中键选取", "对准自定义方块按选取键（默认鼠标中键），尝试选中背包里对应的物品。", () -> OrqolConfig.get().blockPicker, () -> flip(cfg -> cfg.blockPicker = !cfg.blockPicker)));
+		list.add(new Toggle("服务器资源包顺序记忆", "记住服务器资源包与本地资源包的排列顺序，重新连接时尝试恢复。", () -> OrqolConfig.get().resourcePackOrder, () -> flip(cfg -> cfg.resourcePackOrder = !cfg.resourcePackOrder)));
+		list.add(new Toggle("自动启用 OR 资源包", "服务器资源包设为询问时，自动接受 Origin Realms 的资源包。明确禁用时仍不加载。", () -> OrqolConfig.get().autoAcceptOriginServerPacks, () -> flip(cfg -> cfg.autoAcceptOriginServerPacks = !cfg.autoAcceptOriginServerPacks)));
+		list.add(new Toggle("Discord 状态（需 App ID）", "向 Discord 提供游戏状态，好友可能看到你的活动。需要先设置应用 ID。", () -> OrqolConfig.get().discordRichPresence, () -> flip(cfg -> cfg.discordRichPresence = !cfg.discordRichPresence)));
+		list.add(new Toggle("主城性能模式（展示物视距/阴影）", "在主城缩短展示实体的可见距离并减少阴影开销。远处装饰可能稍晚出现。", () -> OrqolConfig.get().mainCityPerformanceMode, () -> flip(cfg -> cfg.mainCityPerformanceMode = !cfg.mainCityPerformanceMode)));
 		return list;
 	}
 
@@ -112,28 +120,29 @@ public final class OrqolConfigScreen extends Screen {
 
 	@Override
 	protected void init() {
-		int perColumn = 8;
-		int columns = 3;
-		int buttonWidth = 150;
-		int buttonHeight = 20;
-		int gap = 4;
-		int totalWidth = columns * buttonWidth + (columns - 1) * gap;
+		ConfigPageLayout layout = ConfigPageLayout.fit(width, height);
+		int perColumn = layout.rows();
+		int buttonWidth = layout.buttonWidth();
+		int totalWidth = layout.width();
 		int left = (this.width - totalWidth) / 2;
-		int top = 40;
-
-		int start = page * PER_PAGE;
-		int end = Math.min(start + columns * perColumn, toggles.size());
+		page = Math.min(page, (toggles.size() - 1) / layout.pageSize());
+		int start = page * layout.pageSize();
+		int end = Math.min(start + layout.pageSize(), toggles.size());
 		for (int i = start; i < end; i++) {
 			Toggle toggle = toggles.get(i);
 			int index = i - start;
 			int column = index / perColumn;
 			int row = index % perColumn;
-			int x = left + column * (buttonWidth + gap);
-			int y = top + row * (buttonHeight + gap);
-			addRenderableWidget(Button.builder(label(toggle), button -> {
+			int x = left + column * (buttonWidth + ConfigPageLayout.GAP);
+			int y = layout.top() + row * ConfigPageLayout.STEP;
+			String state = toggle.get().getAsBoolean() ? "：开" : "：关";
+			String label = toggle.compactLabel() + state;
+			Button.Builder builder = Button.builder(Component.literal(label), button -> {
 				toggle.flip().run();
 				rebuildWidgets();
-			}).bounds(x, y, buttonWidth, buttonHeight).build());
+			}).bounds(x, y, buttonWidth, 20);
+			builder.tooltip(Tooltip.create(toggle.tooltip()));
+			addRenderableWidget(builder.build());
 		}
 
 		int bottom = this.height - 32;
@@ -143,7 +152,7 @@ public final class OrqolConfigScreen extends Screen {
 				rebuildWidgets();
 			}).bounds(left, bottom, 70, 20).build());
 		}
-		if ((page + 1) * PER_PAGE < toggles.size()) {
+		if (end < toggles.size()) {
 			addRenderableWidget(Button.builder(Component.literal("下一页"), b -> {
 				page++;
 				rebuildWidgets();
@@ -151,26 +160,28 @@ public final class OrqolConfigScreen extends Screen {
 		}
 		addRenderableWidget(Button.builder(Component.literal("完成"), b -> onClose())
 			.bounds(left + totalWidth / 2 - 50, bottom, 100, 20).build());
-		// 聊天 AI 翻译的接口设置（端点 / 模型 / API Key）
-		addRenderableWidget(Button.builder(Component.literal("AI 接口设置"), b -> {
+		int third = Math.min(110, (totalWidth - 8) / 3);
+		addRenderableWidget(Button.builder(Component.literal("翻译接口"), b -> {
 			Minecraft client = Minecraft.getInstance();
 			if (client != null && client.gui != null) {
 				client.gui.setScreen(new ChatAiScreen(this));
 			}
-		}).bounds(left, bottom - 24, 110, 20).build());
-	}
-
-	private static Component label(Toggle toggle) {
-		boolean on = toggle.get().getAsBoolean();
-		return Component.literal(toggle.label() + "：" + (on ? "开" : "关"));
+		}).bounds(left, bottom - 24, third, 20).build());
+		addRenderableWidget(Button.builder(Component.literal("配方按键"), b ->
+			Minecraft.getInstance().gui.setScreen(new RecipeKeysScreen(this)))
+			.bounds(left + (totalWidth - third) / 2, bottom - 24, third, 20).build());
+		addRenderableWidget(Button.builder(Component.literal("服务器 IP"), b -> {
+			Minecraft client = Minecraft.getInstance();
+			if (client != null && client.gui != null) {
+				client.gui.setScreen(new com.orqol.gui.BeyondServerIpScreen(this));
+			}
+		}).bounds(left + totalWidth - third, bottom - 24, third, 20).build());
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
 		graphics.centeredText(this.font, this.title, this.width / 2, 16, 0xFFFFFFFF);
-		String tip = "默认值即当前版本出厂状态；改动会立即保存到 config/orqol.json";
-		graphics.text(this.font, tip, this.width / 2 - this.font.width(tip) / 2, this.height - 46, 0xFFA0A0A0);
 	}
 
 	@Override

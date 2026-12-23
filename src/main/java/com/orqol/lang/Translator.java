@@ -43,8 +43,11 @@ public final class Translator {
 		if (!allowFragment && isFragment(raw.strip())) {
 			return null;
 		}
-		if (Lang.isCommandOrUrlText(raw)) {
+		if (Lang.isCommandOrUrlText(raw) || Lang.isNamespaceId(raw)) {
 			return null;
+		}
+		if (Lang.hasOrBitVariant(raw)) {
+			return Lang.translateTextPreservingOrBit(raw);
 		}
 		// 附魔等级（I/II/III/IV/V…）与纯数字不是「词」：LF 词库里存在 `iii → 三`，
 		// 一旦让它参与查表，所有 III 级附魔都会变成「三」。

@@ -37,10 +37,10 @@ public abstract class EntityNameTranslateMixin {
 			return;
 		}
 		// 名字牌每帧每实体都会问一次：走记忆版，同一 Component 只真正翻译一次（== 短路）。
-		Component translated = Lang.translateHologramCached(name);
-		if (translated != null && translated != name) {
-			cir.setReturnValue(translated);
-		}
+			Component translated = Lang.translateHologramCached(name);
+			if (translated != null && translated != name) {
+				cir.setReturnValue(translated);
+			}
 	}
 
 	@Inject(method = "getCustomName", at = @At("RETURN"), cancellable = true, require = 0)
@@ -53,9 +53,9 @@ public abstract class EntityNameTranslateMixin {
 			return;
 		}
 		// 名字牌每帧每实体都会问一次：走记忆版，同一 Component 只真正翻译一次（== 短路）。
-		Component translated = Lang.translateHologramCached(name);
-		if (translated != null && translated != name) {
-			cir.setReturnValue(translated);
-		}
+			Component translated = Lang.translateHologramCached(name);
+			if (translated != null && translated != name) {
+				cir.setReturnValue(translated);
+			}
 	}
 }

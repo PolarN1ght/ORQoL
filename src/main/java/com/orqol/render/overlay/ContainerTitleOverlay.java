@@ -1,6 +1,5 @@
 package com.orqol.render.overlay;
 
-import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
 import com.orqol.lang.PlayerNames;
 import com.orqol.lang.TextMask;
@@ -26,16 +25,11 @@ import net.minecraft.util.FormattedCharSequence;
  * <ul>
  *   <li>中文比原 run 宽太多（>8px）就不替换，保持英文，避免压到相邻元素/跑出框；</li>
  *   <li>命令/网址/玩家名不翻；</li>
- *   <li>默认 **关闭**（{@code containerTitleOverlay = false}），打开后先看效果再决定是否默认开。</li>
  * </ul>
  *
  * <p>基线：每种字体探一次 'A' 的 {@code top}，按 {@code 7 - top} 换算（同 P1 图标）。
  */
 public final class ContainerTitleOverlay {
-	/** 调试：标题文字段翻译结果（每次会话最多 40 行）。 */
-	private static final java.util.concurrent.atomic.AtomicInteger DEBUG_SEGS =
-		new java.util.concurrent.atomic.AtomicInteger();
-	private static final java.util.Set<String> DEBUG_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final int VANILLA_ASCENT = 7;
 	private static final float WIDTH_OVERFLOW_TOL_PX = 8.0f;
 	private static final int MAX_PARSE_CACHE = 8;
@@ -52,11 +46,6 @@ public final class ContainerTitleOverlay {
 	private static final Map<FontDescription, float[]> BOX = new IdentityHashMap<>();
 	/** 中文字体（{@code orqol:cjk}）量 '中' 得到的字形框，作为对齐基准。 */
 	private static final Map<Font, float[]> CJK_BOX = new IdentityHashMap<>();
-	private static final java.util.Set<String> DEBUG_FONTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
-	/** 整段合并成功的诊断（每会话最多 8 行）。 */
-	private static final java.util.Set<String> DEBUG_MERGE = java.util.concurrent.ConcurrentHashMap.newKeySet();
-	/** 整段没命中时的候选串诊断（每会话最多 6 行）。 */
-	private static final java.util.Set<String> DEBUG_MISS = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static int rendering;
 	private static int depth;
 
@@ -82,28 +71,8 @@ public final class ContainerTitleOverlay {
 		if (rendering > 0 || depth <= 0 || !Lang.translationOn() || graphics == null || font == null || text == null) {
 			return false;
 		}
-		OrqolConfig config = OrqolConfig.get();
-		if (config == null) {
-			return false;
-		}
 		Parsed parsed = parseCached(font, text);
 		if (parsed == null || parsed.runs.isEmpty()) {
-			return false;
-		}
-		if (DEBUG_LOGGED.size() < 40 && DEBUG_LOGGED.add(text.getString())) {
-			int draws = 0;
-			for (Run run : parsed.runs) {
-				if (run.draw != null) {
-					draws++;
-				}
-			}
-			org.slf4j.LoggerFactory.getLogger("ORQoL/Title").info(
-				"[容器标题] text=\"{}\" runs={} draws={} complete={} noteTiles={} cfgTitle={} cfgNote={}",
-				text.getString().replace("\n", "\\n"), parsed.runs.size(), draws, parsed.complete,
-				parsed.hasNoteTiles, config.containerTitleOverlay, config.menuNoteOverlay);
-		}
-		// 两条独立通道：带框体瓦片的侧边说明框（menuNoteOverlay）与容器标题（containerTitleOverlay，默认关）。
-		if (!(config.menuNoteOverlay && parsed.hasNoteTiles) && !config.containerTitleOverlay) {
 			return false;
 		}
 		// 掩码组件由 parse 构建并缓存（保留 \n，多行说明框按行重画）。
@@ -150,7 +119,7 @@ public final class ContainerTitleOverlay {
 			CACHE.clear();
 		}
 		Parsed parsed = parse(font, text);
-		CACHE.put(text, parsed == null ? new Parsed(List.of(), Component.empty(), false, false, Lang.revision()) : parsed);
+		CACHE.put(text, parsed == null ? new Parsed(List.of(), Component.empty(), false, Lang.revision()) : parsed);
 		return parsed;
 	}
 
@@ -159,7 +128,6 @@ public final class ContainerTitleOverlay {
 		MutableComponent masked = Component.empty();
 		float[] cursor = {0f};
 		int[] line = {0};
-		boolean[] noteTiles = {false};
 		text.visit((style, content) -> {
 			if (runs.size() >= MAX_RUNS || content == null || content.isEmpty()) {
 				return Optional.empty();
@@ -173,13 +141,6 @@ public final class ContainerTitleOverlay {
 					masked.append(Component.literal("\n").withStyle(runStyle));
 				}
 				String part = parts[i];
-				for (int k = 0; k < part.length(); k++) {
-					char pc = part.charAt(k);
-					if (pc >= '\uA210' && pc <= '\uA227') {
-						noteTiles[0] = true;
-						break;
-					}
-				}
 				// 按「图标字形段 / 文字段」切分：文字段单独翻译并用掩码换成中文，
 				// 图标段原样保留，这样标题里的图标不会丢，也不会整段跳过。
 				int cursorInPart = 0;
@@ -218,7 +179,7 @@ public final class ContainerTitleOverlay {
 		// 掩码组件必须与原组件逐字符一致：一旦片段被截断，接管绘制会吞掉后面的整屏文字，
 		// 这种情况宁可放弃接管（保持英文），也不能画残。
 		boolean complete = masked.getString().equals(text.getString());
-		return runs.isEmpty() ? null : new Parsed(runs, masked, noteTiles[0], complete, Lang.revision());
+		return runs.isEmpty() ? null : new Parsed(runs, masked, complete, Lang.revision());
 	}
 
 	private static boolean hasPrivateUse(String text) {
@@ -287,11 +248,6 @@ public final class ContainerTitleOverlay {
 			return 0;
 		}
 		int dy = Math.round((box[0] + box[1]) / 2f - (cjk[0] + cjk[1]) / 2f);
-		if (DEBUG_FONTS.size() < 12 && DEBUG_FONTS.add(String.valueOf(descriptor))) {
-			org.slf4j.LoggerFactory.getLogger("ORQoL/Title").info(
-				"[ORQoL][font-offset] font={} box={}..{} cjk={}..{} dy={}",
-				descriptor, box[0], box[1], cjk[0], cjk[1], dy);
-		}
 		return dy;
 	}
 
@@ -354,12 +310,6 @@ public final class ContainerTitleOverlay {
 		if (run.draw != null || hasPrivateUse(run.text) || !translatable(trimmed)) {
 			return;
 		}
-		if (DEBUG_SEGS.get() < 40 && hasAsciiLetter(trimmed)) {
-			DEBUG_SEGS.incrementAndGet();
-			org.slf4j.LoggerFactory.getLogger("ORQoL/Title").info(
-				"[ORQoL][title-seg] seg=\"{}\" translatable=true result=\"{}\"",
-				trimmed, String.valueOf(translateSegment(trimmed)));
-		}
 		String zh = translateSegment(trimmed);
 		if (zh == null || zh.equals(trimmed) || !Lang.hasCjk(zh) || zh.indexOf('\n') >= 0) {
 			return;
@@ -419,7 +369,6 @@ public final class ContainerTitleOverlay {
 			// 段数上限放宽到 24：`Buy 3x or more of this bundle…` 里数字都是独立样式段，
 			// 整句有十来段，卡在 6 段永远拼不全（这一版之前的失败原因）。
 			int hitLen = 0;
-			String hitCand = null;
 			String zh = null;
 			for (int len = 2; len <= block.size() && zh == null; len++) {
 				String cand = joinGap(block, gaps, len);
@@ -429,7 +378,6 @@ public final class ContainerTitleOverlay {
 				String hit = dictHit(cand);
 				if (hit != null && !hit.equals(cand) && Lang.hasCjk(hit) && hit.indexOf('\n') < 0) {
 					hitLen = len;
-					hitCand = cand;
 					zh = hit;
 				}
 			}
@@ -446,27 +394,13 @@ public final class ContainerTitleOverlay {
 						String hit = dictHit(cand);
 						if (hit != null && !hit.equals(cand) && Lang.hasCjk(hit) && hit.indexOf('\n') < 0) {
 							hitLen = len;
-							hitCand = cand;
 							zh = hit;
 						}
 					}
 				}
 			}
 			if (zh == null) {
-				// 没命中时留一条线索：把最可能的拼法打出来，方便核对差在哪个空格。
-				if (block.size() >= 3) {
-					String gapJoin = joinGap(block, gaps, Math.min(block.size(), 24));
-					if (DEBUG_MISS.size() < 6 && DEBUG_MISS.add(gapJoin)) {
-						org.slf4j.LoggerFactory.getLogger("ORQoL/Title").info(
-							"[ORQoL][merge-miss] 段数={} 间隙拼=\"{}\" 直拼=\"{}\"",
-							Math.min(block.size(), 24), gapJoin, joinRuns(block, Math.min(block.size(), 24), 0));
-					}
-				}
 				continue;
-			}
-			if (DEBUG_MERGE.size() < 8 && DEBUG_MERGE.add(zh)) {
-				org.slf4j.LoggerFactory.getLogger("ORQoL/Title").info(
-					"[ORQoL][merge] 段数={} 原文=\"{}\" 译文=\"{}\"", hitLen, hitCand, zh);
 			}
 			applyParagraph(font, block.subList(0, hitLen), zh);
 		}
@@ -691,16 +625,14 @@ public final class ContainerTitleOverlay {
 
 	private static final class Parsed {
 		final List<Run> runs;
-		final boolean hasNoteTiles;
 		final boolean complete;
 		final int revision;
 		/** 掩码后的原文组件：解析时构建并缓存，之后每帧复用（保留 \n）。 */
 		final MutableComponent masked;
 
-		Parsed(List<Run> runs, MutableComponent masked, boolean hasNoteTiles, boolean complete, int revision) {
+		Parsed(List<Run> runs, MutableComponent masked, boolean complete, int revision) {
 			this.runs = runs;
 			this.masked = masked;
-			this.hasNoteTiles = hasNoteTiles;
 			this.complete = complete;
 			this.revision = revision;
 		}

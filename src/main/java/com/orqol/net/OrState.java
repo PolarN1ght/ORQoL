@@ -76,6 +76,39 @@ public final class OrState {
 		}
 	}
 
+	/** 实体卸载时清掉它的名牌状态，避免客户端实体 ID 复用时把旧行挂到新实体上。 */
+	public static void removeEntity(int entityId) {
+		synchronized (NAME_LINES) {
+			NAME_LINES.remove(entityId);
+		}
+		synchronized (NAME_OFFSETS) {
+			NAME_OFFSETS.remove(entityId);
+		}
+	}
+
+	/** 性能探针用：观察主城大量动画名牌是否让状态表无限增长。 */
+	public static int nameOffsetCount() {
+		synchronized (NAME_OFFSETS) {
+			return NAME_OFFSETS.size();
+		}
+	}
+
+	public static int nameLineEntityCount() {
+		synchronized (NAME_LINES) {
+			return NAME_LINES.size();
+		}
+	}
+
+	public static int nameLineCount() {
+		synchronized (NAME_LINES) {
+			int count = 0;
+			for (List<Component> lines : NAME_LINES.values()) {
+				count += lines.size();
+			}
+			return count;
+		}
+	}
+
 	public static void setBackItem(int entityId, ItemStack stack) {
 		synchronized (BACK_ITEMS) {
 			if (stack.isEmpty()) {

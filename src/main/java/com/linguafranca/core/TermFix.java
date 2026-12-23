@@ -21,6 +21,8 @@ public final class TermFix {
         TERMS.put("完成几率", "炫彩几率");
         TERMS.put("完成概率", "炫彩概率");
         TERMS.put("段位", "等级");
+        // LF 旧聊天缓存中 Yielding enchant 的误译。单独的“屈服”仍是普通动词。
+        TERMS.put("屈服附魔", "增产附魔");
         // 会员等级名保留大写英文（仅命中明确等级语境，不影响普通词如“精英怪/神话品质”）
         TERMS.put("必须是精英", "必须是 ELITE");
         TERMS.put("必须为精英", "必须为 ELITE");
@@ -60,7 +62,7 @@ public final class TermFix {
         for (int i = 0; i < n; i++) {
             char c = text.charAt(i);
             switch (c) {
-                case 'o', 'O', '或', '完', '段', '必', '需', '精', '神', '终', '超', '专', '以' -> {
+                case 'o', 'O', '或', '完', '段', '屈', '必', '需', '精', '神', '终', '超', '专', '以' -> {
                     return true;
                 }
                 default -> {

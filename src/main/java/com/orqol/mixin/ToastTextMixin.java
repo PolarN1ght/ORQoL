@@ -1,5 +1,7 @@
 package com.orqol.mixin;
 
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import com.orqol.render.overlay.ToastOverlay;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -28,8 +30,9 @@ public abstract class ToastTextMixin {
 	)
 	private void orqol$toastComponent(Font font, Component text, int x, int y, int colour,
 			boolean shadow, CallbackInfo ci) {
-		if (ToastOverlay.tryRenderComponent((GuiGraphicsExtractor) (Object) this, font, text, x, y,
-				colour, shadow)) {
+		if (TextTranslator.withChannel(Channel.TOAST,
+				() -> ToastOverlay.tryRenderComponent((GuiGraphicsExtractor) (Object) this, font, text,
+					x, y, colour, shadow))) {
 			ci.cancel();
 		}
 	}
@@ -42,8 +45,9 @@ public abstract class ToastTextMixin {
 	)
 	private void orqol$toastSequence(Font font, FormattedCharSequence text, int x, int y,
 			int colour, boolean shadow, CallbackInfo ci) {
-		if (ToastOverlay.tryRenderSequence((GuiGraphicsExtractor) (Object) this, font, text, x, y,
-				colour, shadow)) {
+		if (TextTranslator.withChannel(Channel.TOAST,
+				() -> ToastOverlay.tryRenderSequence((GuiGraphicsExtractor) (Object) this, font, text,
+					x, y, colour, shadow))) {
 			ci.cancel();
 		}
 	}

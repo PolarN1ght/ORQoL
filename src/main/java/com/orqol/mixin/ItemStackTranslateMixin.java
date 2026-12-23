@@ -1,6 +1,9 @@
 package com.orqol.mixin;
 
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import com.orqol.lang.Lang;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -24,15 +27,36 @@ public abstract class ItemStackTranslateMixin {
 		if (Lang.isEnchantCandidateStack((ItemStack) (Object) this)) {
 			return;
 		}
+		if (orqol$isPlayerProfile((ItemStack) (Object) this)) {
+			// 玩家头颅的显示名就是玩家名；名字绝不能翻译。
+			return;
+		}
 		Component original = cir.getReturnValue();
 		if (original == null) {
 			return;
 		}
-		Component translated = Lang.translate(original);
+		String rawName = original.getString();
+		if (Lang.isFinishTokenName(rawName)) {
+			String canonical = Lang.canonicalFinishTokenName(rawName);
+			if (canonical != null) {
+				cir.setReturnValue(Component.literal(canonical).withStyle(original.getStyle()));
+				return;
+			}
+		}
+		Component translated = TextTranslator.withChannel(Channel.ITEM_NAME,
+			() -> Lang.translate(original));
 		if (translated != original) {
 			// 名字的金色/加粗常写在根组件上，重建后要显式接回来。
 			translated = translated.copy().withStyle(original.getStyle());
 			cir.setReturnValue(translated);
+		}
+	}
+
+	private static boolean orqol$isPlayerProfile(ItemStack stack) {
+		try {
+			return stack != null && stack.get(DataComponents.PROFILE) != null;
+		} catch (Throwable ignored) {
+			return false;
 		}
 	}
 
@@ -88,6 +112,15 @@ public abstract class ItemStackTranslateMixin {
 		try {
 			// 用内容判定（首行是乐谱/歌集名 + 存在 PAINTABLE 徽章），不依赖物品注册 id。
 			List<Component> tipLines = cir.getReturnValue();
+			if (tipLines != null) {
+				ItemStack stack = (ItemStack) (Object) this;
+				if (orqol$isPlayerProfile(stack)) {
+					String title = orqol$lineText(tipLines, 0);
+					if (title != null && !title.isBlank()) {
+						Lang.suppressDrawn(title, 600_000L);
+					}
+				}
+			}
 			if (tipLines != null && orqol$looksLikeMusicTooltip(tipLines)) {
 				{
 					int badge = -1;
@@ -255,24 +288,6 @@ public abstract class ItemStackTranslateMixin {
 				return;
 			}
 		}
-		boolean keyHint = false;
-		for (Component line : lines) {
-			String raw = line == null ? "" : line.getString();
-			if (raw.chars().anyMatch(c -> c >= 0xE100 && c <= 0xE2FF)) {
-				keyHint = true;
-				break;
-			}
-		}
-		// 探针：把每一行（含颜色样式）记进 orqol-ui.txt，用于定位「颜色丢在哪条路径」。
-		if (com.orqol.config.OrqolConfig.get() != null && com.orqol.config.OrqolConfig.get().uiProbe) {
-			for (Component line : lines) {
-				com.orqol.debug.UiProbe.dump("item-tooltip", line);
-			}
-		}
-		boolean dump = Lang.tooltipDump() || (keyHint && !com.orqol.BuildInfo.release());
-		if (dump) {
-			Lang.dumpTooltip("原文", lines);
-		}
 		// LF 路径：tooltip 的文字在 ClientTooltipComponent.create 的序列接缝翻译（逐字符保留 Style），
 		// 上游不再重建组件——重建会把颜色/宽度信息压平，这是之前白色说明的根因。
 		// 先把服务端拆成相邻多行的描述拼回整句再翻（词典里有整句译文），
@@ -286,9 +301,6 @@ public abstract class ItemStackTranslateMixin {
 			}
 		}
 		List<Component> translated = Lang.joinWrappedDescriptionLines(lines);
-		if (dump) {
-			Lang.dumpTooltip("译文", translated);
-		}
 		// Version independent of the dictionary: a tooltip line carrying one of the pack's 1500 px icon
 		// glyphs is 1500 px wide, and the tooltip's own background sprite is then stretched across the
 		// screen as a translucent band. Those glyphs only make sense inside a scaled pose.

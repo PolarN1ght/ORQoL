@@ -1,5 +1,7 @@
 package com.linguafranca.core;
 
+import com.linguafranca.Channel;
+
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.Closeable;
@@ -108,6 +110,7 @@ public final class TranslationCache implements Closeable {
         return dir.resolve(prefix + "-" + scope + ".tsv");
     }
 
+
     private synchronized void ensureScope() {
         String now = scopeSupplier == null ? "global" : scopeSupplier.get();
         if (now == null || now.isBlank()) {
@@ -142,25 +145,27 @@ public final class TranslationCache implements Closeable {
         loader.submit(() -> {
             java.util.Map<String, Entry> tmp = new java.util.HashMap<>(8192);
             boolean pruned = false;
-            try (BufferedReader r = Files.newBufferedReader(target, StandardCharsets.UTF_8)) {
-                String line;
-                while ((line = r.readLine()) != null) {
-                    if (line.isBlank()) {
-                        continue;
+            if (Files.exists(target)) {
+                try (BufferedReader r = Files.newBufferedReader(target, StandardCharsets.UTF_8)) {
+                    String line;
+                    while ((line = r.readLine()) != null) {
+                        if (line.isBlank()) {
+                            continue;
+                        }
+                        String[] parts = line.split("\t", 3);
+                        if (parts.length < 2 || parts[0].isEmpty() || parts[1].isEmpty()) {
+                            pruned = true;
+                            continue;
+                        }
+                        if (looksCorrupt(parts[0])) {
+                            pruned = true;
+                            continue;
+                        }
+                        String src = (parts.length == 3 && !parts[2].isBlank()) ? parts[2] : "user";
+                        tmp.put(parts[0], new Entry(stripCodes(parts[1]), src));
                     }
-                    String[] parts = line.split("\t", 3);
-                    if (parts.length < 2 || parts[0].isEmpty() || parts[1].isEmpty()) {
-                        pruned = true;
-                        continue;
-                    }
-                    if (looksCorrupt(parts[0])) {
-                        pruned = true;
-                        continue;
-                    }
-                    String src = (parts.length == 3 && !parts[2].isBlank()) ? parts[2] : "user";
-                    tmp.put(parts[0], new Entry(stripCodes(parts[1]), src));
+                } catch (IOException ignored) {
                 }
-            } catch (IOException ignored) {
             }
             synchronized (this) {
                 if (!scope.equals(expectedScope)) {
@@ -570,20 +575,22 @@ public final class TranslationCache implements Closeable {
         }
         try {
             Files.createDirectories(dir);
-            Path target = file();
-            Path tmp = dir.resolve(target.getFileName() + ".tmp");
-            try (BufferedWriter w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                for (Map.Entry<String, Entry> e : map.entrySet()) {
-                    w.write(sanitize(e.getKey()));
-                    w.write('\t');
-                    w.write(sanitize(e.getValue().text()));
-                    w.write('\t');
-                    w.write(sanitize(e.getValue().source()));
-                    w.write('\n');
+            if (dirty) {
+                Path target = file();
+                Path tmp = dir.resolve(target.getFileName() + ".tmp");
+                try (BufferedWriter w = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
+                    for (Map.Entry<String, Entry> e : map.entrySet()) {
+                        w.write(sanitize(e.getKey()));
+                        w.write('\t');
+                        w.write(sanitize(e.getValue().text()));
+                        w.write('\t');
+                        w.write(sanitize(e.getValue().source()));
+                        w.write('\n');
+                    }
                 }
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                dirty = false;
             }
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
-            dirty = false;
         } catch (IOException ignored) {
         }
     }

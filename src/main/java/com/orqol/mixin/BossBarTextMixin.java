@@ -1,6 +1,8 @@
 package com.orqol.mixin;
 
-import com.orqol.render.overlay.BossBarOverlay;
+import com.linguafranca.BossBarOverlay;
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -26,11 +28,14 @@ public abstract class BossBarTextMixin {
 	)
 	private void orqol$bossBarText(Font font, Component text, int x, int y, int colour,
 			CallbackInfo ci) {
-		if (BossBarOverlay.inWindow() && com.orqol.config.OrqolConfig.get().uiProbe) {
-			com.orqol.debug.UiProbe.dump("boss-bar", text);
+		com.orqol.config.OrqolConfig config = com.orqol.config.OrqolConfig.get();
+		if (config == null || !config.translationEnabled()
+				|| !com.orqol.lang.Lang.translationOn()) {
+			return;
 		}
-		if (BossBarOverlay.tryRender((GuiGraphicsExtractor) (Object) this, font, text, x, y, colour,
-				false)) {
+		if (TextTranslator.withChannel(Channel.BOSS_BAR,
+				() -> BossBarOverlay.tryRenderBossBar((GuiGraphicsExtractor) (Object) this, font, text, x, y,
+					colour, true))) {
 			ci.cancel();
 		}
 	}

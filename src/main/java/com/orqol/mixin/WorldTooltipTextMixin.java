@@ -1,6 +1,8 @@
 package com.orqol.mixin;
 
 import com.linguafranca.BlockTooltipOverlay;
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -25,7 +27,9 @@ public abstract class WorldTooltipTextMixin {
 	)
 	private void orqol$worldTooltip(Font font, Component text, int x, int y, int width, int colour,
 			CallbackInfo ci) {
-		if (BlockTooltipOverlay.tryRenderSubtitle((GuiGraphicsExtractor) (Object) this, font, text, colour)) {
+		if (TextTranslator.withChannel(Channel.WORLD,
+				() -> BlockTooltipOverlay.tryRenderSubtitle((GuiGraphicsExtractor) (Object) this,
+					font, text, colour))) {
 			ci.cancel();
 		}
 	}

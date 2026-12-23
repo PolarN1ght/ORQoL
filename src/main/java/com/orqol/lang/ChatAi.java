@@ -10,14 +10,9 @@ import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,11 +29,14 @@ import java.util.concurrent.Executors;
  *   <li>**只**处理玩家对话与私聊（{@code addPlayerMessage}、{@code "X whispers to you: …"}）；
  *   <li>NPC 对话仍走 OR+ 词典（DialogScreen / 服务端面板），这里不碰；
  *   <li>词典已经翻出来的行不再送 AI（省 Token，也避免改变已验证的译文）；
- *   <li>默认关闭：{@code chatAiEnabled=false}，没填 Key 时什么都不发。
+ *   <li>仅当汉化开启并选择可用的在线接口时发送请求。
  * </ul>
  *
  * <p>渲染线程只做一次配置读 + 一次 Map 查；HTTP 在守护线程里跑，结果回主线程
  * 以 {@code [译] …} 新起一行（原文保留，方便对照）。
+ *
+ * <p>8.8.2 起另提供 {@link #searchTerm} 给拍卖行中文搜索做英文关键词兜底：它只在本地词典
+ * 查不到时调用，使用同一翻译接口。
  */
 public final class ChatAi {
 	private static final Logger LOGGER = LoggerFactory.getLogger("ORQoL/ChatAi");
@@ -61,87 +59,8 @@ public final class ChatAi {
 
 	private static final List<Long> SENT = new ArrayList<>();
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-	private static volatile HttpClient clientRef;
-
-	/** 网络自检：解析端点、直连 443、再发一次最小 HTTPS 请求，结果全部写日志。 */
-	public static void networkSelfTest() {
-		Thread t = new Thread(() -> {
-			org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger("ORQoL/Net");
-			try {
-				com.orqol.config.OrqolConfig cfg = com.orqol.config.OrqolConfig.get();
-				String endpoint = cfg == null || cfg.chatAiEndpoint == null
-					? "https://api.deepseek.com/chat/completions" : cfg.chatAiEndpoint;
-				java.net.URI uri = java.net.URI.create(endpoint);
-				String host = uri.getHost();
-				int port = uri.getPort() > 0 ? uri.getPort() : 443;
-				logger.info("[网络自检] endpoint={} host={} port={}", endpoint, host, port);
-				logger.info("[网络自检] proxy props: http.proxyHost={} http.proxyPort={} useSystemProxies={} preferIPv4Stack={}",
-					System.getProperty("http.proxyHost"), System.getProperty("http.proxyPort"),
-					System.getProperty("java.net.useSystemProxies"), System.getProperty("java.net.preferIPv4Stack"));
-				java.net.InetAddress[] all = java.net.InetAddress.getAllByName(host);
-				for (java.net.InetAddress a : all) {
-					long start = System.currentTimeMillis();
-					try (java.net.Socket s = new java.net.Socket()) {
-						s.connect(new java.net.InetSocketAddress(a, port), 5000);
-						logger.info("[网络自检] {}:{} 直连成功 {}ms",
-							a.getHostAddress(), port, System.currentTimeMillis() - start);
-					} catch (Throwable e) {
-						logger.warn("[网络自检] {}:{} 直连失败 {}ms：{}",
-							a.getHostAddress(), port, System.currentTimeMillis() - start, e.toString());
-					}
-				}
-				try {
-					java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder(uri)
-						.timeout(java.time.Duration.ofSeconds(8))
-						.header("Authorization", "Bearer self-test")
-						.header("Content-Type", "application/json")
-						.POST(java.net.http.HttpRequest.BodyPublishers.ofString("{}"))
-						.build();
-					java.net.http.HttpResponse<String> resp = client()
-						.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
-					logger.info("[网络自检] HTTPS 完成，状态码 {}", resp.statusCode());
-				} catch (Throwable e) {
-					logger.warn("[网络自检] HTTPS 失败：{}", e.toString());
-				}
-			} catch (Throwable e) {
-				logger.warn("[网络自检] 自检异常：{}", e.toString());
-			}
-		}, "ORQoL-NetSelfTest");
-		t.setDaemon(true);
-		t.start();
-	}
-	/** 明确不使用任何代理：本机 TUN/系统代理会把 API 连接接管到不可用节点。 */
-	private static final class NoProxy extends java.net.ProxySelector {
-		static final NoProxy INSTANCE = new NoProxy();
-
-		@Override
-		public java.util.List<java.net.Proxy> select(java.net.URI uri) {
-			return java.util.List.of(java.net.Proxy.NO_PROXY);
-		}
-
-		@Override
-		public void connectFailed(java.net.URI uri, java.net.SocketAddress sa, java.io.IOException ioe) {
-		}
-	}
-	private static HttpClient client() {
-		HttpClient c = clientRef;
-		if (c == null) {
-			synchronized (ChatAi.class) {
-				c = clientRef;
-				if (c == null) {
-					c = HttpClient.newBuilder()
-						.connectTimeout(Duration.ofSeconds(10))
-						.build();
-					clientRef = c;
-				}
-			}
-		}
-		return c;
-	}
-
 	private static volatile java.nio.file.Path cachePath;
 	private static volatile boolean loaded;
-	private static volatile boolean warned;
 	private static volatile boolean announced;
 
 	private ChatAi() {
@@ -244,7 +163,7 @@ public final class ChatAi {
 			}
 			prompt.append("。\n");
 		}
-		String translated = request(prompt.append(text).toString());
+		String translated = MyMemory.active() ? MyMemory.translate(text, false) : request(prompt.append(text).toString());
 				if (translated != null && !translated.isBlank()) {
 					putCache(key, translated);
 					onMain(() -> onResult.accept(translated));
@@ -284,7 +203,7 @@ public final class ChatAi {
 	 * 出站翻译（你打中文 → 英文），供聊天界面的 TAB 预览用。
 	 *
 	 * <p>只翻译、不发送：结果回调到主线程交给界面显示，是否采用由玩家按空格决定。
-	 * 与入站共用 {@code chatAiEnabled} 开关和同一个本地缓存（键加 {@code out:} 前缀）。
+	 * 与入站共用 {@code langEnabled} 开关和同一个本地缓存（键加 {@code out:} 前缀）。
 	 */
 	/** 出站翻译是否可用（开关打开且配置了 Key）。 */
 	public static boolean canOutbound() {
@@ -293,6 +212,118 @@ public final class ChatAi {
 		} catch (Throwable ignored) {
 			return false;
 		}
+	}
+
+	/**
+	 * 是否配置了可用的 AI 接口（端点/模型/Key 均在且未开启安全模式）。
+	 *
+	 * <p>与 {@link #canOutbound()} 不同：拍卖行搜索的 API 兜底只看「有没有接入 API」，
+	 * 仅在汉化开启并配置在线翻译时可用。
+	 */
+	public static boolean apiConfigured() {
+		try {
+			OrqolConfig config = OrqolConfig.get();
+			if (config != null && config.selectedMode() == OrqolConfig.TranslationMode.FREE) return config.onlineTranslation();
+			return config != null && config.onlineTranslation()
+				&& config.chatAiApiKey != null && !config.chatAiApiKey.isBlank()
+				&& config.chatAiEndpoint != null && !config.chatAiEndpoint.isBlank()
+				&& config.chatAiModel != null && !config.chatAiModel.isBlank();
+		} catch (Throwable ignored) {
+			return false;
+		}
+	}
+
+	/** 拍卖行等搜索框的 API 兜底提示词：只要英文搜索关键词。 */
+	private static final String SEARCH_PROMPT =
+		"把下面的中文游戏物品搜索词翻译成 Minecraft 服务器的英文搜索关键词；"
+			+ "只输出英文关键词本身，不要引号、不要解释、不要句子；"
+			+ "优先使用服务器/游戏物品的正式英文名；保留数字、符号、空格与英文片段：\n";
+
+	/**
+	 * 拍卖行中文搜索词的 API 翻译（中 → 英）。
+	 *
+	 * <p>只在 {@link #apiConfigured()} 时发出请求，不依赖聊天 AI 的显示开关；
+	 * 结果在客户端主线程回调。失败、限流、无 API 或结果仍含中文时回调 {@code null}。
+	 */
+	public static void searchTerm(String chinese, java.util.function.Consumer<String> onResult) {
+		if (onResult == null) {
+			return;
+		}
+		if (!apiConfigured() || chinese == null) {
+			onMain(() -> onResult.accept(null));
+			return;
+		}
+		String text = chinese.trim();
+		if (text.isEmpty()) {
+			onMain(() -> onResult.accept(null));
+			return;
+		}
+		if (!containsCjk(text)) {
+			onMain(() -> onResult.accept(text));
+			return;
+		}
+		if (text.length() > MAX_INPUT_CHARS) {
+			onMain(() -> onResult.accept(null));
+			return;
+		}
+		loadCache();
+		String key = "search:" + text;
+		String hit = CACHE.get(key);
+		if (hit != null) {
+			onMain(() -> onResult.accept(hit));
+			return;
+		}
+		if (!INFLIGHT.add(key)) {
+			onMain(() -> onResult.accept(null));
+			return;
+		}
+		POOL.execute(() -> {
+			try {
+				if (!allow()) {
+					onMain(() -> onResult.accept(null));
+					return;
+				}
+				StringBuilder prompt = new StringBuilder(SEARCH_PROMPT);
+				java.util.List<String> terms = Lang.reverseTerminologyHints(text, 16);
+				if (!terms.isEmpty()) {
+					prompt.append("服务器专有名词必须使用下列英文原名（英文=中文）：");
+					for (int i = 0; i < terms.size(); i++) {
+						if (i > 0) {
+							prompt.append("；");
+						}
+						prompt.append(terms.get(i));
+					}
+					prompt.append("。\n");
+				}
+				String translated = cleanSearchTerm(MyMemory.active() ? MyMemory.translate(text, true) : request(prompt.append(text).toString()));
+				if (translated != null) {
+					putCache(key, translated);
+				}
+				onMain(() -> onResult.accept(translated));
+			} catch (Exception e) {
+				LOGGER.warn("[搜索] 翻译失败：{}", e.toString());
+				onMain(() -> onResult.accept(null));
+			} finally {
+				INFLIGHT.remove(key);
+			}
+		});
+	}
+
+	private static String cleanSearchTerm(String raw) {
+		if (raw == null) {
+			return null;
+		}
+		String text = raw.replace('\r', ' ').replace('\n', ' ').trim();
+		while (text.length() >= 2 && (
+				(text.startsWith("\"") && text.endsWith("\""))
+				|| (text.startsWith("'") && text.endsWith("'"))
+				|| (text.startsWith("`") && text.endsWith("`")))) {
+			text = text.substring(1, text.length() - 1).trim();
+		}
+		if (text.isEmpty() || text.length() > 128 || containsCjk(text)) {
+			return null;
+		}
+		return text;
 	}
 
 	public static void outbound(String chinese, java.util.function.Consumer<String> onResult) {
@@ -352,7 +383,7 @@ public final class ChatAi {
 					}
 					outPrompt.append("。\n");
 				}
-				String core = OutboundStyle.casualize(request(outPrompt.append(outBody).toString()));
+				String core = OutboundStyle.casualize(MyMemory.active() ? MyMemory.translate(outBody, true) : request(outPrompt.append(outBody).toString()));
 				String translated = core == null ? null : (outPrefix.isEmpty() ? core : outPrefix + core);
 				LOGGER.info("[出站] 收到译文：{}", translated);
 				if (translated != null && !translated.isBlank()) {
@@ -414,6 +445,14 @@ public final class ChatAi {
 
 	/** 一次请求翻 ≤8 行，按行号拆回后逐行显示；格式异常时退回逐行请求。 */
 	private static void translateRankedBatch(java.util.List<String> batch) {
+		if (MyMemory.active()) {
+			var done = MyMemory.batch(batch);
+			for (String raw : batch) {
+				String zh = done.get(raw);
+				if (zh != null) onMain(() -> display(zh));
+			}
+			return;
+		}
 		StringBuilder prompt = new StringBuilder(
 			"把下面的 Minecraft 聊天英文逐行翻成简体中文（口语化，像游戏里随口说话，不用书面语和感叹号）。要求：每行输出“序号|译文”，"
 				+ "序号与输入一致，保留玩家名、数字、@提及与网址，不要合并或漏行，不要解释。"
@@ -623,20 +662,12 @@ public final class ChatAi {
 
 	private static boolean enabled() {
 		OrqolConfig config = OrqolConfig.get();
-		if (!config.chatAiEnabled) {
-			return false;
-		}
-		if (config.chatAiApiKey == null || config.chatAiApiKey.isBlank()) {
-			if (!warned) {
-				warned = true;
-				LOGGER.warn("聊天 AI 翻译已开启，但 chatAiApiKey 为空，不会发送任何请求。");
-			}
-			return false;
-		}
+		if (!config.onlineTranslation()) return false;
+		if (MyMemory.active()) return true;
 		if (!announced) {
 			announced = true;
 			LOGGER.info("聊天 AI 翻译已启用：模型={}，端点={}。玩家聊天与私聊的英文内容会发送到该地址。",
-				config.chatAiModel, config.chatAiEndpoint);
+				TranslationApi.current().model(), TranslationApi.current());
 		}
 		return true;
 	}
@@ -667,7 +698,7 @@ public final class ChatAi {
 				if (!allow()) {
 					return;
 				}
-				String translated = request(UI_PROMPT + text);
+				String translated = MyMemory.active() ? MyMemory.translate(text, false) : request(UI_PROMPT + text);
 				if (translated != null && !translated.isBlank() && !translated.equals(text)) {
 					putCache(text, translated);
 					display(translated);
@@ -699,6 +730,7 @@ public final class ChatAi {
 		if (lines == null || lines.isEmpty()) {
 			return out;
 		}
+		if (MyMemory.active()) return MyMemory.batch(lines);
 		StringBuilder prompt = new StringBuilder(
 			"把下面的 Minecraft 聊天英文逐行翻成简体中文（口语化，像游戏里随口说话，不用书面语和感叹号）。要求：每行输出“序号|译文”，"
 				+ "序号与输入一致，保留玩家名、数字、@提及与网址，不要合并或漏行，不要解释。\n");
@@ -736,31 +768,7 @@ public final class ChatAi {
 		return out;
 	}
 	private static String request(String text) throws Exception {
-		OrqolConfig config = OrqolConfig.get();
-		JsonObject message = new JsonObject();
-		message.addProperty("role", "user");
-		message.addProperty("content", text);
-		JsonObject root = new JsonObject();
-		root.addProperty("model", config.chatAiModel);
-		root.addProperty("temperature", 0.2);
-		root.addProperty("max_tokens", 512);
-		com.google.gson.JsonArray messages = new com.google.gson.JsonArray();
-		messages.add(message);
-		root.add("messages", messages);
-
-		HttpTransport.Response response = HttpTransport.postJson(
-			config.chatAiEndpoint, GSON.toJson(root), config.chatAiApiKey, 20);
-		if (response.status() < 200 || response.status() >= 300) {
-			LOGGER.debug("聊天 AI HTTP {}：{}", response.status(), response.body());
-			return null;
-		}
-		JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
-		String content = json.getAsJsonArray("choices").get(0).getAsJsonObject()
-			.getAsJsonObject("message").get("content").getAsString();
-		if (content == null) {
-			return null;
-		}
-		String trimmed = content.trim();
+		String trimmed = TranslationApi.current().translate("", text, 512, 20);
 		// 模型拒译/解释（“抱歉，我无法翻译…”）：一律当失败处理，界面保持英文原文。
 		return looksLikeMeta(trimmed) ? null : trimmed;
 	}

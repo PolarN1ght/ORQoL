@@ -285,7 +285,7 @@ public final class TranslationStore {
 
 	// ---- 后台 AI 补翻 -----------------------------------------------------
 
-	/** 未命中时调用：开启 {@code langAiFallback} 才真的发请求，否则什么都不做。 */
+	/** 未命中时仅在已启用在线翻译的情况下补翻。 */
 	/** 只学习完整串：≥2 个词、不以小写字母开头、不以连接词/逗号结尾、长度 6..300。 */
 	private static boolean isLearnable(String text) {
 		String s = text.trim();
@@ -317,7 +317,7 @@ public final class TranslationStore {
 		} catch (Throwable ignored) {
 			return;
 		}
-		if (config == null || !config.langAiFallback || !enabled()) {
+		if (config == null || !config.onlineTranslation() || !enabled()) {
 			return;
 		}
 		if (raw == null || raw.length() < 3 || raw.length() > 300) {

@@ -16,20 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ItemStackRenderState.class)
 public abstract class FinishSubmitMixin {
-	private static final com.orqol.Prof.Hook HOOK = com.orqol.Prof.hook("finish.submit");
 
 	@Inject(require = 0, method = "submit", at = @At("HEAD"), cancellable = true)
 	private void orqol$submitFinish(PoseStack poseStack, SubmitNodeCollector collector, int packedLight,
 			int packedOverlay, int outlineColor, CallbackInfo ci) {
 		// 槽位计时：这个接缝每秒十万次，字符串键的 map 查找会污染测量结果。
-		long t0 = HOOK.begin();
-		try {
 			if (FinishRenderHelper.submitWithCompatibility((ItemStackRenderState) (Object) this, poseStack,
 				collector, packedLight, packedOverlay, outlineColor)) {
 				ci.cancel();
 			}
-		} finally {
-			HOOK.end(t0);
-		}
 	}
 }

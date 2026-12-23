@@ -30,21 +30,25 @@ public final class InteractionAlerts {
 
 	/** 提醒类别（决定标题与音高）。 */
 	private enum Kind {
-		TELEPORT("传送请求", 1.0F),
-		TELEPORT_HERE("传送到对方", 1.1F),
-		MENTION("有人 @ 你", 1.25F),
-		TRADE("交易请求", 1.15F),
-		MESSAGE("私聊消息", 1.05F),
-		FRIEND("好友请求", 1.2F),
-		REALM("领域邀请", 1.3F),
-		PARTY_INVITE("组队邀请", 1.35F);
+		TELEPORT("传送请求", 1.0F, "想传送到你身边", "tpaccept"),
+		TELEPORT_HERE("传送到对方", 1.1F, "邀请你传送到对方身边", "tpaccept"),
+		MENTION("有人 @ 你", 1.25F, "", ""),
+		TRADE("交易请求", 1.15F, "想与你交易", "trade accept"),
+		MESSAGE("私聊消息", 1.05F, "", ""),
+		FRIEND("好友请求", 1.2F, "想加你为好友", "friend accept"),
+		REALM("领域邀请", 1.3F, "邀请你加入对方的领域", "realm accept"),
+		PARTY_INVITE("组队邀请", 1.35F, "邀请你加入队伍", "party accept");
 
 		private final String title;
 		private final float pitch;
+		private final String prompt;
+		private final String accept;
 
-		Kind(String title, float pitch) {
+		Kind(String title, float pitch, String prompt, String accept) {
 			this.title = title;
 			this.pitch = pitch;
+			this.prompt = prompt;
+			this.accept = accept;
 		}
 	}
 
@@ -67,7 +71,7 @@ public final class InteractionAlerts {
 		if (isOwnMessage(raw)) {
 			return;
 		}
-		// 真正的申请行末尾都带 [ACCEPT]（拒绝入口在界面上）；只认这个标记，
+		// 真正的申请行末尾都带 [ACCEPT]；只认这个标记，
 		// 避免把聊天里提到 tpahere / trade 之类的普通发言当成请求。
 		// 私聊（XXX -> You / whispers）没有 [ACCEPT]，单独放行。
 		boolean whisperLine = containsIgnoreCase(raw, "-> you") || containsIgnoreCase(raw, "→ you")
@@ -95,29 +99,27 @@ public final class InteractionAlerts {
 		lastText = text;
 		lastTextAt = now;
 		show(kind);
-		offerConfirm(kind, raw, serverAcceptCommand(message));
+		if (config.requestPopupEnabled && !kind.accept.isEmpty()) {
+			String accept = serverAcceptCommand(message);
+			Minecraft.getInstance().execute(() -> com.orqol.gui.RequestConfirmScreen.offer(
+				kind.title, raw, kind.prompt, accept == null ? kind.accept : accept));
+		}
 	}
 
 	private static Kind classify(String lower, String raw) {
-		// TP 我 / TPA 申请 / TPAHERE
-		if (containsAny(lower, "wants to teleport to you", "requested to teleport to you",
-				"has requested to teleport to you", "requests to teleport to you",
-				"teleport request", "tpahere", "tphere")) {
-			return Kind.TELEPORT;
-		}
 		// 实测原文（截图）："PhilotesANNA is requesting you teleport to them! [ACCEPT]"
-		if (containsAny(lower, "wants you to teleport", "requests you to teleport",
+		if (raw.contains("请求你传送到") || containsAny(lower, "tpahere", "tphere", "wants you to teleport", "requests you to teleport",
 				"requesting you teleport", "requesting you to teleport",
 				"asking you to teleport", "asked you to teleport", "requesting you go to")) {
 			return Kind.TELEPORT_HERE;
 		}
 		// 反向：对方要传送过来（TPA）。
-		if (containsAny(lower, "is requesting to teleport to you", "requesting to teleport to you",
-				"wants to teleport to you")) {
+		if (containsAny(lower, "requesting to teleport to you", "requested to teleport to you",
+				"requests to teleport to you", "wants to teleport to you", "teleport request")) {
 			return Kind.TELEPORT;
 		}
 		if (raw.contains("请求传送到你") || raw.contains("申请传送到你")
-				|| raw.contains("请求你传送到") || raw.contains("传送请求")) {
+				|| raw.contains("传送请求")) {
 			return Kind.TELEPORT;
 		}
 		// 交易
@@ -236,7 +238,6 @@ public final class InteractionAlerts {
 		return minecraft.player == null ? null : minecraft.player.getGameProfile().name();
 	}
 
-	/** 有同意/拒绝语义的请求：弹官方菜单样式的确认窗（TPA、TPAHERE、交易、加好友）。 */
 	/** 从整行组件里找出 [ACCEPT] 的点击命令（服务器给什么就用什么）。 */
 	private static String serverAcceptCommand(net.minecraft.network.chat.Component message) {
 		try {
@@ -244,62 +245,20 @@ public final class InteractionAlerts {
 			queue.add(message);
 			while (!queue.isEmpty()) {
 				net.minecraft.network.chat.Component part = queue.poll();
-				var click = part.getStyle() == null ? null : part.getStyle().getClickEvent();
+				var click = part.getStyle().getClickEvent();
+				queue.addAll(part.getSiblings());
+				if (click == null || !containsIgnoreCase(part.getString(), "accept")
+						&& !part.getString().contains("接受") && !part.getString().contains("同意")) continue;
 				if (click instanceof net.minecraft.network.chat.ClickEvent.RunCommand run && !run.command().isBlank()) {
 					return run.command();
 				}
 				if (click instanceof net.minecraft.network.chat.ClickEvent.SuggestCommand sug && !sug.command().isBlank()) {
 					return sug.command();
 				}
-				queue.addAll(part.getSiblings());
 			}
 		} catch (Throwable ignored) {
 		}
 		return null;
-	}
-	private static void offerConfirm(Kind kind, String raw) {
-		offerConfirm(kind, raw, null);
-	}
-
-	private static void offerConfirm(Kind kind, String raw, String serverAccept) {
-		String accept;
-		String deny;
-		switch (kind) {
-			case TELEPORT, TELEPORT_HERE -> {
-				accept = "tpaccept";
-				deny = "tpdeny";
-			}
-			case TRADE -> {
-				accept = "trade accept";
-				deny = "trade deny";
-			}
-			case FRIEND -> {
-				accept = "friend accept";
-				deny = "friend deny";
-			}
-			case PARTY_INVITE -> {
-				accept = "party accept";
-				deny = "party deny";
-			}
-			case REALM -> {
-				accept = "realm accept";
-				deny = "";
-			}
-			default -> {
-				return;   // @提及、私聊没有可同意的动作
-			}
-		}
-		if (serverAccept != null && !serverAccept.isBlank()) {
-			accept = serverAccept.startsWith("/") ? serverAccept.substring(1) : serverAccept;
-		}
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null) {
-			return;
-		}
-		final String acceptCmd = accept;
-		final String denyCmd = deny;
-		minecraft.execute(() -> com.orqol.gui.RequestConfirmScreen.offer(
-			kind.title, raw, acceptCmd, denyCmd));
 	}
 
 	/** 弹提示框 + 播放提示音（都在客户端线程执行）。 */

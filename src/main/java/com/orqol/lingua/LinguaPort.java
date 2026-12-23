@@ -41,57 +41,33 @@ public final class LinguaPort {
 
 	private static volatile boolean ready;
 	private static LinguaConfig config;
+	private static TranslationEngine activeEngine;
 
 	private LinguaPort() {
 	}
 
 	/** 汉化热键/指令切换时，把 LF 引擎的运行期开关一起改掉（否则只关了我们自己的接缝）。 */
 	public static void applyEnabled(boolean enabled) {
-		try {
-			com.linguafranca.LinguaConfig cfg = config;
-			if (cfg == null) {
-				return;
-			}
-			// OR+ 定稿词库负责所有渲染文本；LF 只负责聊天（入站/出站 AI）。
-			cfg.translateTooltip = false;
-			cfg.translateItemName = true;
-			cfg.translateItemLore = true;
-			cfg.translateSigns = false;
-			cfg.translateTextDisplay = true;
-			cfg.translateAdvancements = false;
-			cfg.translateTabList = false;
-			cfg.translateBossBar = false;
-			cfg.translateChat = enabled;
-			com.linguafranca.TextTranslator.applyRuntimeFlags(enabled);
-		} catch (Throwable ignored) {
-		}
+		LinguaConfig cfg = config;
+		if (cfg != null) configure(cfg, enabled);
 	}
 
-	/**
-	 * 设置界面里改完 API（端点/模型/Key）后**立即生效**，不必重启游戏。
-	 *
-	 * <p>之前的问题：{@code ChatAiScreen} 只写了 {@link OrqolConfig} 的字段，
-	 * 而 LF 引擎拿的是启动时复制进 {@code LinguaConfig} 的快照，所以新 Key 要等重启才被读到。
-	 * 这里把最新值推回 LF 的运行期配置，并重新打开聊天翻译。
-	 */
+	private static void configure(LinguaConfig cfg, boolean enabled) {
+		cfg.enabled = enabled;
+		cfg.translateChat = cfg.translateOutbound = enabled;
+		cfg.translateItemName = cfg.translateItemLore = enabled;
+		cfg.translateTextDisplay = cfg.translateBossBar = enabled;
+		cfg.translateTooltip = cfg.translateSigns = cfg.translateAdvancements = cfg.translateTabList = false;
+		cfg.useDefaultFontForChinese = true;
+	}
+
+	/** Network settings are read directly by TranslationApi. Preserve the user's translation switch. */
 	public static void refreshChatAiSettings() {
-		try {
-			com.linguafranca.LinguaConfig cfg = config;
-			com.orqol.config.OrqolConfig ours = com.orqol.config.OrqolConfig.get();
-			if (cfg == null || ours == null) {
-				return;
-			}
-			cfg.apiKey = ours.chatAiApiKey == null ? "" : ours.chatAiApiKey;
-			cfg.baseUrl = baseUrlOf(ours.chatAiEndpoint);
-			cfg.model = ours.chatAiModel == null ? "deepseek-chat" : ours.chatAiModel;
-			boolean hasKey = cfg.apiKey != null && !cfg.apiKey.isBlank();
-			cfg.enabled = true;
-			cfg.translateChat = hasKey || ours.chatAiEnabled;
-			com.linguafranca.TextTranslator.applyRuntimeFlags(true);
-
-		} catch (Throwable ignored) {
-		}
+		var ours = OrqolConfig.get();
+		if (activeEngine != null) activeEngine.clearApiBackoff();
+		applyEnabled(ours.translationEnabled());
 	}
+
 	public static boolean ready() {
 		return ready;
 	}
@@ -108,39 +84,7 @@ public final class LinguaPort {
 			Path configFile = configDir.resolve("orqol-lingua.json");
 			LinguaConfig cfg = LinguaConfig.load(configFile);
 			OrqolConfig ours = OrqolConfig.get();
-			if (ours != null) {
-				// 不能依赖 ours.langEnabled：init 可能早于 OrqolConfig 真正加载，
-				// 那时读到的是默认值 false，会把整条翻译链静默关掉（聊天先中招）。
-				cfg.enabled = !ours.safeMode;
-				cfg.apiKey = ours.chatAiApiKey == null ? "" : ours.chatAiApiKey;
-				cfg.baseUrl = baseUrlOf(ours.chatAiEndpoint);
-				cfg.model = ours.chatAiModel == null ? "deepseek-chat" : ours.chatAiModel;
-				cfg.translateChat = true; // LF 模型：聊天先查表/缓存，AI 只在有 Key 时补翻
-				cfg.useDefaultFontForChinese = true;
-				// 渲染层的文本一律走 OR+ 自己的定稿词库：LF 只保留聊天（AI 补翻）能力，
-				// 它的 tooltip / 物品名 / 浮空字 / 木牌 / 成就 / Tab / Boss 条入口全部关闭，
-				// 避免同一句话出现两套译文、以及 LF 译文覆盖已定稿内容。
-				cfg.translateTooltip = false;
-				cfg.translateItemName = true;
-				cfg.translateItemLore = true;
-				cfg.translateTextDisplay = true;
-				cfg.translateSigns = false;
-				cfg.translateAdvancements = false;
-				cfg.translateTabList = false;
-				cfg.translateBossBar = false;
-			} else {
-				// init 早于 OrqolConfig 加载时 ours 为 null：不能沿用文件里的 enabled=false，
-				// 否则聊天/物品全被静默关掉（日志里 `[chat] skip early … enabled=false`）。
-				cfg.enabled = true;
-				cfg.translateTooltip = false;
-				cfg.translateItemName = true;
-				cfg.translateItemLore = true;
-				cfg.translateTextDisplay = true;
-				cfg.translateSigns = false;
-				cfg.translateAdvancements = false;
-				cfg.translateTabList = false;
-				cfg.translateBossBar = false;
-			}
+			configure(cfg, ours != null && ours.translationEnabled());
 			LinguaConfig.save(configFile, cfg);
 			config = cfg;
 
@@ -150,17 +94,26 @@ public final class LinguaPort {
 			loadResource(glossary, "/assets/orqol/lang/server-zh.tsv");
 			loadResource(glossary, "/assets/orqol/lang/orqol-zh.tsv");
 			loadResource(glossary, "/assets/orqol/lang/server-play.originrealms.com.tsv");
-			// OR+ 既有词表最后加载：同键覆盖 LF（用户规则：有定论按 OR+）。
-			loadOurs(glossary);
+			// OR+ 完整词典（config 用户词典 + 自动组合名 + 内置定稿）最后加载：
+			// 同键覆盖 LF，保证定稿永远压过 LF 社区词库和本地机翻缓存。
+			int dictCount = loadLangDictionary(glossary);
+
+			// LF 本机缓存的历史译文：只作为**最后一层**兜底，且先过滤掉聊天/私密内容。
+			// 它不进入 glossary，因此永远不会覆盖定稿词条。
+			Glossary seed = new Glossary();
+			loadResource(seed, "/assets/orqol/lang/lf-cache-seed.tsv");
 
 			Path cacheDir = configDir.resolve("orqol-lingua-cache");
 			TranslationCache cache = new TranslationCache(cacheDir, "or",
 				Math.max(1000, cfg.maxCache), LinguaPort::serverScope);
-			Backend backend = new com.linguafranca.DeepSeekBackend(cfg);
+			Backend backend = new com.linguafranca.DeepSeekBackend();
 			TranslationEngine engine = new TranslationEngine(glossary, cache, backend, 0.75);
+			engine.setSeedGlossary(seed);
 			TextTranslator.init(cfg, engine);
+			activeEngine = engine;
 			ready = true;
-			OrQol.LOGGER.info("[ORQoL] LF 翻译引擎已接管（词表 {} 条）", glossary.size());
+			OrQol.LOGGER.info("[ORQoL] LF 翻译引擎已接管（OR+ 词表 {} 条 / 总词表 {} 条 / 缓存种子 {} 条）",
+				dictCount, glossary.size(), seed.size());
 		} catch (Throwable t) {
 			OrQol.LOGGER.warn("[ORQoL] LF 翻译引擎初始化失败，暂用旧实现", t);
 		}
@@ -182,28 +135,14 @@ public final class LinguaPort {
 		if (translationDisabled()) {
 			return text;
 		}
-		try {
-			if (text != null && (text.contains("Purchase") || text.contains("购买"))
-					&& com.orqol.config.OrqolConfig.get() != null
-					&& com.orqol.config.OrqolConfig.get().uiProbe) {
-				StringBuilder sb = new StringBuilder("[ORQoL][caller] text=\"" + text.replace("\n", "\\n") + "\"");
-				StackTraceElement[] st = Thread.currentThread().getStackTrace();
-				for (int i = 2; i < Math.min(st.length, 12); i++) {
-					sb.append("\n  at ").append(st[i]);
-				}
-				org.slf4j.LoggerFactory.getLogger("ORQoL/Caller").info(sb.toString());
-			}
-		} catch (Throwable ignored) {
+		if (text != null && com.orqol.lang.Lang.isNamespaceId(text)) {
+			return text;
 		}
-		if (text != null && (text.contains("Plays its Music Sheets") || text.contains("I Love You So"))) {
-			org.slf4j.LoggerFactory.getLogger("ORQoL/TooltipProbe").info("[ORQoL][probe] lingua-port text={}", text);
-			new Throwable("music-probe-port").printStackTrace();
+		if (text != null && com.orqol.lang.Lang.hasOrBitVariant(text)) {
+			return com.orqol.lang.Lang.translateTextPreservingOrBit(text);
 		}
 		// 含玩家名的整行不翻译（含作者的整行保持英文），但价格/卖家/时间/点击这类结构行照常翻译。
 		if (!isStructuralLine(text) && com.orqol.lang.Lang.containsPlayerName(text)) {
-			return null;
-		}
-		if (com.orqol.lang.Lang.musicSequenceSkip(text)) {
 			return null;
 		}
 		try {
@@ -262,6 +201,9 @@ public final class LinguaPort {
 		if (component == null || !ready) {
 			return null;
 		}
+		if (com.orqol.lang.Lang.hasOrBitVariant(component.getString())) {
+			return com.orqol.lang.Lang.translate(component);
+		}
 		// 直接使用 LF 自己的组件翻译实现（TextTranslator.translate → rebuild）：
 		// 它按 PlainTextContents 处理「节点自身文本 + siblings + \n」，
 		// 顺序、换行、样式继承都与 LF 一致；我们的词表已作为 glossary 载入，命中同样生效。
@@ -283,23 +225,9 @@ public final class LinguaPort {
 			if (!isStructuralLine(flat) && com.orqol.lang.Lang.containsPlayerName(flat)) {
 				return input;   // 含玩家名的整行保持原文
 			}
-			if (com.orqol.lang.Lang.musicSequenceSkip(flat)) {
-				return input;
-			}
 		} catch (Throwable ignored) {
 		}
 		return ready ? TextTranslator.translate(input) : null;
-	}
-
-	private static void probe(String seam, String text) {
-		try {
-			if (text != null && (text.contains("Click to Purchase") || text.contains("Right-Click")
-					|| text.contains("右键") || text.contains("购买"))) {
-				org.slf4j.LoggerFactory.getLogger("ORQoL/Probe").info(
-					"[ORQoL][probe] seam={} text=\"{}\"", seam, text.replace("\n", "\\n"));
-			}
-		} catch (Throwable ignored) {
-		}
 	}
 
 	public static FormattedCharSequence translateSequence(FormattedCharSequence seq) {
@@ -315,9 +243,15 @@ public final class LinguaPort {
 			text.appendCodePoint(codePoint);
 			return true;
 		});
+		if (com.orqol.lang.Lang.isNamespaceId(text.toString().trim())) {
+			return seq;
+		}
+		if (com.orqol.lang.Lang.hasOrBitVariant(text.toString())) {
+			// 交给 Lang 的序列层做词内保护：OR-Bit 原样，前后文字照常翻译。
+			return null;
+		}
 		if (com.orqol.lang.Lang.isSuppressedDrawn(text.toString())
-				|| (!isStructuralLine(text.toString()) && com.orqol.lang.Lang.containsPlayerName(text.toString()))
-				|| com.orqol.lang.Lang.musicSequenceSkip(text.toString())) {
+				|| (!isStructuralLine(text.toString()) && com.orqol.lang.Lang.containsPlayerName(text.toString()))) {
 			return seq;
 		}
 		return TextTranslator.translateSequence(seq);
@@ -334,16 +268,9 @@ public final class LinguaPort {
 	}
 
 	/** LF 的聊天模型：原文保留、译文以 `[译]` 追加一行。 */
-	/** 聊天是否允许用 AI（`/orqol chatai off` 时只查词表/缓存）。 */
-	public static final ThreadLocal<Boolean> CHAT_NO_AI = ThreadLocal.withInitial(() -> Boolean.FALSE);
-
-	public static boolean chatAiSuppressed() {
-		return Boolean.TRUE.equals(CHAT_NO_AI.get());
-	}
-
 	public static boolean onChat(net.minecraft.client.gui.components.ChatComponent target,
 			Component message) {
-		if (!ready || target == null || message == null) {
+		if (!ready || target == null || message == null || translationDisabled()) {
 			return false;
 		}
 		try {
@@ -366,39 +293,34 @@ public final class LinguaPort {
 		}
 	}
 
-	/** OR+ 的 zh_overrides.json：直接写入同一词表，覆盖同名 LF 条目。 */
-	private static void loadOurs(Glossary glossary) {
-		try (var in = LinguaPort.class.getResourceAsStream("/assets/orqol/lang/zh_overrides.json")) {
-			if (in == null) {
-				return;
-			}
-			String json = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-			var root = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+	/**
+	 * 把 OR+ 的完整词典写入 LF 词表：config 用户词典 + 名字组合 + 内置定稿。
+	 *
+	 * <p>以前这里只读 jar 里的 {@code zh_overrides.json}，导致 {@code config/orqol-lang.json}
+	 * 里 5000 多条已有译文（例如 "Lei Necklace" -> 花环项链）在 LF 路径上完全不可见，
+	 * 只能等 LF 缓存给出质量更差的机翻。现在按 Lang 的同一优先级装进 glossary：
+	 * 内置定稿最高，用户词典居中，LF 社区词库在下面。
+	 */
+	private static int loadLangDictionary(Glossary glossary) {
+		try {
+			com.orqol.lang.Lang.reload();
+			Map<String, String> dictionary = com.orqol.lang.Lang.snapshotDictionary();
 			int count = 0;
-			for (Map.Entry<String, com.google.gson.JsonElement> entry : root.entrySet()) {
-				if (!entry.getValue().isJsonPrimitive()) {
+			for (Map.Entry<String, String> entry : dictionary.entrySet()) {
+				String en = entry.getKey();
+				String zh = entry.getValue();
+				if (en == null || en.isBlank() || zh == null || zh.isBlank() || zh.equals(en)) {
 					continue;
 				}
-				String zh = entry.getValue().getAsString();
-				if (zh == null || zh.isBlank()) {
-					continue;
-				}
-				glossary.put(entry.getKey(), zh);
+				glossary.put(en, zh);
 				count++;
 			}
-			OrQol.LOGGER.info("[ORQoL] OR+ 定论词条写入 LF 词表：{} 条", count);
+			OrQol.LOGGER.info("[ORQoL] OR+ 完整词典写入 LF 词表：{} 条（用户+组合+定稿）", count);
+			return count;
 		} catch (Throwable t) {
-			OrQol.LOGGER.warn("[ORQoL] OR+ 词表写入失败", t);
+			OrQol.LOGGER.warn("[ORQoL] OR+ 词典写入失败", t);
+			return 0;
 		}
-	}
-
-	private static String baseUrlOf(String endpoint) {
-		if (endpoint == null || endpoint.isBlank()) {
-			return "https://api.deepseek.com";
-		}
-		String url = endpoint.trim();
-		int index = url.indexOf("/chat/completions");
-		return index > 0 ? url.substring(0, index) : url;
 	}
 
 	private static String serverScope() {
@@ -413,3 +335,4 @@ public final class LinguaPort {
 		return "local";
 	}
 }
+

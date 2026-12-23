@@ -1,0 +1,13 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "minecraft:custom_ui/trading/trading_confirm.png",
+      "height": 256,
+      "ascent": 19,
+      "chars": [
+        "\uE100"
+      ]
+    }
+  ]
+}

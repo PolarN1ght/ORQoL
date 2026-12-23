@@ -2,6 +2,7 @@ package com.orqol.render.sign;
 
 import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
+import com.orqol.lang.LfGlossary;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -14,19 +15,20 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.level.block.entity.SignText;
 
 /**
- * 木牌整牌翻译（移植 lingua-franca 的 {@code SignTranslator} 里的排版思路，翻译源换成 OR+ 词典）。
+ * 木牌整牌翻译：把四行文字拼成一句（装饰行原位保留），交给本地词典 / LF 词表 / LF 实时翻译。
  *
  * <p>只在 {@link SignText#getRenderMessages} 这一层替换返回值：
  * <ul>
  *   <li>**不写** {@code SignText.messages}，所以编辑、序列化、点击命令全都不受影响；</li>
  *   <li>原版第一次调用后会把结果缓存住，这里在 HEAD 上接管，避开「首帧锁死英文」；</li>
- *   <li>逐行翻 → 按 90px（普通牌）折行 → 总行数超过 4 行就整块放弃，保持英文（宁可英文也不裁字）。</li>
+ *   <li>文字行优先拼成整句翻译；译文按宽度折回原来的文字行槽位，边框等装饰行原位保留；
+ *       译文放不下才退回逐行翻译；总行数超过 4 行就整块放弃，保持英文（宁可英文也不裁字）。</li>
  * </ul>
  *
- * <p>带点击命令、带私用区/非默认字体（图标行）、纯命令/网址/玩家名的行一律不翻。
+ * <p>带私用区字形（服务器图标）的行、纯命令/网址的行不翻；装饰字体行可以翻（译文用默认中文字体重绘）。
  *
- * <p>性能：结果按 {@code SignText} 身份 + 消息列表引用缓存，命中路径只有两次引用比较；
- * 词典 reload 时 {@link Lang#revision()} 变化会让缓存失效。
+ * <p>性能：成功结果按 {@code SignText} 身份 + 消息列表引用 + {@link Lang#revision()} 缓存，
+ * 命中路径只有两次引用比较；未命中时 250ms 重算一次、LF/AI 对同一段文本 5 秒最多触发一次。
  */
 public final class SignTranslator {
 	/** 普通木牌一行可用的最大像素宽（悬挂牌是 60，这里保守取 90 只影响折行多少）。 */
@@ -39,6 +41,9 @@ public final class SignTranslator {
 		"(?i)^/\\S+(?:\\s+\\S+){0,3}$|^(?:https?://|www\\.)\\S+$|^[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)+\\.(?:com|net|org|cn|io|gg|tv|me|dev|xyz)(?:/\\S*)?$");
 
 	private static final Map<SignText, Entry> CACHE = new IdentityHashMap<>();
+	/** LF/AI 请求节流：同一段文本 5 秒内最多触发一次，避免每帧重复入队。 */
+	private static final java.util.concurrent.ConcurrentHashMap<String, Long> LF_ASK =
+		new java.util.concurrent.ConcurrentHashMap<>();
 	private static volatile long lastMissAt;
 
 	private SignTranslator() {
@@ -47,10 +52,10 @@ public final class SignTranslator {
 	public static FormattedCharSequence[] translate(SignText sign,
 			java.util.function.Function<Component, FormattedCharSequence> converter, boolean filtered) {
 		OrqolConfig config = OrqolConfig.get();
-		if (config == null || !config.signTranslate || !config.langEnabled || Lang.safeMode()) {
+		if (config == null || !config.langEnabled || Lang.safeMode()) {
 			return null;
 		}
-		if (sign == null || sign.hasAnyClickCommands(filtered)) {
+		if (sign == null) {
 			return null;
 		}
 		List<Component> messages = sign.getMessages(filtered);
@@ -81,6 +86,47 @@ public final class SignTranslator {
 		return result;
 	}
 
+	/**
+	 * 木牌译文查询：本体词典/学习库 → LF 社区词源 → LF 实时翻译（不在本地词典里的句子由 LF
+	 * 查词表/缓存，并交给它入队 AI 补翻，译完写回学习库，下一帧即可命中）。
+	 *
+	 * <p>LF 分支对同一段文本 5 秒内只触发一次；词典/学习库每次都会重新查，所以 AI 一出结果
+	 * 不用开关、不用重启就会显示中文。
+	 */
+	private static String lookup(String text) {
+		if (text == null || text.isBlank()) {
+			return null;
+		}
+		String zh = Lang.dictionaryAnywhere(text);
+		if (zh != null) {
+			return zh;
+		}
+		String key = text.trim().replaceAll("\\s+", " ");
+		try {
+			String hit = LfGlossary.exact(key);
+			if (hit != null && Lang.hasCjk(hit)) {
+				return hit;
+			}
+		} catch (Throwable ignored) {
+		}
+		long now = System.currentTimeMillis();
+		Long last = LF_ASK.get(key);
+		if (last == null || now - last > 5000L) {
+			if (LF_ASK.size() > 1024) {
+				LF_ASK.clear();
+			}
+			LF_ASK.put(key, now);
+			try {
+				String drawn = Lang.translateDrawnString(text);
+				if (drawn != null && !drawn.equals(text) && Lang.hasCjk(drawn)) {
+					LF_ASK.remove(key);
+					return drawn;
+				}
+			} catch (Throwable ignored) {
+			}
+		}
+		return null;
+	}
 	private static FormattedCharSequence[] build(List<Component> messages,
 			java.util.function.Function<Component, FormattedCharSequence> converter) {
 		Minecraft minecraft = Minecraft.getInstance();
@@ -91,31 +137,45 @@ public final class SignTranslator {
 		if (font == null) {
 			return null;
 		}
-		// 情况一：整块拼接后命中词典整句 → 当成一句话翻译，再按宽度折回 4 行。
+		// 情况一：把文字行拼成一句 → 当成一句话翻译，再按宽度折回原来的文字行槽位。
+		// 边框/分隔这类没有字母的装饰行不参与拼接，原位保留。
 		String joined = joinLines(messages);
 		if (joined != null) {
-			String wholeZh = Lang.dictionaryAnywhere(joined);
-			// 只查词典（本体+学习库）：translateDrawnString 会走 LF/AI 链路，不能每帧调。
+			String wholeZh = lookup(joined);
 			if (wholeZh != null && Lang.hasCjk(wholeZh) && !wholeZh.equals(joined)) {
 				List<String> wrapped = wrap(font, wholeZh);
-				if (!wrapped.isEmpty() && wrapped.size() <= LINES) {
-					Component styleSource = messages.get(0);
-					List<Component> wholeOut = new ArrayList<>(LINES);
-					for (String piece : wrapped) {
-						wholeOut.add(styled(styleSource, piece));
+				int slots = 0;
+				for (int i = 0; i < Math.min(LINES, messages.size()); i++) {
+					String raw = messages.get(i) == null ? "" : messages.get(i).getString();
+					if (!raw.isBlank() && translatable(messages.get(i), raw)) {
+						slots++;
 					}
-					while (wholeOut.size() < LINES) {
-						wholeOut.add(Component.empty());
-					}
+				}
+				if (!wrapped.isEmpty() && wrapped.size() <= slots) {
 					FormattedCharSequence[] seq = new FormattedCharSequence[LINES];
+					int piece = 0;
 					for (int i = 0; i < LINES; i++) {
-						seq[i] = converter.apply(wholeOut.get(i));
+						if (i >= messages.size()) {
+							seq[i] = converter.apply(Component.empty());
+							continue;
+						}
+						Component line = messages.get(i);
+						String raw = line == null ? "" : line.getString();
+						if (raw.isBlank()) {
+							seq[i] = converter.apply(Component.empty());
+						} else if (!translatable(line, raw)) {
+							seq[i] = converter.apply(line);   // 装饰行原位保留
+						} else if (piece < wrapped.size()) {
+							seq[i] = converter.apply(styled(line, wrapped.get(piece++)));
+						} else {
+							seq[i] = converter.apply(Component.empty());
+						}
 					}
 					return seq;
 				}
 			}
 		}
-		// 情况二：合起来不成整句 → 逐行翻译（下方原逻辑）。		List<Component> out = new ArrayList<>(LINES);
+		// 情况二：合起来不成整句（或译文放不下）→ 逐行翻译，每行同样走 LF 实时链路。
 		List<Component> out = new ArrayList<>(LINES);
 		boolean any = false;
 		for (int i = 0; i < Math.min(LINES, messages.size()); i++) {
@@ -129,7 +189,7 @@ public final class SignTranslator {
 				out.add(line);
 				continue;
 			}
-			String zh = Lang.dictionaryAnywhere(raw);
+			String zh = lookup(raw);
 			if (zh == null || zh.equals(raw) || !Lang.hasCjk(zh)) {
 				out.add(line);
 				continue;
@@ -162,7 +222,7 @@ public final class SignTranslator {
 	}
 
 
-	/** 把各行按顺序拼成一句（跳过空行；含不可翻行时返回 null，避免把图标/命令拼进去）。 */
+	/** 把各行按顺序拼成一句（跳过空行与纯装饰行；含图标/命令等真文字行时返回 null）。 */
 	private static String joinLines(List<Component> messages) {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < Math.min(LINES, messages.size()); i++) {
@@ -172,6 +232,9 @@ public final class SignTranslator {
 				continue;
 			}
 			if (!translatable(line, raw)) {
+				if (!hasLetters(raw)) {
+					continue;   // 边框/分隔装饰行：不参与拼接，但留在原位不翻译
+				}
 				return null;
 			}
 			if (sb.length() > 0) {
@@ -181,7 +244,17 @@ public final class SignTranslator {
 		}
 		return sb.length() == 0 ? null : sb.toString();
 	}
-	/** 这一行能不能翻：默认字体、无图标字形、不是纯命令/网址/玩家名、有拉丁字母。 */
+
+	private static boolean hasLetters(String text) {
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+				return true;
+			}
+		}
+		return false;
+	}
+	/** 这一行能不能翻：有拉丁字母、不是图标字形、不是纯命令/网址。 */
 	private static boolean translatable(Component line, String raw) {
 		String trimmed = raw.trim();
 		if (trimmed.length() < 2) {
@@ -193,19 +266,9 @@ public final class SignTranslator {
 		if (COMMAND_OR_URL.matcher(trimmed).matches()) {
 			return false;
 		}
-		// 私用区字形（服务器图标）或非默认字体行：换字会把图标画成方块。
-		boolean[] custom = {false};
-		line.visit((style, content) -> {
-			if (style != null && style.getFont() instanceof net.minecraft.network.chat.FontDescription.Resource res
-					&& !"minecraft".equals(res.id().getNamespace())) {
-				custom[0] = true;
-				return java.util.Optional.of(Boolean.TRUE);
-			}
-			return java.util.Optional.empty();
-		}, net.minecraft.network.chat.Style.EMPTY);
-		if (custom[0]) {
-			return false;
-		}
+		// 私用区字形（服务器图标）不翻：换字会把图标画成方块。
+		// 注意：非默认字体的普通文字（服务器装饰字体木牌）允许翻译——
+		// 译文用默认中文字体重绘，原文若只是装饰字体，不改写就会永远保持英文。
 		for (int i = 0; i < raw.length(); i++) {
 			char c = raw.charAt(i);
 			if (c >= '\uE000' && c <= '\uF8FF') {

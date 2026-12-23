@@ -39,6 +39,15 @@ public final class LangSelfTest {
 			"vanilla item names must not be in the dictionary");
 
 		require("创始人喷泉".equals(Lang.translateText("Founders Fountain")), "exact zone name");
+		// Origin Realms 的 Punch 提示是左键，不能因为旧译稿把它写成右键。
+		require("左键重掷（剩余 1 次）".equals(Lang.translateText("Punch to re-roll (1 Remaining)")),
+			"Punch reroll one must be left click");
+		require("左键重掷（剩余 2 次）".equals(Lang.translateText("Punch to re-roll (2 Remaining)")),
+			"Punch reroll two must be left click");
+		require("再次左键以确认重掷".equals(Lang.translateText("Punch again to confirm re-roll")),
+			"Punch reroll confirmation must be left click");
+		require("左键打开图鉴".equals(Lang.translateText("Punch to open Catalogue")),
+			"Punch catalogue must be left click");
 		require("音乐宝箱".equals(Lang.translateText("Music Crate")), "crate title should translate");
 		// 容器标题的掩码重绘先查纯词库（translateExactWhole → exactLine → dict），
 		// 词条一丢标题就只剩英文，所以在这里把宝箱界面这三条锁死。
@@ -86,13 +95,15 @@ public final class LangSelfTest {
 			"partial sentence must not be translated");
 
 		langSequenceHintKeepsColours();
-		langSequenceCoversEveryTooltipEntry();
+				langSequenceCoversEveryTooltipEntry();
 		langSequenceHintEntriesKeepBothColours();
+		langEditRubiesUsesClickActionPattern();
 		langStoreNormalisesAndFillsTemplates();
 		langSequenceKeepsRightClickRight();
 		langEnchantLevelsStayRoman();
 		langRejectsConnectorFragments();
 		langJoinsWrappedDescriptionLines();
+		langKeepsFishingCatchesApart();
 		langNumericLinesTranslate();
 		langLinesJoinWrappedSentence();
 		langLinesPreferWholeSentenceEntry();
@@ -129,12 +140,15 @@ public final class LangSelfTest {
 		langDrawnKeepsSpriteGlyphsInTheirFont();
 		langLeavesFontArtAlone();
 		langFixesFontOnAlreadyTranslatedLines();
-		langKeepsDialogueAvatar();
+				langKeepsDialogueAvatar();
 		langKeepsDialogueAvatarFromSentenceEntry();
 		langKeepsDialogueAvatarInRealShape();
 		langWrapsDialogueRowsWithAvatar();
 		langKeepsDialogueGlyphFont();
 		langTranslatesRealDialogueBlock();
+		langResolvesLocalizedDialogueName();
+		langTranslatesZeroRBitBlock();
+		langTranslatesHologramStockLeft();
 		langKeepsPerNodeStyles();
 		langKeepsChildColourOnSingleNodeRows();
 		langLeavesFontArtFontAlone();
@@ -1256,6 +1270,202 @@ public final class LangSelfTest {
 	}
 
 	/**
+	 * Server-pack-localized NPC names ("冒险者" for Adventurer) must still match the
+	 * English-name dictionary row by the dialogue sentence.
+	 */
+	private static void langResolvesLocalizedDialogueName() {
+		Map<String, String> dictionary = new java.util.LinkedHashMap<>();
+		dictionary.put("Adventurer Back from adventure, eh? Menu →",
+			"冒险回来了");
+		Lang.useDictionary(dictionary);
+		Lang.forceForTest();
+
+		String avatar = "\uf821\uf82a\uf829\uf826\uf821";
+		String plate = "\uf821\ua301\uf80a\uf808\uf807\ua34a";
+		String raw = plate + "\n" + avatar + "\ua894 冒险者"
+			+ "\n" + avatar + "Back from adventure, eh?"
+			+ "\n" + avatar + "Menu →";
+		String out = Lang.translate(Component.literal(raw)).getString();
+		require(out.contains("冒险回来了"),
+			"localized speaker name must resolve the English dictionary row: " + escape(out));
+	}
+
+	/** 0R-Bit reward rows use ruby/badge icon code points inside the sentence; the key must match. */
+	private static void langTranslatesZeroRBitBlock() throws Exception {
+		InputStream in = LangSelfTest.class.getResourceAsStream("/assets/orqol/lang/zh_overrides.json");
+		require(in != null, "bundled dictionary resource is missing");
+		Lang.useDictionary(Lang.parseDictionary(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+		Lang.forceForTest();
+
+		String avatar = "\uf821\uf82a\uf829\uf826\uf821";
+		String plate = "\uf821\ua301\uf80a\uf808\uf807\ua34a";
+		String raw = plate + "\n" + avatar + "\ua894 0R-Bit"
+			+ "\n" + avatar + "You have been rewarded 10\ue001, 100\ue000 and Sprout Hat (Default)! "
+			+ "Good job for completing the Breaking Ground Badge."
+			+ "\n" + avatar + "\uf821";
+		String out = Lang.translate(Component.literal(raw)).getString();
+		require(out.contains("你已获得") && out.contains("破土动工"),
+			"0R-Bit reward block must translate: " + escape(out));
+		require(out.contains("\ue001") && out.contains("\ue000"),
+			"0R-Bit reward icons must survive: " + escape(out));
+	}
+
+	/** Stock-count world text: left means remaining, not the direction left. */
+	private static void langTranslatesHologramStockLeft() throws Exception {
+		InputStream in = LangSelfTest.class.getResourceAsStream("/assets/orqol/lang/zh_overrides.json");
+		require(in != null, "bundled dictionary resource is missing");
+		Lang.useDictionary(Lang.parseDictionary(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+		Lang.forceForTest();
+		require("剩余 308/400 个".equals(
+			Lang.translateHologram(Component.literal("308 of 400 left")).getString()),
+			"stock count must translate");
+		require("剩余 308/400 个".equals(
+			Lang.translateHologram(Component.literal("308 / 400 LEFT")).getString()),
+			"stock count uppercase/slash must translate");
+		require("剩余 308/400 个".equals(
+			Lang.translateHologram(Component.literal("Remaining: 308 / 400")).getString()),
+			"remaining line must translate");
+		require("冰霜飞马".equals(
+			Lang.translateHologram(Component.literal("FROZEN PEGASUS")).getString()),
+			"uppercase hologram title must resolve the dictionary row");
+		String multi = Lang.translateHologram(Component.literal(
+			"FROZEN PEGASUS\n3,000\n134 / 400 LEFT\nClick to Purchase")).getString();
+		require(multi.contains("剩余 134/400 个") && !multi.contains("左手"),
+			"multi-line hologram stock line must translate as a whole: " + escape(multi));
+		Component split = Component.empty()
+			.append(Component.literal("FROZEN PEGASUS\n").withStyle(Style.EMPTY.withColor(0x55AAFF)))
+			.append(Component.literal("3,000\n").withStyle(Style.EMPTY.withColor(0xFFFFFF)))
+			.append(Component.literal("134 / 400 ").withStyle(Style.EMPTY.withColor(0xFFFFFF)))
+			.append(Component.literal("LEFT").withStyle(Style.EMPTY.withColor(0xAAAAAA)))
+			.append(Component.literal("\nClick to Purchase"));
+		String splitOut = Lang.translateHologram(split).getString();
+		require(splitOut.contains("剩余 134/400 个") && !splitOut.contains("左手"),
+			"split-style hologram stock line must translate as a whole: " + escape(splitOut));
+		FormattedCharSequence stockSeq = FormattedCharSequence.forward(
+			"308 of 400 left", Style.EMPTY.withColor(0xFFFFFF));
+		FormattedCharSequence stockOut = Lang.translateSequence(stockSeq);
+		StringBuilder stockText = new StringBuilder();
+		int[] stockColor = {-1};
+		stockOut.accept((index, style, codePoint) -> {
+			stockText.appendCodePoint(codePoint);
+			if (stockColor[0] < 0 && style != null && style.getColor() != null) {
+				stockColor[0] = style.getColor().getValue();
+			}
+			return true;
+		});
+		require("剩余 308/400 个".equals(stockText.toString()),
+			"stock sequence must translate as a whole: " + stockText);
+		require(stockColor[0] == 0xFFFFFF, "stock sequence style must survive");
+		FormattedCharSequence editionSeq = FormattedCharSequence.forward(
+			"Edition #028 / 400", Style.EMPTY.withColor(0xFFFFFF));
+		StringBuilder editionText = new StringBuilder();
+		Lang.translateSequence(editionSeq).accept((index, style, codePoint) -> {
+			editionText.appendCodePoint(codePoint);
+			return true;
+		});
+		require("版本 #028 / 400".equals(editionText.toString()),
+			"edition line must keep its literal # and digits: " + editionText);
+		FormattedCharSequence petSeq = FormattedCharSequence.forward(
+			"Use this on your Baby Ghast pet, or click its finish slot in /pets with it. Edition #123 / 400",
+			Style.EMPTY.withColor(0xFFFFFF));
+		StringBuilder petText = new StringBuilder();
+		Lang.translateSequence(petSeq).accept((index, style, codePoint) -> {
+			petText.appendCodePoint(codePoint);
+			return true;
+		});
+		require("将此物品用于你的幼年恶魂宠物，或在 /pets 中点击其炫彩槽位。版本 #123 / 400".equals(
+			petText.toString()), "pet formula should cover species/slot/edition: " + petText);
+		FormattedCharSequence petFirst = FormattedCharSequence.forward(
+			"Use this on your Wolf pet, or click", Style.EMPTY.withColor(0xFFFFFF));
+		StringBuilder petFirstText = new StringBuilder();
+		Lang.translateSequence(petFirst).accept((index, style, codePoint) -> {
+			petFirstText.appendCodePoint(codePoint);
+			return true;
+		});
+		require("将此物品用于你的狼宠物，或点击".equals(petFirstText.toString()),
+			"pet formula first fragment: " + petFirstText);
+		require("卖家：AcidicPlate".equals(Lang.patternTranslate("Seller: AcidicPlate")),
+			"seller label must preserve player name");
+		require("所有者：AcidicPlate 玩家：2".equals(
+			Lang.patternTranslate("Owner: AcidicPlate players: 2")),
+			"owner+players formula missing");
+		require("加入日期：2023年6月13日（下午12:31）".equals(
+			Lang.patternTranslate("Join date: June 13, 2023 (12:31 pm)")),
+			"join date formula missing");
+		require("以 800 购买 1 个".equals(Lang.patternTranslate("Buy 1x for 800")),
+			"buy count/price order formula missing");
+		require("你的宠物".equals(Lang.translateHoverTextCached(
+			net.minecraft.network.chat.Component.literal("Your Pets")).getString()),
+			"hover event text must use translation cache");
+		net.minecraft.network.chat.ClickEvent petClick =
+			new net.minecraft.network.chat.ClickEvent.RunCommand("/pets");
+		net.minecraft.network.chat.Component dialogBody = net.minecraft.network.chat.Component.empty().append(
+			net.minecraft.network.chat.Component.literal("Summon").withStyle(
+				net.minecraft.network.chat.Style.EMPTY.withClickEvent(petClick)));
+		net.minecraft.network.chat.Component dialogZh = Lang.translateDialogComponent(dialogBody);
+		require("召唤".equals(dialogZh.getString()), "clickable dialog label missing: " + dialogZh);
+		require(dialogZh.getSiblings().size() == 1
+				&& dialogZh.getSiblings().get(0).getStyle().getClickEvent() == petClick,
+			"clickable dialog label must keep its ClickEvent");
+		requireWholeSequence("Grand Piano", "大钢琴");
+		requireWholeSequence("Vol 100", "音量 100");
+		requireWholeSequence("100 BPM", "100 拍/分");
+		requireWholeSequence("Summon", "召唤");
+		net.minecraft.network.chat.FontDescription composerFont =
+			new net.minecraft.network.chat.FontDescription.Resource(
+				net.minecraft.resources.Identifier.parse("minecraft:dialogs/composer"));
+		net.minecraft.network.chat.FontDescription petsFont =
+			new net.minecraft.network.chat.FontDescription.Resource(
+				net.minecraft.resources.Identifier.parse("minecraft:dialogs/pets"));
+		net.minecraft.network.chat.Component glyphPlay =
+			net.minecraft.network.chat.Component.literal(glyphLabel(0xE300, "Play"))
+				.withStyle(net.minecraft.network.chat.Style.EMPTY.withFont(composerFont));
+		net.minecraft.network.chat.Component glyphPlayZh = Lang.translateDialogComponent(glyphPlay);
+		require("播放".equals(glyphPlayZh.getString()),
+			"composer glyph label Play missing; raw=" + escape(glyphPlay.getString())
+				+ " out=" + escape(glyphPlayZh.getString()) + " font=" + composerFont);
+		require("大钢琴".equals(Lang.translateDialogComponent(
+			net.minecraft.network.chat.Component.literal(glyphLabel(0xE300, "Grand Piano"))
+				.withStyle(net.minecraft.network.chat.Style.EMPTY.withFont(composerFont))).getString()),
+			"composer glyph label Grand Piano missing");
+		require("100 拍/分".equals(Lang.translateDialogComponent(
+			net.minecraft.network.chat.Component.literal(glyphLabel(0xE300, "100 BPM"))
+				.withStyle(net.minecraft.network.chat.Style.EMPTY.withFont(composerFont))).getString()),
+			"composer glyph label 100 BPM missing");
+		// 乐谱播放页的纯 ASCII 标签不在 OR+ 主词典里，只能走 DialogOverlay 的作曲台白名单。
+		Class<?> dialogOverlay = Class.forName("com.linguafranca.DialogOverlay");
+		java.lang.reflect.Method composerLabel = dialogOverlay
+			.getDeclaredMethod("translateComposerLabel", String.class);
+		composerLabel.setAccessible(true);
+		require("速度（BPM）".equals(composerLabel.invoke(null, "Tempo (BPM)")),
+			"composer label Tempo (BPM) missing");
+		require("可变".equals(composerLabel.invoke(null, "Varies")),
+			"composer label Varies missing");
+		require("谱页".equals(composerLabel.invoke(null, "Sheet")),
+			"composer label Sheet missing");
+		require("作者".equals(composerLabel.invoke(null, "By")),
+			"composer label By missing");
+		java.lang.reflect.Method translatable = dialogOverlay
+			.getDeclaredMethod("isTranslatableLabel", String.class);
+		translatable.setAccessible(true);
+		require(Boolean.TRUE.equals(translatable.invoke(null, "By")),
+			"composer label By must not be filtered by the 3-letter guard");
+		net.minecraft.network.chat.Component glyphPet =
+			net.minecraft.network.chat.Component.literal(glyphLabel(0xE200, "Put Away"))
+				.withStyle(net.minecraft.network.chat.Style.EMPTY.withFont(petsFont).withClickEvent(petClick));
+		net.minecraft.network.chat.Component glyphPetZh = Lang.translateDialogComponent(glyphPet);
+		require("收起".equals(glyphPetZh.getString()), "pet glyph label Put Away missing");
+		require(glyphPetZh.getStyle().getClickEvent() == petClick,
+			"pet glyph label must keep its ClickEvent");
+		require("将此物品用于你的马宠物，或在 /pets 中点击其皮肤槽位。".equals(
+			Lang.dictionaryExact("Use this on your Horse pet, or click its skin slot in /pets with it.")),
+			"horse pet description full sentence missing");
+		require("它在 /pets 中的皮肤槽位。".equals(
+			Lang.dictionaryExact("its skin slot in /pets with it.")),
+			"horse pet description fragment missing");
+	}
+
+	/**
 	 * The avatar and the speech bubble are drawn from a bitmap font the server attaches to those nodes.
 	 * Rebuilding the block as one new literal dropped that font, so the glyphs drew as tofu boxes even
 	 * though the Chinese was right. Their styles have to survive the rebuild.
@@ -1415,11 +1625,10 @@ public final class LangSelfTest {
 				continue;
 			}
 			attempted++;
-			net.minecraft.network.chat.Style grey = net.minecraft.network.chat.Style.EMPTY
-				.withColor(0xAAAAAA);
-			net.minecraft.util.FormattedCharSequence out = Lang.translateSequence(
-				net.minecraft.network.chat.Component.literal(key).withStyle(grey)
-					.getVisualOrderText());
+			var grey = net.minecraft.network.chat.Style.EMPTY.withColor(0xAAAAAA);
+			var input = net.minecraft.network.chat.Component.literal(key).withStyle(grey).getVisualOrderText();
+			var out = com.linguafranca.TextTranslator.withChannel(com.linguafranca.Channel.TOOLTIP,
+				() -> Lang.translateSequence(input));
 			StringBuilder text = new StringBuilder();
 			boolean[] keptColour = {false};
 			boolean[] anyColour = {false};
@@ -1522,6 +1731,55 @@ public final class LangSelfTest {
 	}
 
 	/** lingua-franca 第 4 层：# 数字模板归一与回填。 */
+	/**
+	 * 「Left-click to edit rubies!」必须走左右键 + 动作定式，而不是整句词条；
+	 * 两段颜色（左键浅蓝、动作蓝）也要各自保留。
+	 */
+	private static void langEditRubiesUsesClickActionPattern() throws Exception {
+		Map<String, String> dictionary;
+		try (InputStream in = LangSelfTest.class
+			.getResourceAsStream("/assets/orqol/lang/zh_overrides.json")) {
+			require(in != null, "dictionary resource missing");
+			dictionary = Lang.parseDictionary(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+		}
+		require(dictionary.get("Left-click to edit rubies!") == null,
+			"click action must not be a full-line dictionary entry");
+		Lang.useDictionary(dictionary);
+		Lang.forceForTest();
+		String whole = Lang.translateText("Left-click to edit rubies!");
+		require("左键编辑红宝石！".equals(whole), "click action pattern: " + whole);
+
+		net.minecraft.network.chat.Style keyStyle = net.minecraft.network.chat.Style.EMPTY
+			.withColor(0x55FFFF);
+		net.minecraft.network.chat.Style actionStyle = net.minecraft.network.chat.Style.EMPTY
+			.withColor(0x0000FF);
+		net.minecraft.network.chat.MutableComponent line =
+			net.minecraft.network.chat.Component.empty();
+		line.append(net.minecraft.network.chat.Component.literal("Left-click").withStyle(keyStyle));
+		line.append(net.minecraft.network.chat.Component.literal(" to edit rubies!").withStyle(actionStyle));
+		net.minecraft.util.FormattedCharSequence out =
+			Lang.translateSequence(line.getVisualOrderText());
+		StringBuilder text = new StringBuilder();
+		boolean[] keyColour = {false};
+		boolean[] actionColour = {false};
+		out.accept((index, style, codePoint) -> {
+			text.appendCodePoint(codePoint);
+			if (style != null && style.getColor() != null) {
+				if (style.getColor().getValue() == 0x55FFFF) {
+					keyColour[0] = true;
+				} else if (style.getColor().getValue() == 0x0000FF) {
+					actionColour[0] = true;
+				}
+			}
+			return true;
+		});
+		String rendered = text.toString();
+		require("左键点击编辑红宝石！".equals(rendered.replace(" ", "")),
+			"click action sequence text: " + rendered);
+		require(keyColour[0] && actionColour[0],
+			"click action sequence lost colours: " + keyColour[0] + "/" + actionColour[0]);
+	}
+
 	private static void langStoreNormalisesAndFillsTemplates() {
 		require("#".equals(com.orqol.lang.TranslationStore.templateKey("250")),
 			"single number becomes template: "
@@ -1618,6 +1876,44 @@ public final class LangSelfTest {
 			"wrapped join must use the whole-sentence entry: " + joined);
 	}
 
+	/**
+	 * 钓鱼桶渔获行是独立的「鱼名 (尺寸 cm)」清单，不能把相邻行拼成一句话：
+	 * 否则会变成一段、行数错乱，而且整段会被第一行的颜色重画。
+	 */
+	private static void langKeepsFishingCatchesApart() {
+		require(Lang.isCatchSizeLine("Bass (60 cm)"), "catch line detection");
+		require(!Lang.isCatchSizeLine("Fish: 3/6"), "fish count is not a catch line");
+		Map<String, String> dictionary = new java.util.LinkedHashMap<>();
+		// 故意放入拼接后的整句译文：若没有渔获行屏障，这两行会被合并。
+		dictionary.put("Gar (500 cm) Yellow Perch (80 cm)",
+			"雀鳝（500 厘米）黄鲈（80 厘米）");
+		Lang.useDictionary(dictionary);
+		Lang.forceForTest();
+
+		Style aqua = Style.EMPTY.withColor(0x55FFFF);
+		Style yellow = Style.EMPTY.withColor(0xFFFF55);
+		Style dim = Style.EMPTY.withColor(0xAAAAAA);
+		Component first = Component.empty().withStyle(Style.EMPTY)
+			.append(Component.literal("Gar").withStyle(aqua))
+			.append(Component.literal(" (500 cm)").withStyle(dim));
+		Component second = Component.empty().withStyle(Style.EMPTY)
+			.append(Component.literal("Yellow Perch").withStyle(yellow))
+			.append(Component.literal(" (80 cm)").withStyle(dim));
+
+		List<Component> out = Lang.joinWrappedDescriptionLines(List.of(first, second));
+		require(out.size() == 2, "fishing catches must stay two rows, got " + out.size());
+		require("Gar (500 cm)".equals(out.get(0).getString()),
+			"first catch row must stay intact: " + out.get(0).getString());
+		require("Yellow Perch (80 cm)".equals(out.get(1).getString()),
+			"second catch row must stay intact: " + out.get(1).getString());
+		require(out.get(0).getSiblings().get(0).getStyle().getColor() != null
+				&& out.get(0).getSiblings().get(0).getStyle().getColor().getValue() == 0x55FFFF,
+			"Gar must keep its aqua colour");
+		require(out.get(1).getSiblings().get(0).getStyle().getColor() != null
+				&& out.get(1).getSiblings().get(0).getStyle().getColor().getValue() == 0xFFFF55,
+			"Yellow Perch must keep its yellow colour");
+	}
+
 	/** 完成时间行由本体词典的 # 模板条目裁决（数据驱动）。 */
 	private static void langNumericLinesTranslate() {
 		Map<String, String> dictionary = new java.util.LinkedHashMap<>();
@@ -1665,6 +1961,37 @@ public final class LangSelfTest {
 			require(text.toString().contains(level) && !text.toString().contains("三"),
 				"enchant level " + level + " must stay roman: " + text);
 		}
+	}
+
+	private static String glyphLabel(int block, String english) {
+		StringBuilder out = new StringBuilder();
+		for (int i = 0; i < english.length(); i++) {
+			char c = english.charAt(i);
+			if (c == ' ') {
+				out.append('\uE042');
+			} else if (c >= 33 && c <= 126) {
+				out.append((char) (block + c - 33));
+				out.append('\uE030');
+			} else {
+				out.append(c);
+			}
+		}
+		return out.toString();
+	}
+
+	private static void requireWholeSequence(String english, String expected) {
+		net.minecraft.util.FormattedCharSequence out = Lang.translateSequence(
+			net.minecraft.util.FormattedCharSequence.forward(english, net.minecraft.network.chat.Style.EMPTY));
+		if (out == null) {
+			require(false, english + " -> null sequence");
+			return;
+		}
+		StringBuilder text = new StringBuilder();
+		out.accept((index, style, codePoint) -> {
+			text.appendCodePoint(codePoint);
+			return true;
+		});
+		require(expected.equals(text.toString()), english + " -> " + text);
 	}
 
 	private static void requireSequence(String english, String mustContain, String mustContain2) {

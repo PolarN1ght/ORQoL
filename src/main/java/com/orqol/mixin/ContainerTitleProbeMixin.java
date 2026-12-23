@@ -1,6 +1,5 @@
 package com.orqol.mixin;
 
-import com.orqol.debug.UiProbe;
 import com.orqol.render.overlay.ContainerTitleOverlay;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -20,13 +19,6 @@ public abstract class ContainerTitleProbeMixin {
 	@Inject(method = "extractLabels", at = @At("HEAD"), require = 0)
 	private void orqol$enterLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
 		ContainerTitleOverlay.enter();
-		try {
-			UiProbe.dump("container-title", ((AbstractContainerScreen<?>) (Object) this).getTitle());
-			org.slf4j.LoggerFactory.getLogger("ORQoL/Title").debug(
-				"[容器标题] enter title=\"{}\"",
-				((AbstractContainerScreen<?>) (Object) this).getTitle().getString());
-		} catch (Throwable ignored) {
-		}
 	}
 
 	@Inject(method = "extractLabels", at = @At("RETURN"), require = 0)

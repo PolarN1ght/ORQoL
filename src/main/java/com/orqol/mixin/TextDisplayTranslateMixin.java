@@ -1,5 +1,7 @@
 package com.orqol.mixin;
 
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import com.orqol.lang.Lang;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -20,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * <p>规则：
  * <ul>
  *   <li>按 {@code \n} 拆行，**只有纯可打印 ASCII 且长度 ≥ 3 的行**才查词库，命中才替换；</li>
- *   <li>含图标字形（私用区/韩文音节）的行、纯数字行、单字符行一律原样保留；</li>
+ *   <li>行首/行尾的图标字形原样保留；行中间有图标的行、纯数字行、单字符行原样保留；</li>
  *   <li><b>保持原有组件嵌套与每一层的样式</b>：颜色常常写在父组件上、由子节点继承，
  *       摊平成一层会让继承链断开、颜色全部丢失（6.1.7 的回归点）；</li>
  *   <li>没有任何一行命中时返回**原组件实例**，渲染状态与布局完全不变。</li>
@@ -28,10 +30,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Display.TextDisplay.class)
 public abstract class TextDisplayTranslateMixin {
+
 	@Inject(method = "getText", at = @At("RETURN"), cancellable = true, require = 0)
 	private void orqol$text(CallbackInfoReturnable<Component> cir) {
-		if (com.orqol.config.OrqolConfig.get() == null
-				|| !com.orqol.config.OrqolConfig.get().textDisplayTranslate) {
+		if (!com.orqol.lang.Lang.translationOn()) {
 			return;
 		}
 		Component original = cir.getReturnValue();
@@ -39,6 +41,16 @@ public abstract class TextDisplayTranslateMixin {
 			return;
 		}
 		try {
+			// A stock line can be split across sibling runs; resolve the whole component
+			// first so the per-node pass cannot translate the lone LEFT as 左手.
+			if (Lang.containsStockLine(original.getString())) {
+				Component whole = Lang.translateHologramCached(original);
+				if (whole != null && whole != original
+						&& !whole.getString().equals(original.getString())) {
+					cir.setReturnValue(whole);
+					return;
+				}
+			}
 			boolean[] changed = {false};
 			Component out = rebuild(original, changed);
 			if (changed[0] && out != null) {
@@ -86,26 +98,44 @@ public abstract class TextDisplayTranslateMixin {
 		return sb.toString();
 	}
 
-	/** 只翻“纯可打印 ASCII 且够长”的行；返回 null 表示这一行保持原样。 */
+	/**
+	 * 只翻“纯可打印 ASCII 且够长”的行；行首/行尾的图标字形原样保留。
+	 * 行的中间仍有图标（例如 {@code "Price: <icon> 3,000"}）时保持原样。
+	 */
 	private static String translateLine(String line) {
 		if (line.isEmpty() || line.length() < 3) {
 			return null;
 		}
-		for (int i = 0; i < line.length(); i++) {
-			char c = line.charAt(i);
+		int start = 0;
+		while (start < line.length() && Lang.isIconCharPublic(line.charAt(start))) {
+			start++;
+		}
+		int end = line.length();
+		while (end > start && Lang.isIconCharPublic(line.charAt(end - 1))) {
+			end--;
+		}
+		String prefix = line.substring(0, start);
+		String core = line.substring(start, end);
+		String suffix = line.substring(end);
+		if (core.length() < 3) {
+			return null;
+		}
+		for (int i = 0; i < core.length(); i++) {
+			char c = core.charAt(i);
 			if (c < 0x20 || c > 0x7E) {
 				return null;
 			}
 		}
-		Component probe = Component.literal(line);
-		Component zh = Lang.translateHologramCached(probe);
+		Component probe = Component.literal(core);
+		Component zh = TextTranslator.withChannel(Channel.WORLD,
+			() -> Lang.translateHologramCached(probe));
 		if (zh == null || zh == probe) {
 			return null;
 		}
 		String text = zh.getString();
-		if (text.isBlank() || text.equals(line)) {
+		if (text.isBlank() || text.equals(core)) {
 			return null;
 		}
-		return text;
+		return prefix + text + suffix;
 	}
 }

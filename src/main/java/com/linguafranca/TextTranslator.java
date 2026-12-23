@@ -36,6 +36,48 @@ public final class TextTranslator {
 
     private static final ThreadLocal<Boolean> PREFETCH = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
+    /** 当前翻译来源；由各绘制/聊天接缝 push/pop，默认 UNKNOWN 不参与界面合入筛选。 */
+    private static final ThreadLocal<Channel> CHANNEL = ThreadLocal.withInitial(() -> Channel.UNKNOWN);
+
+    public static Channel channel() {
+        return CHANNEL.get();
+    }
+
+    private static boolean isInterfaceChannel(Channel channel) {
+        return channel != null && channel != Channel.UNKNOWN
+                && channel != Channel.CHAT && channel != Channel.OUTBOUND;
+    }
+
+    public static Channel pushChannel(Channel channel) {
+        Channel previous = CHANNEL.get();
+        CHANNEL.set(channel == null ? Channel.UNKNOWN : channel);
+        return previous;
+    }
+
+    public static void popChannel(Channel previous) {
+        if (previous == null || previous == Channel.UNKNOWN) {
+            CHANNEL.remove();
+        } else {
+            CHANNEL.set(previous);
+        }
+    }
+
+    public static <T> T withChannel(Channel channel, java.util.function.Supplier<T> body) {
+        Channel previous = pushChannel(channel);
+        try {
+            return body.get();
+        } finally {
+            popChannel(previous);
+        }
+    }
+
+    public static void withChannel(Channel channel, Runnable body) {
+        withChannel(channel, () -> {
+            body.run();
+            return null;
+        });
+    }
+
     private static volatile TranslationEngine engine;
     private static volatile LinguaConfig config;
     private static volatile ChatComponent chat;
@@ -51,27 +93,7 @@ public final class TextTranslator {
         return engine;
     }
 
-    /** 汉化开关切换时，把运行期开关写进 LF 引擎自己的配置对象（和渲染层共用同一个引用）。 */
-    public static void applyRuntimeFlags(boolean on) {
-        LinguaConfig c = config;
-        if (c == null) {
-            return;
-        }
-        // 渲染文本由 OR+ 定稿词库负责；LF 只保留聊天能力。
-        c.translateChat = on;
-        c.translateTooltip = false;
-        c.translateItemName = false;
-        c.translateItemLore = false;
-        c.translateTextDisplay = false;
-        c.translateAdvancements = false;
-        c.translateSigns = false;
-        c.translateTabList = false;
-        c.translateBossBar = false;
-        c.translateOutbound = on;
-    }
-
     public static void init(LinguaConfig cfg, TranslationEngine e) {
-        startLaneMetrics();
         config = cfg;
         engine = e;
     }
@@ -717,27 +739,6 @@ public final class TextTranslator {
     }
 
     /** 兜底：把仍然残留在译文里的 § 颜色代码剥掉，避免它们变成可见的 f/7/8。 */
-    /** 泄漏定位：记录仍带 § 的返回文本 + 调用栈，只在日志里打一次，不影响渲染。 */
-    private static final java.util.Set<String> LEAK_SEEN =
-            java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<>());
-
-    private static void logLeak(String where, String text) {
-        if (text == null || text.indexOf('\u00a7') < 0) {
-            return;
-        }
-        String key = where + '|' + text;
-        if (LEAK_SEEN.size() > 40 || !LEAK_SEEN.add(key)) {
-            return;
-        }
-        StringBuilder sb = new StringBuilder("[lingua] LEAK where=").append(where)
-                .append(" text=[").append(text.replace((char) 10, '|')).append("] <- ");
-        StackTraceElement[] st = Thread.currentThread().getStackTrace();
-        for (int i = 2; i < Math.min(st.length, 9); i++) {
-            sb.append(st[i].getClassName().replace("net.minecraft.", "")).append('.')
-                    .append(st[i].getMethodName()).append(" <- ");
-        }
-        System.out.println(sb);
-    }
 
     private static net.minecraft.network.chat.Component stripLegacy(
             net.minecraft.network.chat.Component c) {
@@ -1185,10 +1186,13 @@ public final class TextTranslator {
 
 
     public static Component translate(Component input) {
-        Component out = stripLegacy(translate0(input));
-        if (out != null) {
-            logLeak("translate", out.getString());
+        if (input != null && com.orqol.lang.Lang.isNamespaceId(input.getString())) {
+            return input;
         }
+        if (input != null && com.orqol.lang.Lang.hasOrBitVariant(input.getString())) {
+            return com.orqol.lang.Lang.translate(input);
+        }
+        Component out = stripLegacy(translate0(input));
         return out;
     }
 
@@ -1275,32 +1279,6 @@ public final class TextTranslator {
         }
     }
 
-    /** 调试指标：每 30 秒打印各车道排队（debugMetrics 开启时）。 */
-    private static void startLaneMetrics() {
-        Thread thread = new Thread(() -> {
-            while (true) {
-                try {
-                    Thread.sleep(30_000L);
-                } catch (InterruptedException interrupted) {
-                    return;
-                }
-                try {
-                    LinguaConfig c = config;
-                    if (c == null || !c.debugMetrics) {
-                        continue;
-                    }
-                    TranslationEngine e = engine;
-                    if (e == null) {
-                        continue;
-                    }
-                    System.out.println("[lingua] lanes " + e.laneMetrics());
-                } catch (Throwable ignored) {
-                }
-            }
-        }, "lingua-lane-metrics");
-        thread.setDaemon(true);
-        thread.start();
-    }
 
     /** 悬停提示：走 tooltip 车道。 */
     public static Component safeTooltip(Component input) {
@@ -1319,6 +1297,12 @@ public final class TextTranslator {
         if (text == null || text.isBlank()) {
             return text;
         }
+        if (com.orqol.lang.Lang.isNamespaceId(text)) {
+            return text;
+        }
+        if (com.orqol.lang.Lang.hasOrBitVariant(text)) {
+            return com.orqol.lang.Lang.translateTextPreservingOrBit(text);
+        }
         TranslationEngine e = engine;
         return e == null
                 ? translateString(text, protect)
@@ -1336,6 +1320,10 @@ public final class TextTranslator {
         if (clean.isEmpty()) {
             return null;
         }
+        if (com.orqol.lang.Lang.isNamespaceId(clean)
+                || com.orqol.lang.Lang.hasOrBitVariant(clean)) {
+            return null;
+        }
         String memo = HIT.get(clean);
         if (memo != null) {
             return cleanTranslated(memo);
@@ -1344,7 +1332,7 @@ public final class TextTranslator {
         if (e == null || !Normalizer.hasLatinLetter(clean)) {
             return null;
         }
-        TranslationEngine.Result res = e.lookupOnly(clean);
+        TranslationEngine.Result res = e.lookupOnly(clean, channel());
         if (res == null || res.text() == null || res.text().isBlank()) {
             return null;
         }
@@ -1613,7 +1601,6 @@ public final class TextTranslator {
 
     private static String translateString(String text, java.util.Set<String> protect) {
         String outText = translateString0(text, protect);
-        logLeak("translateString", outText);
         return outText;
     }
 
@@ -1633,6 +1620,12 @@ public final class TextTranslator {
 
         if (text == null || text.isBlank()) {
             return text;
+        }
+        if (com.orqol.lang.Lang.isNamespaceId(text)) {
+            return text;
+        }
+        if (com.orqol.lang.Lang.hasOrBitVariant(text)) {
+            return com.orqol.lang.Lang.translateTextPreservingOrBit(text);
         }
         // 附魔等级/纯数字不是词：LF 词表按小写建索引（Glossary 内部 toLowerCase），
         // 若不挡住，`III` 会命中 `iii→三` 之类的条木，附魔等级就变成中文数字。
@@ -1700,7 +1693,7 @@ public final class TextTranslator {
         if (memo != null) {
             return cleanTranslated(memo);
         }
-        TranslationEngine.Result now = e.quickWithEnqueue(text.trim());
+        TranslationEngine.Result now = e.quickWithEnqueue(text.trim(), Channel.UI);
         if (now == null || now.pending() || now.text() == null || now.text().isBlank()) {
             return text;
         }
@@ -1772,6 +1765,15 @@ public final class TextTranslator {
         if (seq == null) {
             return null;
         }
+        StringBuilder orbitProbe = new StringBuilder();
+        seq.accept((index, style, codePoint) -> {
+            orbitProbe.appendCodePoint(codePoint);
+            return true;
+        });
+        if (com.orqol.lang.Lang.isNamespaceId(orbitProbe.toString().trim())
+                || com.orqol.lang.Lang.hasOrBitVariant(orbitProbe.toString())) {
+            return null;
+        }
         net.minecraft.util.FormattedCharSequence hit = SEQ_CACHE.get(seq);
         if (hit != null) {
             return stripSequence(hit);
@@ -1786,30 +1788,6 @@ public final class TextTranslator {
         return out;
     }
 
-    /** 取证：uiProbe 打开时，把 tooltip 序列的逐段文本与颜色写进 latest.log（不改行为）。 */
-    private static void dumpSequenceRuns(String where,
-            java.util.List<String> texts, java.util.List<net.minecraft.network.chat.Style> styles) {
-        try {
-            com.orqol.config.OrqolConfig cfg = com.orqol.config.OrqolConfig.get();
-            if (cfg == null || !cfg.uiProbe) {
-                return;
-            }
-            StringBuilder sb = new StringBuilder("[ORQoL][seq-dump] ");
-            sb.append(where).append(" raw=\"");
-            for (String t : texts) {
-                sb.append(t);
-            }
-            sb.append("\" runs=");
-            for (int i = 0; i < texts.size(); i++) {
-                net.minecraft.network.chat.Style st = styles.get(i);
-                int color = st == null || st.getColor() == null ? -1 : st.getColor().getValue();
-                sb.append('[').append(texts.get(i).replace("\n", "\\n")).append('#')
-                        .append(String.format("%06X", color & 0xFFFFFF)).append(']');
-            }
-            org.slf4j.LoggerFactory.getLogger("ORQoL/SeqDump").info(sb.toString());
-        } catch (Throwable ignored) {
-        }
-    }
 
     private static net.minecraft.util.FormattedCharSequence translateSequence0(
             net.minecraft.util.FormattedCharSequence seq) {
@@ -2696,6 +2674,12 @@ public final class TextTranslator {
         if (Boolean.TRUE.equals(PREFETCH.get()) || source == null || source.isBlank()) {
             return null;
         }
+        if (com.orqol.lang.Lang.isNamespaceId(source)) {
+            return null;
+        }
+        if (com.orqol.lang.Lang.hasOrBitVariant(source)) {
+            return com.orqol.lang.Lang.translateTextPreservingOrBit(source);
+        }
         // 源文本里若混入 § 颜色代码，先剥掉：否则模型会把 §7 里的 7 当正文翻出来
         if (source.indexOf('\u00a7') >= 0) {
             source = net.minecraft.ChatFormatting.stripFormatting(source);
@@ -2714,6 +2698,20 @@ public final class TextTranslator {
             return null;
         }
         String trimmed = source.trim();
+        if (com.orqol.lang.Lang.isDnt(trimmed)) {
+            return null;
+        }
+        // 原版物品/生物/方块名：只在界面通道补官方中文，聊天/出站不处理。
+        if (isInterfaceChannel(channel())) {
+            String date = com.orqol.lang.Lang.englishDate(trimmed);
+            if (date != null) {
+                return date;
+            }
+            String vanilla = com.orqol.lang.Lang.vanillaName(trimmed);
+            if (vanilla != null && !vanilla.equals(trimmed)) {
+                return vanilla;
+            }
+        }
         // 单/双字母 token（罗盘 S/NW、单位 m、快捷键）绝对不要翻
         if (trimmed.length() <= 2) {
             if (SKIP.size() < 40000) {
@@ -2757,7 +2755,7 @@ public final class TextTranslator {
             }
             return null;
         }
-        TranslationEngine.Result now = e.quickWithEnqueue(masked.text());
+        TranslationEngine.Result now = e.quickWithEnqueue(masked.text(), channel());
         String rawOut = now.text();
         if (rawOut != null && masked.hasCommandToken()
                 && (!masked.allCommandTokensPresent(rawOut) || CORRUPTED_SLASH_ZH.matcher(rawOut).find())) {
@@ -2785,7 +2783,7 @@ public final class TextTranslator {
         try {
             TranslationEngine e = engine;
             if (e != null) {
-                TranslationEngine.Result r = e.quickWithEnqueue(t);
+                TranslationEngine.Result r = e.quickWithEnqueue(t, channel());
                 result = r == null ? null : r.text();
             }
         } catch (Throwable ignored) {
@@ -3019,9 +3017,6 @@ public final class TextTranslator {
         LinguaConfig cfg = config;
         TranslationEngine e = engine;
         if (reposting || cfg == null || e == null || !cfg.enabled || !cfg.translateChat || message == null) {
-            chatLog("skip early reposting=" + reposting + " cfg=" + (cfg != null)
-                + " engine=" + (e != null) + " enabled=" + (cfg != null && cfg.enabled)
-                + " translateChat=" + (cfg != null && cfg.translateChat) + " msg=" + (message != null));
             return;
         }
         // 服务器常把换行写成字面量 "\n"，前面还夹着画头像用的生僻字，先拆行再逐行清洗
@@ -3081,8 +3076,6 @@ public final class TextTranslator {
         }
         String raw = Normalizer.clean(body);
         if (raw.isBlank() || raw.length() > 256 || raw.startsWith("[译]") || !Normalizer.hasLatinLetter(raw)) {
-            chatLog("skip body blank=" + raw.isBlank() + " len=" + raw.length()
-                + " prefixed=" + raw.startsWith("[译]") + " latin=" + Normalizer.hasLatinLetter(raw));
             return;
         }
         if (raw.matches(".*(https?://|www\\.|\\b[\\w-]+\\.(com|net|org|cn|io|gg)\\b).*")) {
@@ -3104,21 +3097,9 @@ public final class TextTranslator {
         }
         if (CHAT_QUEUE.size() < 64) {
             CHAT_QUEUE.add(new PendingChat(target, raw, NameGuard.mask(raw), speaker, leadingPrefix(message)));
-            chatLog("queued raw=" + raw);
-        } else {
-            chatLog("queue full");
         }
     }
 
-    private static void chatLog(String message) {
-        try {
-            com.orqol.config.OrqolConfig cfg = com.orqol.config.OrqolConfig.get();
-            if (cfg != null && cfg.uiProbe) {
-                org.slf4j.LoggerFactory.getLogger("ORQoL/ChatTrans").info("[ORQoL][chat] {}", message);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
 
     static boolean isUnchangedChatEcho(String raw, String translated) {
         if (translated == null || translated.isBlank()) {
@@ -3235,7 +3216,6 @@ public final class TextTranslator {
                         mc.execute(() -> post(pc.target(), prefixOut, finalOut));
                     }
                 } catch (Exception ex) {
-                    chatLog("batch failed: " + ex);
                 }
             }
         }, "lingua-chat-batch");

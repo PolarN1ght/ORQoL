@@ -1,0 +1,422 @@
+Fertilizer: #x Produce Multiplier Fertilizer	肥料：#x产量倍增肥料
+Fertilizer: # Produce Multiplier Fertilizer	肥料：#产量倍增肥料
+Fertilizer:#x Produce Multiplier Fertilizer	肥料：#x产量倍增肥料
+Fertilizer:# Produce Multiplier Fertilizer	肥料：#产量倍增肥料
+Fertilizer:15x Produce Multiplier Fertilizer	肥料：15x产量倍增肥料
+15x Produce Multiplier Fertilizer	15x产量倍增肥料
+15x produce multiplier fertilizer	15x产量倍增肥料
+Gar (# cm)	雀鳝（# 厘米）
+Gar(# cm)	雀鳝（# 厘米）
+Gar # cm	雀鳝 # 厘米
+cm	厘米
+- Right-Click with Fish to Add	- 手持鱼右键点击以添加
+- Right-Click with Fish toAdd	- 手持鱼右键点击以添加
+- Right-Click with Water Bucket to Take	- 手持水桶右键点击以拿取
+- Right-Click with Water Bucket toTake	- 手持水桶右键点击以拿取
+- Right-Click with Water Bucket to Refill	- 手持水桶右键点击以重新装满
+- Right-Click with Water Bucket toRefill	- 手持水桶右键点击以重新装满
+- Right-Click to Open	- 右键打开
+- Right-Click toOpen	- 右键打开
+- Right-Click to Add	- 右键添加
+- Right-Click toAdd	- 右键添加
+Regions:	区域：
+Catches: #	渔获：#
+Catches:#	渔获：#
+Arctic, Arid, Boreal, Lush, Polar, Tropical	极地、干旱、寒带森林、繁茂、极地、热带
+20 cm | 40 cm | 60 cm	20 厘米 | 40 厘米 | 60 厘米
+80 cm | 100 cm | 200 cm	80 厘米 | 100 厘米 | 200 厘米
+Note Block	音符盒
+No Water	无水
+Waters a	浇灌
+Area	的范围
+Waters a 5x5 Area	浇灌 5x5 的范围
+Waters a #x# Area	浇灌 #x# 的范围
+Not Playing	未在播放中
+Loop: On	循环：开
+Loop:On	循环：开
+Loop: Off	循环：关
+Loop:Off	循环：关
+On	开
+Off	关
+Bass Drum	低音鼓
+Snare Drum	小军鼓
+Harp	竖琴
+Bell	铃铛
+Flute	长笛
+Guitar	吉他
+Xylophone	木琴
+Iron Xylophone	铁木琴
+Cow Bell	牛铃
+Didgeridoo	迪吉里杜管
+Bit	位
+Banjo	班卓琴
+Pling	叮
+Chime	风铃
+Bass	贝斯
+C Bass Drum	C 低音鼓
+CBass Drum	C 低音鼓
+C# Bass Drum	C# 低音鼓
+C#Bass Drum	C# 低音鼓
+D Bass Drum	D 低音鼓
+DBass Drum	D 低音鼓
+D# Bass Drum	D# 低音鼓
+D#Bass Drum	D# 低音鼓
+E Bass Drum	E 低音鼓
+EBass Drum	E 低音鼓
+F Bass Drum	F 低音鼓
+FBass Drum	F 低音鼓
+F# Bass Drum	F# 低音鼓
+F#Bass Drum	F# 低音鼓
+G Bass Drum	G 低音鼓
+GBass Drum	G 低音鼓
+G# Bass Drum	G# 低音鼓
+G#Bass Drum	G# 低音鼓
+A Bass Drum	A 低音鼓
+ABass Drum	A 低音鼓
+A# Bass Drum	A# 低音鼓
+A#Bass Drum	A# 低音鼓
+B Bass Drum	B 低音鼓
+BBass Drum	B 低音鼓
+C Snare Drum	C 小军鼓
+CSnare Drum	C 小军鼓
+C# Snare Drum	C# 小军鼓
+C#Snare Drum	C# 小军鼓
+D Snare Drum	D 小军鼓
+DSnare Drum	D 小军鼓
+D# Snare Drum	D# 小军鼓
+D#Snare Drum	D# 小军鼓
+E Snare Drum	E 小军鼓
+ESnare Drum	E 小军鼓
+F Snare Drum	F 小军鼓
+FSnare Drum	F 小军鼓
+F# Snare Drum	F# 小军鼓
+F#Snare Drum	F# 小军鼓
+G Snare Drum	G 小军鼓
+GSnare Drum	G 小军鼓
+G# Snare Drum	G# 小军鼓
+G#Snare Drum	G# 小军鼓
+A Snare Drum	A 小军鼓
+ASnare Drum	A 小军鼓
+A# Snare Drum	A# 小军鼓
+A#Snare Drum	A# 小军鼓
+B Snare Drum	B 小军鼓
+BSnare Drum	B 小军鼓
+C Harp	C 竖琴
+CHarp	C 竖琴
+C# Harp	C# 竖琴
+C#Harp	C# 竖琴
+D Harp	D 竖琴
+DHarp	D 竖琴
+D# Harp	D# 竖琴
+D#Harp	D# 竖琴
+E Harp	E 竖琴
+EHarp	E 竖琴
+F Harp	F 竖琴
+FHarp	F 竖琴
+F# Harp	F# 竖琴
+F#Harp	F# 竖琴
+G Harp	G 竖琴
+GHarp	G 竖琴
+G# Harp	G# 竖琴
+G#Harp	G# 竖琴
+A Harp	A 竖琴
+AHarp	A 竖琴
+A# Harp	A# 竖琴
+A#Harp	A# 竖琴
+B Harp	B 竖琴
+BHarp	B 竖琴
+C Bell	C 铃铛
+CBell	C 铃铛
+C# Bell	C# 铃铛
+C#Bell	C# 铃铛
+D Bell	D 铃铛
+DBell	D 铃铛
+D# Bell	D# 铃铛
+D#Bell	D# 铃铛
+E Bell	E 铃铛
+EBell	E 铃铛
+F Bell	F 铃铛
+FBell	F 铃铛
+F# Bell	F# 铃铛
+F#Bell	F# 铃铛
+G Bell	G 铃铛
+GBell	G 铃铛
+G# Bell	G# 铃铛
+G#Bell	G# 铃铛
+A Bell	A 铃铛
+ABell	A 铃铛
+A# Bell	A# 铃铛
+A#Bell	A# 铃铛
+B Bell	B 铃铛
+BBell	B 铃铛
+C Flute	C 长笛
+CFlute	C 长笛
+C# Flute	C# 长笛
+C#Flute	C# 长笛
+D Flute	D 长笛
+DFlute	D 长笛
+D# Flute	D# 长笛
+D#Flute	D# 长笛
+E Flute	E 长笛
+EFlute	E 长笛
+F Flute	F 长笛
+FFlute	F 长笛
+F# Flute	F# 长笛
+F#Flute	F# 长笛
+G Flute	G 长笛
+GFlute	G 长笛
+G# Flute	G# 长笛
+G#Flute	G# 长笛
+A Flute	A 长笛
+AFlute	A 长笛
+A# Flute	A# 长笛
+A#Flute	A# 长笛
+B Flute	B 长笛
+BFlute	B 长笛
+C Guitar	C 吉他
+CGuitar	C 吉他
+C# Guitar	C# 吉他
+C#Guitar	C# 吉他
+D Guitar	D 吉他
+DGuitar	D 吉他
+D# Guitar	D# 吉他
+D#Guitar	D# 吉他
+E Guitar	E 吉他
+EGuitar	E 吉他
+F Guitar	F 吉他
+FGuitar	F 吉他
+F# Guitar	F# 吉他
+F#Guitar	F# 吉他
+G Guitar	G 吉他
+GGuitar	G 吉他
+G# Guitar	G# 吉他
+G#Guitar	G# 吉他
+A Guitar	A 吉他
+AGuitar	A 吉他
+A# Guitar	A# 吉他
+A#Guitar	A# 吉他
+B Guitar	B 吉他
+BGuitar	B 吉他
+C Xylophone	C 木琴
+CXylophone	C 木琴
+C# Xylophone	C# 木琴
+C#Xylophone	C# 木琴
+D Xylophone	D 木琴
+DXylophone	D 木琴
+D# Xylophone	D# 木琴
+D#Xylophone	D# 木琴
+E Xylophone	E 木琴
+EXylophone	E 木琴
+F Xylophone	F 木琴
+FXylophone	F 木琴
+F# Xylophone	F# 木琴
+F#Xylophone	F# 木琴
+G Xylophone	G 木琴
+GXylophone	G 木琴
+G# Xylophone	G# 木琴
+G#Xylophone	G# 木琴
+A Xylophone	A 木琴
+AXylophone	A 木琴
+A# Xylophone	A# 木琴
+A#Xylophone	A# 木琴
+B Xylophone	B 木琴
+BXylophone	B 木琴
+C Iron Xylophone	C 铁木琴
+CIron Xylophone	C 铁木琴
+C# Iron Xylophone	C# 铁木琴
+C#Iron Xylophone	C# 铁木琴
+D Iron Xylophone	D 铁木琴
+DIron Xylophone	D 铁木琴
+D# Iron Xylophone	D# 铁木琴
+D#Iron Xylophone	D# 铁木琴
+E Iron Xylophone	E 铁木琴
+EIron Xylophone	E 铁木琴
+F Iron Xylophone	F 铁木琴
+FIron Xylophone	F 铁木琴
+F# Iron Xylophone	F# 铁木琴
+F#Iron Xylophone	F# 铁木琴
+G Iron Xylophone	G 铁木琴
+GIron Xylophone	G 铁木琴
+G# Iron Xylophone	G# 铁木琴
+G#Iron Xylophone	G# 铁木琴
+A Iron Xylophone	A 铁木琴
+AIron Xylophone	A 铁木琴
+A# Iron Xylophone	A# 铁木琴
+A#Iron Xylophone	A# 铁木琴
+B Iron Xylophone	B 铁木琴
+BIron Xylophone	B 铁木琴
+C Cow Bell	C 牛铃
+CCow Bell	C 牛铃
+C# Cow Bell	C# 牛铃
+C#Cow Bell	C# 牛铃
+D Cow Bell	D 牛铃
+DCow Bell	D 牛铃
+D# Cow Bell	D# 牛铃
+D#Cow Bell	D# 牛铃
+E Cow Bell	E 牛铃
+ECow Bell	E 牛铃
+F Cow Bell	F 牛铃
+FCow Bell	F 牛铃
+F# Cow Bell	F# 牛铃
+F#Cow Bell	F# 牛铃
+G Cow Bell	G 牛铃
+GCow Bell	G 牛铃
+G# Cow Bell	G# 牛铃
+G#Cow Bell	G# 牛铃
+A Cow Bell	A 牛铃
+ACow Bell	A 牛铃
+A# Cow Bell	A# 牛铃
+A#Cow Bell	A# 牛铃
+B Cow Bell	B 牛铃
+BCow Bell	B 牛铃
+C Didgeridoo	C 迪吉里杜管
+CDidgeridoo	C 迪吉里杜管
+C# Didgeridoo	C# 迪吉里杜管
+C#Didgeridoo	C# 迪吉里杜管
+D Didgeridoo	D 迪吉里杜管
+DDidgeridoo	D 迪吉里杜管
+D# Didgeridoo	D# 迪吉里杜管
+D#Didgeridoo	D# 迪吉里杜管
+E Didgeridoo	E 迪吉里杜管
+EDidgeridoo	E 迪吉里杜管
+F Didgeridoo	F 迪吉里杜管
+FDidgeridoo	F 迪吉里杜管
+F# Didgeridoo	F# 迪吉里杜管
+F#Didgeridoo	F# 迪吉里杜管
+G Didgeridoo	G 迪吉里杜管
+GDidgeridoo	G 迪吉里杜管
+G# Didgeridoo	G# 迪吉里杜管
+G#Didgeridoo	G# 迪吉里杜管
+A Didgeridoo	A 迪吉里杜管
+ADidgeridoo	A 迪吉里杜管
+A# Didgeridoo	A# 迪吉里杜管
+A#Didgeridoo	A# 迪吉里杜管
+B Didgeridoo	B 迪吉里杜管
+BDidgeridoo	B 迪吉里杜管
+C Bit	C 位
+CBit	C 位
+C# Bit	C# 位
+C#Bit	C# 位
+D Bit	D 位
+DBit	D 位
+D# Bit	D# 位
+D#Bit	D# 位
+E Bit	E 位
+EBit	E 位
+F Bit	F 位
+FBit	F 位
+F# Bit	F# 位
+F#Bit	F# 位
+G Bit	G 位
+GBit	G 位
+G# Bit	G# 位
+G#Bit	G# 位
+A Bit	A 位
+ABit	A 位
+A# Bit	A# 位
+A#Bit	A# 位
+B Bit	B 位
+BBit	B 位
+C Banjo	C 班卓琴
+CBanjo	C 班卓琴
+C# Banjo	C# 班卓琴
+C#Banjo	C# 班卓琴
+D Banjo	D 班卓琴
+DBanjo	D 班卓琴
+D# Banjo	D# 班卓琴
+D#Banjo	D# 班卓琴
+E Banjo	E 班卓琴
+EBanjo	E 班卓琴
+F Banjo	F 班卓琴
+FBanjo	F 班卓琴
+F# Banjo	F# 班卓琴
+F#Banjo	F# 班卓琴
+G Banjo	G 班卓琴
+GBanjo	G 班卓琴
+G# Banjo	G# 班卓琴
+G#Banjo	G# 班卓琴
+A Banjo	A 班卓琴
+ABanjo	A 班卓琴
+A# Banjo	A# 班卓琴
+A#Banjo	A# 班卓琴
+B Banjo	B 班卓琴
+BBanjo	B 班卓琴
+C Pling	C 叮
+CPling	C 叮
+C# Pling	C# 叮
+C#Pling	C# 叮
+D Pling	D 叮
+DPling	D 叮
+D# Pling	D# 叮
+D#Pling	D# 叮
+E Pling	E 叮
+EPling	E 叮
+F Pling	F 叮
+FPling	F 叮
+F# Pling	F# 叮
+F#Pling	F# 叮
+G Pling	G 叮
+GPling	G 叮
+G# Pling	G# 叮
+G#Pling	G# 叮
+A Pling	A 叮
+APling	A 叮
+A# Pling	A# 叮
+A#Pling	A# 叮
+B Pling	B 叮
+BPling	B 叮
+C Chime	C 风铃
+CChime	C 风铃
+C# Chime	C# 风铃
+C#Chime	C# 风铃
+D Chime	D 风铃
+DChime	D 风铃
+D# Chime	D# 风铃
+D#Chime	D# 风铃
+E Chime	E 风铃
+EChime	E 风铃
+F Chime	F 风铃
+FChime	F 风铃
+F# Chime	F# 风铃
+F#Chime	F# 风铃
+G Chime	G 风铃
+GChime	G 风铃
+G# Chime	G# 风铃
+G#Chime	G# 风铃
+A Chime	A 风铃
+AChime	A 风铃
+A# Chime	A# 风铃
+A#Chime	A# 风铃
+B Chime	B 风铃
+BChime	B 风铃
+C Bass	C 贝斯
+CBass	C 贝斯
+C# Bass	C# 贝斯
+C#Bass	C# 贝斯
+D Bass	D 贝斯
+DBass	D 贝斯
+D# Bass	D# 贝斯
+D#Bass	D# 贝斯
+E Bass	E 贝斯
+EBass	E 贝斯
+F Bass	F 贝斯
+FBass	F 贝斯
+F# Bass	F# 贝斯
+F#Bass	F# 贝斯
+G Bass	G 贝斯
+GBass	G 贝斯
+G# Bass	G# 贝斯
+G#Bass	G# 贝斯
+A Bass	A 贝斯
+ABass	A 贝斯
+A# Bass	A# 贝斯
+A#Bass	A# 贝斯
+B Bass	B 贝斯
+BBass	B 贝斯
+show recipes	显示配方
+show uses	显示用途
+throw	投掷
+change status	更改状态
+preview in this color	以该颜色预览
+remove and collect item	移除并收集物品
+harvest	采集

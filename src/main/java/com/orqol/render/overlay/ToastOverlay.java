@@ -1,6 +1,5 @@
 package com.orqol.render.overlay;
 
-import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
 import com.orqol.lang.Lang;
 import com.orqol.lang.TextMask;
@@ -104,7 +103,7 @@ public final class ToastOverlay {
 	/** 副标题 / 表头：{@code text(Font, Component, …)}。 */
 	public static boolean tryRenderComponent(GuiGraphicsExtractor graphics, Font font,
 			Component text, int x, int y, int color, boolean shadow) {
-		if (!Lang.translationOn() || !enabled() || rendering > 0 || depth <= 0 || graphics == null || font == null || text == null) {
+		if (!Lang.translationOn() || rendering > 0 || depth <= 0 || graphics == null || font == null || text == null) {
 			return false;
 		}
 		Line line = parseComponent(font, text);
@@ -129,7 +128,7 @@ public final class ToastOverlay {
 	/** 标题行：{@code text(Font, FormattedCharSequence, …)}。 */
 	public static boolean tryRenderSequence(GuiGraphicsExtractor graphics, Font font,
 			FormattedCharSequence sequence, int x, int y, int color, boolean shadow) {
-		if (!enabled() || rendering > 0 || depth <= 0 || graphics == null || font == null || sequence == null) {
+		if (!Lang.translationOn() || rendering > 0 || depth <= 0 || graphics == null || font == null || sequence == null) {
 			return false;
 		}
 		Line line = parseSequence(font, sequence);
@@ -154,10 +153,6 @@ public final class ToastOverlay {
 		}
 	}
 
-	private static boolean enabled() {
-		OrqolConfig config = OrqolConfig.get();
-		return config != null && config.toastOverlay;
-	}
 
 	private static void drawRuns(GuiGraphicsExtractor graphics, Font font, Line line, int x, int y,
 			int color, boolean shadow) {

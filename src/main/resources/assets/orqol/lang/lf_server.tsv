@@ -203,7 +203,7 @@
 + unbreaking ii	+ 耐久 II	community
 + unbreaking iii	+ 耐久 III	community
 + vanishing curse i	+ 消失诅咒 I	community
-+ yielding iii	+ 丰产 III	community
++ yielding iii	+ 增产 III	community
 +one month: #r	+一个月：#r	community
 +one month: 200r	+一个月：200r	community
 +one month: 350r	+一个月：350r	community
@@ -249,7 +249,6 @@
 -week 6-	-第6周-	community
 ...and then we slew it to save the town! remember that, brother?	……然后我们杀了它来拯救小镇！还记得吗，兄弟？	community
 0 seconds	0秒	community
-0r-bit balloon	0r-bit 气球	community
 1 above	1个以上	community
 1 and 2!! do b4	1 和 2！！做 b4	community
 1 at a time &	一次一个 &	community
@@ -1838,7 +1837,7 @@ chance for arrows to	箭矢有几率	community
 chance of damage being	造成伤害的几率	community
 chance of dealing twice	造成双倍伤害的几率	community
 chance of gaining health	获得生命值的几率	community
-chance of increased drops	提高掉落物概率	community
+chance of increased drops	有几率增加掉落数量	community
 chance of mob soul being	生物灵魂掉落的概率	community
 chance of not consuming any on use	使用时有不消耗任何物品的几率	community
 chance of not consuming any on {{0}}	在{{0}}上不消耗任何物品的几率	community
@@ -3878,8 +3877,6 @@ or trading and deposit it by using	或交易并使用其进行存款	community
 or trading and {{0}} it by using	或交易并使用{{0}}它	community
 or trading and {{0}} it by {{1}}	或交易并用{{1}}将其{{0}}	community
 or wood-like blocks	或类似木材的方块	community
-or-bit balloon	环绕气球	community
-or-bit portrait	轨道肖像	community
 or-bucks	OR币	community
 or-bucks!	OR币!	community
 orange concrete bricks	橙色混凝土红砖块	community
@@ -5765,9 +5762,9 @@ yes music shop i...	是的 音乐商店 我……	community
 yes... but come back if you ever want to know who’s come or gone!	是的……但如果你想知道谁来过或离开过，随时回来！	community
 yeti hunter hood	雪怪猎人兜帽	community
 yeyiss	耶伊斯	community
-yielding	产出	community
-yielding ii	丰收 II	community
-yielding iii	产出 iii	community
+yielding	增产	community
+yielding ii	增产 II	community
+yielding iii	增产 III	community
 yo owner	哟，服主	community
 you a hand if you explain your situation in the form at	如果你在表格中说明你的情况，我可以帮你	community
 you are dead.	你死了。	community

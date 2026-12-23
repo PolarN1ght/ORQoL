@@ -1,8 +1,10 @@
 package com.orqol;
 
+import com.orqol.net.OrState;
 import com.orqol.net.OrqolPayload;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 
 /** Headless checks for the Origin Realms enhanced payload framing; run with {@code gradle protocolTest}. */
 public final class ProtocolSelfTest {
@@ -14,11 +16,31 @@ public final class ProtocolSelfTest {
 		expectEquals("unknown id kept", ((OrqolPayload.Unknown) parseLogin(7, 0)).id(), 7);
 		expectEquals("channel", OrqolPayload.CHANNEL.toString(), "originrealms:enhanced");
 
+		OrState.addNameLine(7, Component.literal("name"));
+		OrState.addNameLine(7, Component.literal("chat"));
+		OrState.setNameLine(7, 1, Component.literal("updated"));
+		OrState.setNameOffset(7, 0.5);
+		expectEquals("name tag line count", OrState.nameLines(7).size(), 2);
+		expectEquals("name tag line update", OrState.nameLines(7).get(1).getString(), "updated");
+		expectEquals("name tag offset", OrState.nameOffset(7, -1.0), 0.5);
+		OrState.removeEntity(7);
+		expectTrue("name tag lines cleared on unload", OrState.nameLines(7) == null);
+		expectEquals("name tag offset cleared on unload", OrState.nameOffset(7, -1.0), -1.0);
+
 		if (failures > 0) {
 			System.out.println("FAILED: " + failures + " check(s)");
 			System.exit(1);
 		}
 		System.out.println("all protocol checks passed");
+	}
+
+	private static void expectTrue(String name, boolean value) {
+		if (value) {
+			System.out.println("ok   " + name);
+		} else {
+			failures++;
+			System.out.println("FAIL " + name);
+		}
 	}
 
 	private static OrqolPayload.Message parseLogin(int packetId, int version) {

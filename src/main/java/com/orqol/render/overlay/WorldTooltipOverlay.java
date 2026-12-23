@@ -1,6 +1,5 @@
 package com.orqol.render.overlay;
 
-import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -89,10 +88,6 @@ public final class WorldTooltipOverlay {
 	public static boolean tryRender(GuiGraphicsExtractor graphics, Font font, Component text,
 			int color) {
 		if (rendering > 0 || depth <= 0 || !Lang.translationOn()) {
-			return false;
-		}
-		OrqolConfig config = OrqolConfig.get();
-		if (config == null || !config.worldTooltipOverlay) {
 			return false;
 		}
 		int alpha = (color >>> 24) & 0xFF;

@@ -19,7 +19,7 @@ public abstract class DialogBodyMixin {
 	@Inject(method = "contents", at = @At("RETURN"), cancellable = true)
 	private void orqol$translateContents(CallbackInfoReturnable<Component> cir) {
 		Component original = cir.getReturnValue();
-		Component translated = Lang.translate(original);
+		Component translated = Lang.translateDialogComponent(original);
 		if (translated != original) {
 			cir.setReturnValue(translated);
 		}

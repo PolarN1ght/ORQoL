@@ -20,6 +20,8 @@ import net.fabricmc.loader.api.FabricLoader;
  */
 public final class ExternalShaderPipeline {
 	private static final String IRIS_API = "net.irisshaders.iris.api.v0.IrisApi";
+	/** 共享空参数数组，避免每次反射调用都新建 varargs 数组（主城性能模式的阴影检查每帧调用很多次）。 */
+	private static final Object[] EMPTY_ARGS = new Object[0];
 
 	/** 解析状态：一次解析后不再重复反射查类。 */
 	private static volatile boolean resolved;
@@ -65,7 +67,7 @@ public final class ExternalShaderPipeline {
 			return true;
 		}
 		try {
-			Object result = isShaderPackInUse.invoke(apiInstance);
+			Object result = isShaderPackInUse.invoke(apiInstance, EMPTY_ARGS);
 			return !(result instanceof Boolean flag) || flag;
 		} catch (Throwable t) {
 			return true;
@@ -78,7 +80,7 @@ public final class ExternalShaderPipeline {
 			return false;
 		}
 		try {
-			Object result = isRenderingShadowPass.invoke(apiInstance);
+			Object result = isRenderingShadowPass.invoke(apiInstance, EMPTY_ARGS);
 			return result instanceof Boolean flag && flag;
 		} catch (Throwable t) {
 			return false;

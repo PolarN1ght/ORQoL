@@ -28,6 +28,7 @@ public abstract class TextDisplayRendererMixin {
 									net.minecraft.client.renderer.entity.state.TextDisplayEntityRenderState state,
 									float partial,
 									CallbackInfo ci) {
+		// 性能探针只在 perf-probe 里启用；关闭时只是一次 volatile 读。
 		// 刻意留空：译文已在 getText 阶段按行完成，渲染状态交给原版构建。
 		Component ignored = null;
 	}

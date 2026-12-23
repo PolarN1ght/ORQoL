@@ -1,8 +1,10 @@
 package com.orqol.mixin;
 
+import com.linguafranca.Channel;
+import com.linguafranca.TextTranslator;
 import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
-import com.orqol.render.overlay.BossBarOverlay;
+import com.linguafranca.BossBarOverlay;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.BossEvent;
 import org.spongepowered.asm.mixin.Mixin;
@@ -26,12 +28,17 @@ public abstract class BossEventTranslateMixin {
 		if (original == null) {
 			return;
 		}
+		Component scrubbed = com.orqol.stash.ChatFeatures.scrubBossName(original);
+		if (scrubbed != original) {
+			cir.setReturnValue(scrubbed);
+		}
 		OrqolConfig config = OrqolConfig.get();
-		if (config != null && config.bossBarOverlay && BossBarOverlay.usesBossBarFont(original)) {
+		if (config != null && config.translationEnabled() && BossBarOverlay.containsBossBarFont(scrubbed)) {
 			return;
 		}
-		Component translated = Lang.translate(original);
-		if (translated != original) {
+		Component translated = TextTranslator.withChannel(Channel.BOSS_BAR,
+			() -> Lang.translate(scrubbed));
+		if (translated != scrubbed) {
 			cir.setReturnValue(translated);
 		}
 	}

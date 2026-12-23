@@ -13,4 +13,8 @@ public interface OrqolCullBox {
 	AABB orqol$cullingBox();
 
 	void orqol$setCullingBox(AABB box);
+
+	ModelBoxCache orqol$modelBoxCache();
+
+	void orqol$setModelBoxCache(ModelBoxCache cache);
 }

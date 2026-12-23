@@ -14,7 +14,7 @@ public abstract class DialogButtonMixin {
 	@Inject(method = "label", at = @At("RETURN"), cancellable = true)
 	private void orqol$translateLabel(CallbackInfoReturnable<Component> cir) {
 		Component original = cir.getReturnValue();
-		Component translated = Lang.translate(original);
+		Component translated = Lang.translateDialogComponent(original);
 		if (translated != original) {
 			cir.setReturnValue(translated);
 		}

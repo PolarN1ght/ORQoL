@@ -3,6 +3,7 @@ package com.orqol.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.orqol.OrQol;
+import com.orqol.lang.FreeService;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -24,7 +25,7 @@ public final class OrqolConfig {
 	/** Extra horizontal shift of the indicator, in pixels. */
 	public int rocketHudXOffset = 0;
 	/** Draw a sample row even without rocket boots, useful to check placement. */
-	public boolean rocketHudPreview = false;
+	public transient boolean rocketHudPreview = false;
 	/**
 	 * 每日连续任务（{@code /streaks}）的提交清单 HUD。
 	 *
@@ -35,12 +36,6 @@ public final class OrqolConfig {
 
 	/** 展示实体（item_display）接管：动作部件、命名雕像、剔除盒。关掉可完全退回原版渲染。 */
 	public boolean displayOverride = true;
-
-	/**
-	 * 世界文字展示（hologram / text_display）翻译。**默认关闭**：
-	 * 服务端资源包的像素字体没有 CJK 字形，译文会被画成白块/乱码（实测整段"粒子"消失就是这么来的）。
-	 */
-	public boolean textDisplayTranslate = true;
 
 	/**
 	 * 是否参与「Origin Realms Enhanced」握手。**默认关闭**：
@@ -70,14 +65,62 @@ public final class OrqolConfig {
 	/** 提交清单左上角的 y。 */
 	public int streakHudY = 6;
 	/** Attach a sample item to the local player's back, useful to check the back swag layer. */
-	public boolean backSwagPreview = false;
+	public transient boolean backSwagPreview = false;
 	/** Whether pressing a macro key sends its server command. */
 	public boolean commandMacrosEnabled = true;
+	/** 背包底部的 12 个快捷入口，只在 Origin Realms 显示。 */
+	public boolean inventoryNavigator = true;
+	// 保留既有配置键，升级时沿用玩家的选择。
+	public boolean beyondMainMenu = true;
+	public boolean beyondPauseMenu = true;
+	// 0 关闭，10 与背包的暗色遮罩一致。独立于原版模糊选项。
+	public int beyondPauseShade = 10;
+	public boolean beyondLoadingScreen = true;
+	public boolean beyondConnectScreens = true;
+	/** 主菜单「起源领域」按钮的直连地址。 */
+	public String beyondServerIp = "play.originrealms.com";
 	/**
 	 * Tight culling boxes for item-display decorations (ported from OR Stash's "model optimization"):
 	 * decorations that are off screen are no longer submitted.
 	 */
 	public boolean cullingOptimization = true;
+	/** 主城性能模式：缩短 item_display 的客户端渲染视距，并略过展示物的光影阴影 pass（远处展示物会隐藏）。 */
+	public boolean mainCityPerformanceMode = false;
+	/** 主城性能模式下的 item_display 视距倍率；1.0=关闭缩放，0.25=视距缩到四分之一。 */
+	public double itemDisplayViewRangeScale = 0.25D;
+	/**
+	 * 主城无损优化（默认开启）——只去掉重复/无收益的工作，不缩放视距、不关阴影、不隐藏可见内容：
+	 * A) 有模型包围盒的 noCulling Display 真正参与视锥剔除；B) 按 tick 缓存 glowing / 名牌可见 /
+	 * Display 视距的 SynchedEntityData 读取；C) extract 时跳过 Interaction 这类无可见内容的实体。
+	 * 三个子开关只为逐项 A/B，正常游玩用总开关即可。
+	 */
+	public boolean mainCityLosslessOptimization = true;
+	public boolean losslessCulling = true;
+	public boolean losslessEntityCache = true;
+	public boolean losslessNoopSkip = true;
+	/**
+	 * 主城无损优化 D：静态 item_display 的 ItemFeatureRenderer 顶点变换预烘焙缓存。
+	 * 仅当 pose 矩阵、BakedQuad 列表、tint、光照完全一致时复用上一帧结果；行走/转视角时自动未命中。
+	 * 2026-12-21 两版实测均为负收益（详见基线 §120），默认关闭。
+	 */
+	public boolean losslessGeometryCache = false;
+	/** 面片级 CPU 背面预剔除（主 pass、FoilType.NONE、RenderType 本身 cull=true 时生效）。 */
+	public boolean losslessQuadCulling = true;
+	/** 同一次面片提交内复用背面测试已计算的顶点；不跨帧或跨 pass。 */
+	public boolean losslessReuseQuadPositions = true;
+	/** 同样的面片预剔除也用于 Iris 阴影 pass（阴影相机；默认 false，实验开关）。 */
+	public boolean losslessQuadCullingShadow = false;
+	/** T4 CPU mesh-cluster 预剔除：按 16×16×16 区块簇先测 frustum，整簇不可见时跳过簇内实体。 */
+	public boolean losslessClusterCulling = false;
+	/** T5 Hi-Z/遮挡原型：相机中心射线打到方块时把 display 判不可见；缓存到相机移动或 0.5s 后重算。 */
+	public boolean losslessHiZOcclusion = false;
+	/** T6 VSM 静态阴影缓存的先导试验：每个 Iris 阴影 pass 只渲染一半（隔帧复用上一帧 shadow target）。 */
+	public boolean losslessShadowTemporalCache = false;
+	/**
+	 * A 的剔除后收尾：每帧只检查一次玩家是否骑乘，没骑时跳过每个被剔实体的 hasIndirectPassenger。
+	 * 实测（消除每调用 config 查找后）ON 78.5/79.0 vs OFF 77.8/80.3，无收益；默认关闭。
+	 */
+	public boolean losslessPassengerScan = false;
 	/**
 	 * Switches off Minecraft's exclusive fullscreen on startup. Exclusive mode freezes this setup as
 	 * soon as the window loses focus (opening a folder, alt-tab); borderless looks identical.
@@ -96,20 +139,45 @@ public final class OrqolConfig {
 	 */
 	public boolean skinCacheRepair = true;
 
-	/**
-	 * 玩家聊天 / 私聊的 AI 实时翻译（默认关闭）。
-	 *
-	 * <p>只处理玩家对话与私聊；NPC 对话仍然走 OR+ 词典（DialogScreen 与 service 端面板），
-	 * 不进这条通道。开着但没填 {@link #chatAiApiKey} 时不会发出任何请求。
-	 * 译文以 {@code [译] …} 新起一行，原文保留；相同句子命中本地缓存后不再请求。
-	 */
-	public boolean chatAiEnabled = false;
 	/** OpenAI 兼容的 chat/completions 地址。 */
 	public String chatAiEndpoint = "https://api.deepseek.com/chat/completions";
 	/** 模型名。 */
-	public String chatAiModel = "deepseek-chat";
+	public String chatAiModel = "deepseek-flash";
 	/** API Key；留空即不发送。 */
 	public String chatAiApiKey = "";
+
+	public enum TranslationMode { LOCAL, FREE, PERSONAL }
+	public volatile FreeService freeService = FreeService.MYMEMORY;
+	public Map<String,String> freeServiceKeys = new LinkedHashMap<>();
+	public synchronized String freeKey(FreeService service) {
+		if (service == null || service == FreeService.MYMEMORY || freeServiceKeys == null) return "";
+		String value = freeServiceKeys.get(service.name());
+		return value == null ? "" : value.strip();
+	}
+	public synchronized void selectFreeService(FreeService service, String key) {
+		if (service == null) throw new IllegalArgumentException();
+		if (freeServiceKeys == null) freeServiceKeys = new LinkedHashMap<>();
+		if (service != FreeService.MYMEMORY) {
+			if (key == null || key.isBlank()) freeServiceKeys.remove(service.name());
+			else freeServiceKeys.put(service.name(), key.strip());
+		}
+		service.reset();
+		freeService = service;
+	}
+	/** Null only for pre-9.3.2 configurations. An existing key keeps the old behavior. */
+	public volatile TranslationMode translationMode;
+	public TranslationMode selectedMode() {
+		var mode = translationMode;
+		return mode != null ? mode : (chatAiApiKey == null || chatAiApiKey.isBlank()
+				? TranslationMode.LOCAL : TranslationMode.PERSONAL);
+	}
+	public boolean onlineTranslation() {
+		return translationEnabled() && switch (selectedMode()) {
+			case LOCAL -> false;
+			case FREE -> freeService == FreeService.MYMEMORY || !freeKey(freeService).isEmpty();
+			case PERSONAL -> chatAiApiKey != null && !chatAiApiKey.isBlank();
+		};
+	}
 
 	/**
 	 * 一键安全模式：关掉 OR+ 的所有运行时行为，只保留 mod 注册与资源。
@@ -117,80 +185,20 @@ public final class OrqolConfig {
 	 * <p>用来二分排查「领域界面翻页后头像消失」：如果安全模式下头像不再消失，就逐组打开来定位；
 	 * 如果安全模式仍然消失，说明问题在资源注册（字体/资源包）而不是运行时代码。
 	 */
-	public boolean safeMode = false;
+	public volatile boolean safeMode = false;
 
 	/** 客户端汉化：把服务器发来的英文文本按字典替换成中文。 */
-	public boolean langEnabled = true;
+	public volatile boolean langEnabled = true;
+	public boolean translationEnabled() { return langEnabled && !safeMode; }
 	/** FF14 式固定聊天频道：global / local / party。 */
 	public String chatChannel = "global";
 	/** 私聊固定对象；非空时普通发言自动补 /msg 前缀。 */
 	public String chatDmTarget = "";
-	/** 顶端 HUD 横幅（menus/hud 字体）也翻译成中文；不参与任何位置偏移调整。 */
-	public boolean hudBannerTranslate = true;
-	/**
-	 * 汉化同时记录见过的文本，便于补充词典（/orqol lang dump 导出）。
-	 *
-	 * <p>Off in the release build: collecting every string the server draws writes a file into the
-	 * player's config folder that they have no use for, and the dump command that exports it is not
-	 * registered there anyway.
-	 */
-	public boolean langHarvest = !com.orqol.BuildInfo.release();
-	/**
-	 * 服务器自绘 Boss 条胶囊里的地名/领域名（{@code boss_bar_1/2/3} 位图字体）改用「掩码隐藏 +
-	 * 按原 ascent 重绘中文」（移植自 lingua-franca 的 BossBarOverlay）。
-	 *
-	 * <p>关掉后走旧的整串替换：中文会按默认 ascent 画在原坐标，胶囊里的文字可能下坠 2–4 像素。
-	 */
-	public boolean bossBarOverlay = true;
-	/**
-	 * 右上角通知弹窗（{@code toast_1}/{@code toast_2} 位图字体）改用「掩码隐藏 + 按原 ascent 重绘中文」。
-	 *
-	 * <p>关掉后走旧的整串替换：中文会按默认 ascent 画在原坐标，可能跑出胶囊。
-	 */
-	public boolean toastOverlay = true;
-	/**
-	 * 世界内 2× 方块提示框（{@code generated:block_tooltip/lineN}）改用「重建行 + 紫框 + 中文」重绘。
-	 *
-	 * <p>关掉后这条提示保持英文（它的排版/边框由贴图瓦片拼成，整串替换会散架）。
-	 */
-	/**
-	 * 世界浮空提示框是否由 ORQoL 自己重绘。
-	 * 默认 **false**：重绘会打乱排版/颜色；改为按 LF 的方式翻译 TextDisplay 组件，交给原版渲染。
-	 */
-	public boolean worldTooltipOverlay = false;
-	/**
-	 * 木牌整牌翻译：逐行查词典 → 按 90px 折行 → 总行数超过 4 行就保持英文（绝不裁字）。
-	 *
-	 * <p>只换渲染层返回值，不写 {@code SignText.messages}，编辑/保存/点击命令零影响。
-	 */
-	public boolean signTranslate = true;
-	/**
-	 * 容器标题/侧栏说明框的取证探针（默认关）：开启后把每次见到的标题字形签名追加到
-	 * {@code config/orqol-ui.txt}，用于实现 P2 时核对字体路径与码位，不改变任何绘制。
-	 */
-	public boolean uiProbe = false;
-	/**
-	 * 调试指标：打开后翻译层异常会附完整栈（默认关，避免日志被栈刷爆）。
-	 */
-	public boolean debugMetrics = false;
 	/**
 	 * 玩家名保护：把「自己 + Tab 列表 + 下面的 protectedNames」记成已知名字，整串命中时不翻译；
 	 * 同时纯命令 / 网址 / @提及 整条不翻。默认开。
 	 */
 	public boolean nameProtection = true;
-	/**
-	 * 容器界面标题 / {@code journal_r*} 正文就地重绘（P2 保守版）：掩码隐藏英文、按原基线画中文，
-	 * 不重画边框瓦片；中文超宽(>8px)就保留英文。**默认关闭**，先看效果再决定是否默认开。
-	 */
-	public boolean containerTitleOverlay = true;
-	/**
-	 * 侧边说明框（{@code menus/note} 瓦片 {@code U+A210..A227} 拼出来的紫框）的译文覆盖。
-	 *
-	 * <p>与 {@link #containerTitleOverlay} 分开：只处理**带框体瓦片的说明框**，
-	 * 容器标题/头部保持英文（用户 2026-12-08 的要求）。框体瓦片本身不碰，
-	 * 只把框内文字掩码隐藏并在原行位置重画中文。
-	 */
-	public boolean menuNoteOverlay = true;
 	/**
 	 * 本地查词缓存 + 分服词表（照 lingua-franca 的 TranslationEngine 第 3/4 层）：
 	 * 命中即零 token；AI 补翻过的译文也写回这里，下次直接读。
@@ -198,8 +206,6 @@ public final class OrqolConfig {
 	public boolean langCache = true;
 	/** 保留旧正则句式（默认关）。关掉后只有纯数字行还走数值句式，其余按 LF 查表。 */
 	public boolean legacyPatterns = false;
-	/** 未命中的界面文本交给后台 AI 补翻（默认关；用 chatAiEndpoint / chatAiApiKey）。 */
-	public boolean langAiFallback = true;
 	/**
 	 * 大字形独立纹理（P5）：位图字体里超过原版 256×256 图集的字形改走专用纹理，
 	 * 否则会被静默画成 5px 缺字方块。没有大字形时零成本；默认开。
@@ -274,6 +280,16 @@ public final class OrqolConfig {
 	public boolean cutsceneEnhancements = true;
 	/** 隐藏 tooltip 时显示 OR 的真实物品 id（Polymer id）而不是底子物品 id。 */
 	public boolean customItemIds = true;
+	/**
+	 * 合成书可合成判断按物品真实身份（Polymer id / custom_model_data）而不是底子物品：
+	 * 否则背包里一张纸（PMC 自定义方块）会让所有纸系自定义配方都亮成可合成。
+	 * 关掉后恢复原版按物品类型的判断。仅在 Origin Realms 生效，安全模式下自动关闭。
+	 */
+	public boolean recipeBookCustomItems = true;
+	/** Container-only shortcuts. SDL scancodes, independent of world key mappings. */
+	public boolean recipeLookup = true;
+	public int recipeKey = com.mojang.blaze3d.platform.InputConstants.KEY_R;
+	public int usesKey = com.mojang.blaze3d.platform.InputConstants.KEY_U;
 	/** 社交界面过滤掉表情/NPC 等假玩家。 */
 	public boolean socialMenuFilter = true;
 	/** 自己的拍卖成交时播放提示音。 */
@@ -290,7 +306,6 @@ public final class OrqolConfig {
 	 */
 	public boolean finishCompatibility = true;
 	/** 诊断用：把漆面图集导出为 logs/orqol_finish_atlas_raw.bin，检查烘焙内容是否正确。 */
-	public boolean finishAtlasDump = false;
 	/**
 	 * 光影下的命名雕像：把服务端资源包着色器丢掉的位移与材质补回来。
 	 *
@@ -303,6 +318,62 @@ public final class OrqolConfig {
 	 * 关掉即回到「光影下雕像消失」的原状，用于对照或出问题时回退。
 	 */
 	public boolean statueShaderFix = true;
+
+	// -------------------------------------------------------------------------
+	// OR Stash 0.5.9 纯客户端功能移植（不依赖 orstash.com 账号体系）。
+	// 行为参考 OR Stash 的设置项；所有开关都只在 Origin Realms 上生效。
+	// -------------------------------------------------------------------------
+
+	/** 堆叠物品的 tooltip 在 Price 行后面追加单价。 */
+	public boolean pricePerItem = true;
+	/** 手势代币的 tooltip 显示该手势是否已经拥有（用 /gesture 的命令补全判断）。 */
+	public boolean gestureLore = true;
+	/** 从衣橱同步饰品的拥有状态。 */
+	public boolean cosmeticLore = true;
+	/** 作物槽位左上角显示品质星。 */
+	public boolean cropStars = true;
+	/** 可染色物品的 tooltip 显示是否属于特殊颜色。 */
+	public boolean specialColorLore = true;
+	/** 打开聊天时提供 ORB 的 Faces / Symbols 表情选择面板（原 OR Stash 的搜索面板已删）。 */
+	public boolean emojiPicker = true;
+	/** ORB 聊天栏「快捷设家」按钮：左键 /sethome、Shift+左键 /delhome、右键 /homes、滚轮换家号。 */
+	public boolean quickSethome = true;
+	/** ORB 快捷设家的家名（和家号拼起来，如 home + 1 → home1）。 */
+	public String quickHomeName = "home";
+	/** ORB 快捷设家当前的家号（1–10，滚轮切换，持久化）。 */
+	public int quickHomeNumber = 1;
+	/** 去掉聊天消息左侧的灰色/未读指示条（GuiMessageTag）。 */
+	public boolean removeChatIndicators = true;
+	/** 隐藏 Genie 随机推送的 /store 广告和随附提示音。 */
+	public boolean hideGenieStoreAds = true;
+	/** 有人发队伍消息时播放提示音。 */
+	public boolean partyPing = true;
+	/** 主播模式：隐藏领域名（Boss 条/领域传送消息）并遮住 Discord 状态里的名字。 */
+	public boolean streamerMode = false;
+	/** 用刷子刷可疑方块到第二阶段后，把刷出的物品放大显示在屏幕左侧。 */
+	public boolean bigSusItem = true;
+	/** 中键选取 Origin Realms 的自定义方块 / 家具对应的物品。 */
+	public boolean blockPicker = true;
+	/** 记住服务器资源包在资源包列表中的位置，重载时放回原位。 */
+	public boolean resourcePackOrder = true;
+	/**
+	 * 进入 Origin Realms 服务器时自动把该服务器的资源包状态设为 Enabled，跳过“是否使用服务器
+	 * 材质包”的询问；仍走正常的服务器资源包下载、加载与生命周期管理。仅在状态为 Prompt 时生效，
+	 * 用户手动设为 Disabled 的服务器保持禁用。
+	 */
+	public boolean autoAcceptOriginServerPacks = true;
+	/** 旧版绝对序号，仅保留供回滚。新版本按 orqol-pack-order.json 中的相邻资源包恢复。 */
+	public int serverPackOrderPosition = -1;
+	/** 刷子大图预览的缩放（0.0–10.0）和位置（left / crosshair / right）。 */
+	public double bigSusItemScale = 4.0;
+	public String bigSusItemPosition = "left";
+	/**
+	 * Discord Rich Presence。默认关闭：需要先在 Discord 开发者后台建立自己的 Application，
+	 * 把 Application ID 填到 {@link #discordAppId}（或 {@code /orqol discord appid <id>}）。
+	 * 不使用 OR Stash 的 Application ID，也不连接它的任何服务。
+	 */
+	public boolean discordRichPresence = false;
+	public String discordAppId = "";
 	/**
 	 * Server commands fired by the macro keys. The keys themselves are ordinary key binds (see
 	 * Options &rarr; Controls); only the command text lives here.
@@ -334,50 +405,25 @@ public final class OrqolConfig {
 		Path path = path();
 		if (Files.exists(path)) {
 			try {
-				// 关键：Gson 反序列化时，文件里**缺失**的字段一律保持 Java 默认值（boolean = false），
-				// 而不是类里写的 `= true`。所以任何「配置生成之后才新增的开关」都会静默失效
-				// （2026-12-08 实证：3.4.14 的 orqol.json 缺 nameProtection，P6 实际是关的）。
-				// 这里先用默认实例把缺失字段补齐，再反序列化；补过字段就顺手写回磁盘让用户看得见。
-				com.google.gson.JsonElement root = com.google.gson.JsonParser.parseString(
-					Files.readString(path, StandardCharsets.UTF_8));
-				if (root != null && root.isJsonObject()) {
-					com.google.gson.JsonObject object = root.getAsJsonObject();
-					OrqolConfig defaults = new OrqolConfig();
-					boolean filled = false;
-					for (java.lang.reflect.Field field : OrqolConfig.class.getDeclaredFields()) {
-						if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
-							continue;
-						}
-						if (object.has(field.getName())) {
-							continue;
-						}
-						try {
-							object.add(field.getName(), GSON.toJsonTree(field.get(defaults)));
-							filled = true;
-						} catch (Throwable ignored) {
-							// 拿不到默认值就让它保持缺省，不影响其它字段
-						}
+				var root = com.google.gson.JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8));
+				// 无参构造器提供缺省值。旧分项开关和临时诊断字段不参与反序列化。
+				OrqolConfig parsed = GSON.fromJson(root, OrqolConfig.class);
+				if (parsed != null) {
+					if (parsed.translationMode == null) parsed.translationMode = parsed.selectedMode();
+					if ("deepseek-chat".equalsIgnoreCase(parsed.chatAiModel)
+							&& com.orqol.lang.TranslationApi.Provider.of(parsed.chatAiEndpoint)
+							== com.orqol.lang.TranslationApi.Provider.DEEPSEEK) {
+						parsed.chatAiModel = "deepseek-flash";
 					}
-					OrqolConfig parsed = GSON.fromJson(object, OrqolConfig.class);
-					if (parsed != null) {
-						// 用户要求：实时翻译（聊天 AI）与汉化共用一个开关，加载时以 langEnabled 为准。
-						parsed.chatAiEnabled = parsed.langEnabled;
-						if (filled) {
-							parsed.save();
-						}
-						return parsed;
-					}
-				} else {
-					OrqolConfig parsed = GSON.fromJson(root, OrqolConfig.class);
-					if (parsed != null) {
-						return parsed;
-					}
+					if (!root.equals(GSON.toJsonTree(parsed))) parsed.save();
+					return parsed;
 				}
 			} catch (Exception e) {
 				OrQol.LOGGER.warn("[ORQoL] failed to read {}, using defaults", path, e);
 			}
 		}
 		OrqolConfig defaults = new OrqolConfig();
+		defaults.translationMode = TranslationMode.LOCAL;
 		defaults.save();
 		return defaults;
 	}

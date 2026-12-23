@@ -23,7 +23,7 @@ public abstract class DialogTitleMixin {
 	@Inject(method = "title", at = @At("RETURN"), cancellable = true)
 	private void orqol$translateTitle(CallbackInfoReturnable<Component> cir) {
 		Component original = cir.getReturnValue();
-		Component translated = Lang.translate(original);
+		Component translated = Lang.translateDialogComponent(original);
 		if (translated != original) {
 			cir.setReturnValue(translated);
 		}
@@ -35,7 +35,7 @@ public abstract class DialogTitleMixin {
 		if (original == null || original.isEmpty()) {
 			return;
 		}
-		Component translated = Lang.translate(original.get());
+		Component translated = Lang.translateDialogComponent(original.get());
 		if (translated != original.get()) {
 			cir.setReturnValue(java.util.Optional.of(translated));
 		}

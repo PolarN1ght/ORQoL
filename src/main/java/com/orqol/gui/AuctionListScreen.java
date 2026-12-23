@@ -1,62 +1,41 @@
 package com.orqol.gui;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.orqol.OrQol;
+import com.orqol.client.AuctionQuickList;
+import com.orqol.client.InventorySnapshot;
+import com.orqol.gui.DialogLayout.Box;
+import com.orqol.gui.DialogUi.Tone;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * 拍卖行「快速上架」窗口：上半部分三行容器（物品格 / 价格 / 确认按钮），下半部分是玩家背包。
- *
- * <p>入口是拍卖界面里的「+」格子（见 {@code AuctionPlusClickMixin}）；窗口打开时拍卖容器已经
- * 关掉，所以下半部分直接用玩家自己的 {@code inventoryMenu}（容器 0）显示、拿取，不依赖拍卖菜单
- * 有没有玩家槽位。
- *
- * <p>拖拽是纯客户端的：物品始终留在背包里，只是被「拿起」显示在鼠标上；确认时
- * {@link com.orqol.client.AuctionQuickList#submit} 才真正把格子里的物品换到主手并发
- * {@code /auction 价格} 两次。
- */
+/** 快速上架。只操作背包快照的副本，核对原格和数量后才交给上架流程。 */
 public final class AuctionListScreen extends Screen {
-	private static final int SLOT = 18;
-	private static final int GRID_COLS = 9;
-	private static final int GRID_W = GRID_COLS * SLOT;
-	private static final int TOP_ROWS = 3;
-	private static final int TOP_H = TOP_ROWS * SLOT;
-	private static final int INV_ROWS = 4;
-	private static final int INV_H = INV_ROWS * SLOT;
-	private static final int MARGIN = 8;
-	private static final int INV_GAP = 8;
-	private static final int PANEL_W = GRID_W + MARGIN * 2;
-	private static final int PANEL_H = MARGIN + TOP_H + INV_GAP + INV_H + 6;
+	private static final Identifier INVENTORY_TEXTURE =
+		Identifier.fromNamespaceAndPath("minecraft", "textures/gui/container/inventory.png");
+	private static final Identifier RUBY_TEXTURE = OrQol.id("auction_ruby");
+	private static final Identifier RUBY_SOURCE =
+		Identifier.fromNamespaceAndPath("minecraft", "textures/custom_ui/ruby_icon.png");
 
-	/** 由原版方块/物品渲染的「确认」按钮贴图（语言包覆盖成中文）。 */
-	private static final Identifier CONFIRM_TEXTURE = OrQol.id("auction_confirm");
-	private static final Identifier CONFIRM_SOURCE =
-		Identifier.fromNamespaceAndPath("minecraft", "textures/custom_ui/trading/trading_confirm.png");
-	/** 512 版贴图里按钮本体（含 1px 描边）的相对位置，归一化后 256 版同样适用。 */
-	private static final float CONFIRM_U0 = 62f / 256f;
-	private static final float CONFIRM_V0 = 25f / 256f;
-	private static final float CONFIRM_U1 = 114f / 256f;
-	private static final float CONFIRM_V1 = 41f / 256f;
+	private static boolean rubyTried;
+	private static boolean rubyLoaded;
+	private DialogLayout.Auction layout;
 
-	private static AbstractTexture confirmTexture;
-	private static boolean confirmTextureTried;
+	private static Screen previousScreen;
+	private static boolean allowReplace;
+	private static String status = "";
 
-	private int panelX;
-	private int panelY;
-	private int gridX;
-	private int gridY;
-
-	private String price = "";
+	private final ListingPrice price = new ListingPrice();
+	private boolean closeHandled;
 	private ItemStack selected = ItemStack.EMPTY;
 	private int selectedFrom = -1;
 	private ItemStack carried = ItemStack.EMPTY;
@@ -68,12 +47,39 @@ public final class AuctionListScreen extends Screen {
 		super(Component.literal("快速上架"));
 	}
 
+	/** 快速上架窗口是不是正在显示（服务器 GUI 想顶掉它时用来拦截）。 */
+	public static boolean isVisible() {
+		Minecraft minecraft = Minecraft.getInstance();
+		return minecraft != null && minecraft.gui != null
+			&& minecraft.gui.screen() instanceof AuctionListScreen;
+	}
+
+	/** 窗口可见且还没进入「收尾重开」阶段时，服务器界面不要抢显示。 */
+	public static boolean blocksContainerScreens() {
+		return isVisible() && !allowReplace;
+	}
+
+	/** 打开窗口前记下正在显示的拍卖行界面：窗口画在它上面，ESC 时原样退回。 */
+	public static void setPreviousScreen(Screen screen) {
+		previousScreen = screen;
+		allowReplace = false;
+		status = "";
+	}
+
+	/** 收尾：下一个服务器界面（auctionhouse 重开的拍卖行）允许顶掉本窗口。 */
+	public static void allowReplaceNext() {
+		allowReplace = true;
+	}
+
+	/** 窗口下方提示的临时状态（例如「上架中…」）。 */
+	public static void setStatus(String text) {
+		status = text == null ? "" : text;
+	}
+
 	@Override
 	protected void init() {
-		panelX = (this.width - PANEL_W) / 2;
-		panelY = (this.height - PANEL_H) / 2;
-		gridX = panelX + MARGIN;
-		gridY = panelY + MARGIN;
+		layout = DialogLayout.auction(width, height);
+		closeHandled = false;
 	}
 
 	@Override
@@ -81,240 +87,225 @@ public final class AuctionListScreen extends Screen {
 		return false;
 	}
 
+	/** 第一层：把下面那个拍卖行界面原样画出来——窗口是盖在它上面的浮层，不关它。 */
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null) {
-			return;
-		}
-		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x99000000);
-		drawFrame(g);
-		drawTop(g);
-		drawInventory(g, mouseX, mouseY);
-		if (!carried.isEmpty()) {
-			g.item(carried, mouseX - 8, mouseY - 8);
-			g.itemDecorations(this.font, carried, mouseX - 8, mouseY - 8);
-		}
-		if (!hint.isEmpty() && System.currentTimeMillis() < hintUntil) {
-			g.centeredText(this.font, hint, g.guiWidth() / 2, panelY + PANEL_H + 8, 0xFFFF7070);
-		}
-	}
-
-	/** 好友弹窗同款边框：1px 深色描边 + 灰底 + 白内容区。 */
-	private void drawFrame(GuiGraphicsExtractor g) {
-		g.fill(panelX - 1, panelY - 1, panelX + PANEL_W + 1, panelY + PANEL_H + 1, 0xFF373737);
-		g.fill(panelX, panelY, panelX + PANEL_W, panelY + PANEL_H, 0xFFC6C6C6);
-		g.fill(panelX + 2, panelY + 2, panelX + PANEL_W - 2, panelY + PANEL_H - 2, 0xFFFFFFFF);
-	}
-
-	private void drawTop(GuiGraphicsExtractor g) {
-		int itemX = gridX + 4 * SLOT;
-		int itemY = gridY;
-		drawSlot(g, itemX, itemY);
-		if (!selected.isEmpty()) {
-			g.item(selected, itemX + 1, itemY + 1);
-			g.itemDecorations(this.font, selected, itemX + 1, itemY + 1);
-		}
-
-		String text = price.isEmpty() ? "0" : price;
-		int priceRight = gridX + 6 * SLOT - 3;
-		int priceY = gridY + SLOT + (SLOT - 9) / 2 + 1;
-		g.text(this.font, text, priceRight - this.font.width(text), priceY,
-			price.isEmpty() ? 0xFFA0A0A0 : 0xFF202020, false);
-
-		drawConfirm(g);
-	}
-
-	private void drawConfirm(GuiGraphicsExtractor g) {
-		int x = gridX + 3 * SLOT;
-		int y = gridY + 2 * SLOT;
-		ensureConfirmTexture();
-		if (confirmTexture != null) {
-			g.blit(confirmTexture.getTextureView(), confirmTexture.getSampler(),
-				x + 1, y + 1, x + 53, y + 17, CONFIRM_U0, CONFIRM_V0, CONFIRM_U1, CONFIRM_V1);
-		} else {
-			g.fill(x + 1, y + 1, x + 53, y + 17, 0xFF3F9133);
-			g.centeredText(this.font, "确认", x + 27, y + 6, 0xFFFFFFFF);
-		}
-	}
-
-	private void drawInventory(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null) {
-			return;
-		}
-		int invY = gridY + TOP_H + INV_GAP;
-		for (int row = 0; row < INV_ROWS; row++) {
-			for (int col = 0; col < GRID_COLS; col++) {
-				int index = row < 3 ? 9 + row * 9 + col : col;
-				int x = gridX + col * SLOT;
-				int y = invY + row * SLOT;
-				drawSlot(g, x, y);
-				if (isHovering(x, y, mouseX, mouseY)) {
-					g.outline(x, y, x + SLOT, y + SLOT, 0xFFFFFFFF);
-				}
-				if (index == selectedFrom || (!carried.isEmpty() && index == carriedFrom)) {
-					continue;   // 已经拿在手上/放进格子里，原格留空
-				}
-				ItemStack stack = minecraft.player.getInventory().getItem(index);
-				if (stack.isEmpty()) {
-					continue;
-				}
-				g.item(stack, x + 1, y + 1);
-				g.itemDecorations(this.font, stack, x + 1, y + 1);
+	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		Screen previous = previousScreen;
+		if (previous != null) {
+			try {
+				previous.extractBackground(g, mouseX, mouseY, partialTick);
+			} catch (Throwable ignored) {
 			}
 		}
 	}
 
-	private static void drawSlot(GuiGraphicsExtractor g, int x, int y) {
-		g.fill(x, y, x + SLOT, y + SLOT, 0xFF373737);
-		g.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xFF8B8B8B);
-		g.fill(x + 1, y + 1, x + SLOT - 1, y + 2, 0xFF6E6E6E);
-		g.fill(x + 1, y + 1, x + 2, y + SLOT - 1, 0xFF6E6E6E);
+	/** 下层界面 → 遮罩 + 窗口底板 → 贴图和物品。 */
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		Screen previous = previousScreen;
+		if (previous != null) {
+			try {
+				previous.extractRenderState(g, -1, -1, partialTick);
+			} catch (Throwable ignored) {
+			}
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		if (minecraft == null || minecraft.player == null) {
+			return;
+		}
+
+		boolean busy = AuctionQuickList.listingInProgress();
+		boolean ready = !busy && !allowReplace && carried.isEmpty() && !selected.isEmpty() && price.amount() > 0;
+		g.nextStratum();
+		g.fill(0, 0, width, height, 0x99000000);
+		Box panel = layout.panel();
+		DialogUi.panel(g, font, panel, "快速上架", false);
+		DialogUi.icon(g, panel, NavigatorButtons.Slot.AUCTION);
+		if (!busy) DialogUi.close(g, layout.close(), layout.close().contains(mouseX, mouseY));
+		drawSelection(g, mouseX, mouseY);
+		drawPrice(g, busy);
+		drawHint(g, busy);
+		DialogUi.button(g, font, layout.cancel(), "取消", busy ? Tone.DISABLED : Tone.GRAY,
+			layout.cancel().contains(mouseX, mouseY));
+		DialogUi.button(g, font, layout.confirm(), busy ? "上架中" : "确认上架",
+			ready ? Tone.GREEN : Tone.DISABLED, layout.confirm().contains(mouseX, mouseY));
+
+		Box inv = layout.inventory();
+		g.blit(RenderPipelines.GUI_TEXTURED, INVENTORY_TEXTURE, inv.x(), inv.y(), 7, 83, 162, 76, 256, 256);
+		int hover = layout.indexAt(mouseX, mouseY);
+		ItemStack tooltip = layout.item().contains(mouseX, mouseY) || layout.name().contains(mouseX, mouseY)
+			? selected : ItemStack.EMPTY;
+		g.nextStratum();
+		if (!selected.isEmpty()) drawStack(g, selected, layout.item().inset(4));
+		for (int index = 0; index < 36; index++) {
+			Box b = layout.slot(index);
+			if (index == selectedFrom || index == carriedFrom) {
+				g.outline(b.x(), b.y(), b.w(), b.h(), index == selectedFrom ? 0xFF448039 : DialogUi.WHITE);
+				continue;
+			}
+			ItemStack stack = InventorySnapshot.item(minecraft, index);
+			if (!stack.isEmpty()) drawStack(g, stack, b.inset(1));
+			if (index == hover && !busy) {
+				DialogUi.fill(g, b.inset(1), 0x60FFFFFF);
+				tooltip = stack;
+			}
+		}
+		if (!carried.isEmpty()) {
+			g.nextStratum();
+			drawStack(g, carried, new Box(mouseX - 8, mouseY - 8, 16, 16));
+		} else if (!tooltip.isEmpty()) {
+			g.setTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+		}
 	}
 
-	private static boolean isHovering(int x, int y, int mouseX, int mouseY) {
-		return mouseX >= x && mouseX < x + SLOT && mouseY >= y && mouseY < y + SLOT;
+	private void drawStack(GuiGraphicsExtractor g, ItemStack stack, Box box) {
+		g.item(stack, box.x(), box.y());
+		g.itemDecorations(font, stack, box.x(), box.y());
+	}
+
+	private void drawSelection(GuiGraphicsExtractor g, int mx, int my) {
+		Box b = layout.item();
+		DialogUi.fill(g, b, b.contains(mx, my) ? DialogUi.WHITE : DialogUi.BLACK);
+		DialogUi.fill(g, b.inset(1), selected.isEmpty() ? 0xFF636363 : 0xFFABE061);
+		DialogUi.fill(g, b.inset(2), 0xFF8B8B8B);
+		if (selected.isEmpty()) DialogUi.label(g, font, b, "+", DialogUi.WHITE, true);
+		ItemStack stack = carried.isEmpty() ? selected : carried;
+		String name = stack.isEmpty() ? "选择上架物品" : stack.getHoverName().getString();
+		if (font.width(name) > layout.name().w()) {
+			name = font.plainSubstrByWidth(name, layout.name().w() - font.width("…")) + "…";
+		}
+		String detail = stack.isEmpty() ? "点击背包物品，再放入左格"
+			: !carried.isEmpty() ? "点击左格放入物品" : "数量 × " + selected.getCount() + "  ·  点击左格取回";
+		DialogUi.label(g, font, layout.name(), name, DialogUi.INK, false);
+		DialogUi.label(g, font, layout.quantity(), detail, DialogUi.MUTED, false);
+	}
+
+	private void drawPrice(GuiGraphicsExtractor g, boolean busy) {
+		Box b = layout.price();
+		DialogUi.label(g, font, layout.panel().at(8, 59, 42, 19), "上架价格", DialogUi.INK, false);
+		DialogUi.fill(g, b, DialogUi.BLACK);
+		DialogUi.fill(g, b.inset(1), 0xFF373737);
+		if (loadRuby()) {
+			g.blit(RenderPipelines.GUI_TEXTURED, RUBY_TEXTURE, b.x() + 5, b.y() + 5, 0f, 0f, 12, 9, 12, 9);
+		} else {
+			DialogUi.label(g, font, b.at(4, 0, 28, b.h()), "红宝石", 0xFFFFA7AA, false);
+		}
+		String text = price.amount() == 0 ? "输入价格" : price.display();
+		g.text(font, text, b.right() - 8 - font.width(text), b.y() + 5,
+			price.amount() == 0 ? 0xFFBBBBBB : DialogUi.WHITE, false);
+		if (!busy && System.currentTimeMillis() / 500L % 2 == 0) {
+			DialogUi.fill(g, b.at(b.w() - 6, 5, 1, 9), DialogUi.WHITE);
+		}
+	}
+
+	private void drawHint(GuiGraphicsExtractor g, boolean busy) {
+		boolean error = !hint.isEmpty() && System.currentTimeMillis() < hintUntil;
+		String message;
+		if (busy) message = "正在上架，请稍候…";
+		else if (allowReplace) message = "正在返回拍卖行…";
+		else if (error) message = hint;
+		else if (!status.isEmpty()) message = status;
+		else if (!carried.isEmpty()) message = "点击背包可取消拿取";
+		else if (selected.isEmpty()) message = "Shift + 左键可直接选中物品";
+		else if (price.amount() == 0) message = "使用数字键输入，退格键修改";
+		else message = "请核对数量和价格，回车上架";
+		boolean warn = !busy && !allowReplace && (error || !status.isEmpty());
+		DialogUi.label(g, font, layout.hint(), message, warn ? DialogUi.ERROR : DialogUi.MUTED, true);
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
-		if (event != null && event.button() == 1) {   // 26.3 的窗口是 SDL：左键 = 1
-			double mx = event.x();
-			double my = event.y();
-			if (overConfirm(mx, my)) {
-				submit();
-				return true;
+		if (AuctionQuickList.listingInProgress() || RequestConfirmScreen.active()) return true;
+		if (!MouseButtons.isLeft(event.button())) return super.mouseClicked(event, doubled);
+		double x = event.x(), y = event.y();
+		if (layout.close().contains(x, y) || layout.cancel().contains(x, y)) {
+			onClose();
+			return true;
+		}
+		if (allowReplace) return true;
+		if (layout.confirm().contains(x, y)) {
+			submit();
+			return true;
+		}
+		int index = layout.indexAt(x, y);
+		if (layout.item().contains(x, y)) {
+			if (!carried.isEmpty()) selectCarried();
+			else if (!selected.isEmpty()) {
+				carried = selected;
+				carriedFrom = selectedFrom;
+				selected = ItemStack.EMPTY;
+				selectedFrom = -1;
+				price.clear();
 			}
-			if (overItemSlot(mx, my)) {
-				clickItemSlot();
-				return true;
-			}
-			int index = inventoryIndexAt(mx, my);
-			if (index >= 0) {
-				clickInventory(index);
-				return true;
-			}
-			if (!carried.isEmpty()) {
-				carried = ItemStack.EMPTY;
-				carriedFrom = -1;
-				return true;
+		} else if (!carried.isEmpty()) {
+			clearCarried();
+		} else if (index >= 0 && index != selectedFrom) {
+			ItemStack stack = InventorySnapshot.item(minecraft, index);
+			if (!stack.isEmpty()) {
+				carried = stack.copy();
+				carriedFrom = index;
+				if (event.hasShiftDown()) selectCarried();
 			}
 		}
-		return super.mouseClicked(event, doubled);
+		hint = status = "";
+		return true;
 	}
 
-	private void clickItemSlot() {
-		if (!carried.isEmpty()) {
-			selected = carried;
-			selectedFrom = carriedFrom;
-			carried = ItemStack.EMPTY;
-			carriedFrom = -1;
-		} else if (!selected.isEmpty()) {
-			carried = selected;
-			carriedFrom = selectedFrom;
-			selected = ItemStack.EMPTY;
-			selectedFrom = -1;
-		}
+	private void selectCarried() {
+		if (!selected.isEmpty() && selectedFrom != carriedFrom) price.clear();
+		selected = carried;
+		selectedFrom = carriedFrom;
+		clearCarried();
 	}
 
-	private void clickInventory(int index) {
-		if (!carried.isEmpty()) {
-			carried = ItemStack.EMPTY;
-			carriedFrom = -1;
-			return;
-		}
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null) {
-			return;
-		}
-		ItemStack stack = minecraft.player.getInventory().getItem(index);
-		if (stack.isEmpty()) {
-			return;
-		}
-		carried = stack.copy();
-		carriedFrom = index;
+	private void clearCarried() {
+		carried = ItemStack.EMPTY;
+		carriedFrom = -1;
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (event == null) {
-			return super.keyPressed(null);
-		}
-		// 26.3 是 SDL：key() 是扫描码（ESC=41、回车=40/小键盘 88、退格=42、数字 30..39、小键盘 89..98）。
-		if (event.isConfirmation()) {
+		if (AuctionQuickList.listingInProgress() || RequestConfirmScreen.active()) return true;
+		if (allowReplace) return super.keyPressed(event);
+		int key = event.key();
+		if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) {
 			submit();
 			return true;
 		}
-		int key = event.key();
-		if (key == 42) {   // SDL_SCANCODE_BACKSPACE
-			if (!price.isEmpty()) {
-				price = price.substring(0, price.length() - 1);
-			}
+		if (key == InputConstants.KEY_BACKSPACE) {
+			price.backspace();
+			hint = status = "";
 			return true;
 		}
-		if (key >= 30 && key <= 38) {   // 1..9
-			appendDigit(key - 29);
-			return true;
-		}
-		if (key == 39) {   // 0
-			appendDigit(0);
-			return true;
-		}
-		if (key >= 89 && key <= 97) {   // 小键盘 1..9
-			appendDigit(key - 88);
-			return true;
-		}
-		if (key == 98) {   // 小键盘 0
-			appendDigit(0);
-			return true;
-		}
-		return super.keyPressed(event);
-	}
-
-	private void appendDigit(int digit) {
-		if (price.length() >= 9) {
-			return;
-		}
-		if (price.isEmpty() && digit == 0) {
-			return;
-		}
-		price = price + digit;
-	}
-
-	private long parsePrice() {
-		if (price.isEmpty() || price.length() > 9) {
-			return -1;
-		}
-		try {
-			return Long.parseLong(price);
-		} catch (NumberFormatException e) {
-			return -1;
-		}
+		int digit;
+		if (key >= InputConstants.KEY_1 && key <= InputConstants.KEY_9) digit = key - InputConstants.KEY_1 + 1;
+		else if (key >= InputConstants.KEY_NUMPAD1 && key <= InputConstants.KEY_NUMPAD9) digit = key - InputConstants.KEY_NUMPAD1 + 1;
+		else if (key == InputConstants.KEY_0 || key == InputConstants.KEY_NUMPAD0) digit = 0;
+		else return super.keyPressed(event);
+		hint = status = "";
+		if (!price.append(digit)) showHint(price.amount() == 0 ? "价格须大于零" : "价格最多 9 位，请核对金额");
+		return true;
 	}
 
 	private void submit() {
-		if (selected.isEmpty() || selectedFrom < 0) {
-			showHint("先把物品拖到上面的格子里");
+		if (AuctionQuickList.listingInProgress() || allowReplace) return;
+		if (!carried.isEmpty() || selected.isEmpty() || selectedFrom < 0) {
+			showHint("请先把物品放入左上角物品格");
 			return;
 		}
-		long value = parsePrice();
-		if (value <= 0 || value > 999_999_999L) {
-			showHint("先输入价格（1 ~ 999,999,999）");
+		if (price.amount() == 0) {
+			showHint("请输入 1 至 999,999,999 之间的价格");
 			return;
 		}
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null) {
-			return;
-		}
-		ItemStack current = minecraft.player.getInventory().getItem(selectedFrom);
+		if (minecraft == null || minecraft.player == null) return;
+		ItemStack current = InventorySnapshot.item(minecraft, selectedFrom);
 		if (current.isEmpty() || !ItemStack.isSameItemSameComponents(current, selected)
 				|| current.getCount() != selected.getCount()) {
-			showHint("物品已经不在原来的格子里了");
+			showHint("物品或数量已变化，请重新选择");
 			return;
 		}
-		com.orqol.client.AuctionQuickList.submit(selectedFrom, value);
+		hint = "";
+		AuctionQuickList.submit(selectedFrom, price.amount());
 	}
 
 	private void showHint(String message) {
@@ -322,58 +313,58 @@ public final class AuctionListScreen extends Screen {
 		hintUntil = System.currentTimeMillis() + 2000L;
 	}
 
-	private boolean overItemSlot(double mx, double my) {
-		int x = gridX + 4 * SLOT;
-		int y = gridY;
-		return mx >= x && mx < x + SLOT && my >= y && my < y + SLOT;
-	}
-
-	private boolean overConfirm(double mx, double my) {
-		int x = gridX + 3 * SLOT;
-		int y = gridY + 2 * SLOT;
-		return mx >= x && mx < x + 3 * SLOT && my >= y && my < y + SLOT;
-	}
-
-	private int inventoryIndexAt(double mx, double my) {
-		int invY = gridY + TOP_H + INV_GAP;
-		for (int row = 0; row < INV_ROWS; row++) {
-			for (int col = 0; col < GRID_COLS; col++) {
-				int x = gridX + col * SLOT;
-				int y = invY + row * SLOT;
-				if (isHovering(x, y, (int) mx, (int) my)) {
-					return row < 3 ? 9 + row * 9 + col : col;
-				}
-			}
-		}
-		return -1;
-	}
-
+	/**
+	 * ESC 退出：拍卖行界面一直开着，直接把窗口拿掉退回它（不关容器、不发命令）。
+	 *
+	 * <p>注意必须先放开 {@code allowReplace}：恢复原界面的 {@code setScreen} 进来时，当前界面
+	 * 还是本窗口，不放开的话会被 {@code GuiSetScreenMixin} 当成「服务器界面抢显示」拦掉，
+	 * 表现就是第一次 ESC 只关了下层界面、要按第二次才关窗口。
+	 */
 	@Override
 	public void onClose() {
-		com.orqol.client.AuctionQuickList.restorePrevious();
-	}
-
-	/** 「确认」按钮贴图按需从资源包读一次，做成动态纹理直接 blit（不走 GUI 图集）。 */
-	private static void ensureConfirmTexture() {
-		if (confirmTextureTried) {
+		if (closeHandled) {
+			return;   // 同一次 ESC 可能触发多次关闭请求，只处理第一次
+		}
+		closeHandled = true;
+		if (AuctionQuickList.listingInProgress()) {
+			closeHandled = false;
+			return;   // 正在上架流程里，别打断
+		}
+		Minecraft minecraft = Minecraft.getInstance();
+		Screen previous = previousScreen;
+		previousScreen = null;
+		status = "";
+		if (minecraft != null && minecraft.gui != null && previous != null) {
+			allowReplace = true;
+			minecraft.gui.setScreen(previous);
 			return;
 		}
-		confirmTextureTried = true;
-		try {
-			Minecraft minecraft = Minecraft.getInstance();
-			var resource = minecraft.getResourceManager().getResource(CONFIRM_SOURCE).orElse(null);
-			if (resource == null) {
-				return;
+		allowReplace = false;
+		super.onClose();
+	}
+
+	/** 红宝石原图 12×9，1:1 注册成动态纹理后按像素 blit。 */
+	private static boolean loadRuby() {
+		if (!rubyTried) {
+			rubyTried = true;
+			try {
+				Minecraft minecraft = Minecraft.getInstance();
+				var resource = minecraft.getResourceManager().getResource(RUBY_SOURCE).orElse(null);
+				if (resource == null) {
+					OrQol.LOGGER.warn("[ORQoL] 上架窗口贴图找不到：{}", RUBY_SOURCE);
+					return false;
+				}
+				NativeImage image;
+				try (var in = resource.open()) {
+					image = NativeImage.read(in);
+				}
+				DynamicTexture texture = new DynamicTexture(() -> RUBY_TEXTURE.toString(), image);
+				minecraft.getTextureManager().register(RUBY_TEXTURE, texture);
+				rubyLoaded = true;
+			} catch (Throwable t) {
+				OrQol.LOGGER.warn("[ORQoL] 上架窗口贴图加载失败：{}", RUBY_SOURCE, t);
 			}
-			NativeImage image;
-			try (var in = resource.open()) {
-				image = NativeImage.read(in);
-			}
-			DynamicTexture texture = new DynamicTexture(() -> "orqol auction confirm", image);
-			minecraft.getTextureManager().register(CONFIRM_TEXTURE, texture);
-			confirmTexture = texture;
-		} catch (Throwable t) {
-			OrQol.LOGGER.warn("[ORQoL] 上架确认按钮贴图加载失败", t);
 		}
+		return rubyLoaded;
 	}
 }

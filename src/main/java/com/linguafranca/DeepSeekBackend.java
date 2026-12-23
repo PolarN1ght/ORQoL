@@ -1,16 +1,9 @@
 package com.linguafranca;
 
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.linguafranca.core.Backend;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
+import com.orqol.lang.TranslationApi;
+import com.orqol.lang.MyMemory;
 
 /** DeepSeek / 任意 OpenAI 兼容接口。 */
 public final class DeepSeekBackend implements Backend {
@@ -23,56 +16,16 @@ public final class DeepSeekBackend implements Backend {
             "4. 名词短语保持简洁，适合直接显示在物品提示框里；",
             "5. 玩家名、公会名、服务器专有名词、会员等级名（VIP/PRO/MVP/ELITE/ULTRA/MYTHIC 保留大写英文，勿译成精英/神话/超级/专业）、网址/域名、@提及以及 / 开头的游戏命令及子命令（如 /realm invite、/ah、/msg）保持英文原文，不要意译（命令后的 [name]/[price] 参数说明可译为 [名称]/[价格]）。");
 
-    private final LinguaConfig config;
-    private final HttpClient http = HttpClient.newBuilder()
-            .version(HttpClient.Version.HTTP_1_1)
-            .followRedirects(HttpClient.Redirect.NORMAL)
-            .proxy(new java.net.ProxySelector() {
-                @Override
-                public java.util.List<java.net.Proxy> select(java.net.URI uri) {
-                    return java.util.List.of(java.net.Proxy.NO_PROXY);
-                }
-
-                @Override
-                public void connectFailed(java.net.URI uri, java.net.SocketAddress sa, java.io.IOException ioe) {
-                }
-            })
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
-
-    public DeepSeekBackend(LinguaConfig config) {
-        this.config = config;
-    }
-
     @Override
     public String id() {
-        return "deepseek";
+        return MyMemory.active() ? "mymemory" : "openai-compatible";
     }
 
     @Override
     public String translate(String english) throws Exception {
-        if (config.apiKey == null || config.apiKey.isBlank()) {
-            return null;
-        }
-        String body = buildBody(english);
-        com.orqol.lang.HttpTransport.Response res = com.orqol.lang.HttpTransport.postJson(
-                trimSlash(config.baseUrl) + "/chat/completions", body, config.apiKey.trim(), 30);
-        if (res.status() != 200) {
-            String err = res.body();
-            LinguaFrancaTranslate.LOG.warn("[lingua] deepseek HTTP {}: {}", res.status(),
-                    err.length() > 200 ? err.substring(0, 200) : err);
-            return null;
-        }
-        JsonObject json = JsonParser.parseString(res.body()).getAsJsonObject();
-        if (!json.has("choices") || json.getAsJsonArray("choices").isEmpty()) {
-            return null;
-        }
-        JsonObject message = json.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
-        if (message == null || !message.has("content")) {
-            return null;
-        }
-        String text = message.get("content").getAsString().trim();
-        if (text.isEmpty() || text.equalsIgnoreCase(english)) {
+        if (MyMemory.active()) return MyMemory.translate(english, false);
+        String text = TranslationApi.current().translate(SYSTEM, english, 800, 30);
+        if (text == null || text.isEmpty() || text.equalsIgnoreCase(english)) {
             return null;
         }
         return text;
@@ -80,13 +33,17 @@ public final class DeepSeekBackend implements Backend {
 
     @Override
     public java.util.Map<String, String> translateBatch(java.util.List<String> texts) throws Exception {
+        if (texts != null && MyMemory.active()) return MyMemory.batch(texts);
+        var api = TranslationApi.current();
+        if (!api.problem().isEmpty()) return null;
         if (texts == null || texts.isEmpty()) {
             return java.util.Map.of();
         }
         java.util.List<String> out = new java.util.ArrayList<>();
         for (int i = 0; i < texts.size(); i += 20) {
+            if (!api.equals(TranslationApi.current())) return null;
             java.util.List<String> chunk = texts.subList(i, Math.min(texts.size(), i + 20));
-            java.util.List<String> part = requestBatch(chunk);
+            java.util.List<String> part = requestBatch(api, chunk);
             if (part == null || part.size() != chunk.size()) {
                 return null;
             }
@@ -100,32 +57,8 @@ public final class DeepSeekBackend implements Backend {
     }
 
 
-    /** deepseek-flash 默认是思考模型，翻译场景下关闭 reasoning，否则短文本会耗尽 token 返回空。 */
-    private java.util.Map<String, Object> basePayload(int maxTokens,
-                                                      java.util.List<java.util.Map<String, String>> messages) {
-        java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
-        payload.put("model", config.model);
-        payload.put("temperature", 0);
-        payload.put("max_tokens", maxTokens);
-        if (disableThinking()) {
-            payload.put("thinking", java.util.Map.of("type", "disabled"));
-        }
-        payload.put("messages", messages);
-        return payload;
-    }
-
-    private boolean disableThinking() {
-        String model = config.model == null ? "" : config.model.toLowerCase(java.util.Locale.ROOT);
-        String base = config.baseUrl == null ? "" : config.baseUrl.toLowerCase(java.util.Locale.ROOT);
-        return base.contains("deepseek.com")
-                && (model.contains("flash") || model.contains("reason") || model.startsWith("deepseek-v4"));
-    }
-
     @Override
     public String translateToEnglish(String chinese) throws Exception {
-        if (config.apiKey == null || config.apiKey.isBlank()) {
-            return null;
-        }
         String system = String.join("\n",
                 "把玩家输入的中文翻译成西方玩家日常网络聊天用的英文（Minecraft / Discord 聊天口吻）。",
                 "硬性风格要求：",
@@ -135,28 +68,9 @@ public final class DeepSeekBackend implements Backend {
                 "3) 不要修饰语、不要客套话、不要书面语，能省则省，句子尽量短；",
                 "4) 可以用常见口语与缩写（idk, pls, thx, brb, gonna, wanna, ig, rn），但不要堆砌；",
                 "5) 只输出英文，不要解释、不要引号；保留玩家名、数字、§ 颜色代码和 / 开头的命令。");
-        java.util.Map<String, Object> payload = basePayload(200, java.util.List.of(
-                java.util.Map.of("role", "system", "content", system),
-                java.util.Map.of("role", "user", "content", chinese)));
-        String body = new com.google.gson.Gson().toJson(payload);
-        com.orqol.lang.HttpTransport.Response res = com.orqol.lang.HttpTransport.postJson(
-                trimSlash(config.baseUrl) + "/chat/completions", body, config.apiKey.trim(), 20);
-        if (res.status() != 200) {
-            String err = res.body();
-            LinguaFrancaTranslate.LOG.warn("[lingua] outbound HTTP {}: {}", res.status(),
-                    err.length() > 160 ? err.substring(0, 160) : err);
-            return null;
-        }
-        JsonObject json = JsonParser.parseString(res.body()).getAsJsonObject();
-        if (!json.has("choices") || json.getAsJsonArray("choices").isEmpty()) {
-            return null;
-        }
-        JsonObject message = json.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
-        if (message == null || !message.has("content")) {
-            return null;
-        }
-        String text = message.get("content").getAsString().trim();
-        return text.isEmpty() ? null : casualize(text);
+        String text = MyMemory.active() ? MyMemory.translate(chinese, true)
+                : TranslationApi.current().translate(system, chinese, 200, 20);
+        return text == null || text.isEmpty() ? null : casualize(text);
     }
 
     /**
@@ -194,31 +108,15 @@ public final class DeepSeekBackend implements Backend {
         }
         return value.trim();
     }
-    private java.util.List<String> requestBatch(java.util.List<String> chunk) throws Exception {
+    private java.util.List<String> requestBatch(TranslationApi api, java.util.List<String> chunk) throws Exception {
         String user = new com.google.gson.Gson().toJson(chunk);
         String system = String.join("\n",
                 "你是一个 Minecraft 游戏文本翻译 API。",
                 "输入是一个 JSON 字符串数组，请把每个元素翻译成简体中文。",
                 "输出必须是同样长度、同样顺序的 JSON 字符串数组，不要输出任何解释或 Markdown 代码块。",
                 "保留数字、颜色代码（§a）、占位符（%s、{0}、{{0}}）、玩家名、会员等级名（VIP/PRO/MVP/ELITE/ULTRA/MYTHIC 保留大写英文，勿译成精英/神话/超级/专业）、网址/域名与 / 开头的游戏命令及子命令（如 /realm invite、/ah、/msg）原样，绝不要改动或删除 {{0}}。命令后的 [name]/[price] 参数提示可译为 [名称]/[价格]。游戏术语用大陆通用译名（Aether→天境、Rank→等级，饰品/商店语境 Finish/Finishes→炫彩、Finish Chance→炫彩几率）。");
-        java.util.Map<String, Object> payload = basePayload(2400, java.util.List.of(
-                java.util.Map.of("role", "system", "content", system),
-                java.util.Map.of("role", "user", "content", user)));
-        String body = new com.google.gson.Gson().toJson(payload);
-        com.orqol.lang.HttpTransport.Response res = com.orqol.lang.HttpTransport.postJson(
-                trimSlash(config.baseUrl) + "/chat/completions", body, config.apiKey.trim(), 40);
-        if (res.status() != 200) {
-            String err = res.body();
-            LinguaFrancaTranslate.LOG.warn("[lingua] deepseek HTTP {}: {}", res.status(),
-                    err.length() > 200 ? err.substring(0, 200) : err);
-            return null;
-        }
-        JsonObject json = JsonParser.parseString(res.body()).getAsJsonObject();
-        if (!json.has("choices") || json.getAsJsonArray("choices").isEmpty()) {
-            return null;
-        }
-        String content = json.getAsJsonArray("choices").get(0).getAsJsonObject()
-                .getAsJsonObject("message").get("content").getAsString().trim();
+        String content = api.translate(system, user, 2400, 40);
+        if (content == null) return null;
         int start = content.indexOf('[');
         int end = content.lastIndexOf(']');
         if (start < 0 || end <= start) {
@@ -228,21 +126,6 @@ public final class DeepSeekBackend implements Backend {
         java.util.List<String> out = new java.util.ArrayList<>(arr.size());
         for (int i = 0; i < arr.size(); i++) {
             out.add(arr.get(i).getAsString());
-        }
-        return out;
-    }
-
-    private String buildBody(String english) {
-        Map<String, Object> payload = basePayload(800, List.of(
-                        Map.of("role", "system", "content", SYSTEM),
-                        Map.of("role", "user", "content", english)));
-        return new com.google.gson.Gson().toJson(payload);
-    }
-
-    private static String trimSlash(String s) {
-        String out = s.trim();
-        while (out.endsWith("/")) {
-            out = out.substring(0, out.length() - 1);
         }
         return out;
     }

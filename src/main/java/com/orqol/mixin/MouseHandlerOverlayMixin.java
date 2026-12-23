@@ -23,7 +23,8 @@ public abstract class MouseHandlerOverlayMixin {
 		MouseHandler self = (MouseHandler) (Object) this;
 		double mx = self.getScaledXPos(minecraft.getWindow());
 		double my = self.getScaledYPos(minecraft.getWindow());
-		if (com.orqol.gui.RequestConfirmScreen.handleClick(mx, my)) {
+		if (com.orqol.gui.RequestConfirmScreen.handleClick(mx, my, button.button())
+				|| com.orqol.crafting.RecipeLookup.mousePress(minecraft)) {
 			ci.cancel();
 		}
 	}

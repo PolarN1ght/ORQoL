@@ -1,237 +1,128 @@
 package com.orqol.gui;
 
+import com.orqol.gui.DialogLayout.Box;
+import com.orqol.gui.DialogUi.Tone;
+import com.orqol.render.avatar.AvatarTextureResolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.component.ResolvableProfile;
 
-/**
- * 交互请求确认窗：绘制在所有界面之上的浮层（背包、箱子、菜单……），
- * 唯一不显示的情况是 ESC 暂停菜单。
- *
- * <p>不再占用一个 {@code Screen}，因此不会顶掉玩家当前打开的界面；
- * 绘制挂在 {@code Screen#extractRenderStateWithTooltipAndSubtitles} 与
- * {@code Hud#extractRenderState} 的末尾，点击由 {@code MouseHandler#onButton} 前置拦截。
- */
+/** 邀请叠在原界面上。只有点接受才能发送命令，忽略和 Esc 仅关闭本地浮层。 */
 public final class RequestConfirmScreen {
-	private static final Identifier FONT = Identifier.fromNamespaceAndPath("minecraft", "crates/purchase");
-	private static final char GLYPH = '\uE004';
-	private static final int GLYPH_DENY_X = 98;
-	private static final int GLYPH_DENY_Y = 114;
-
-	private static final int SLOT = 18;
-	private static final int HEAD = 18;
-	private static final int PANEL_W = 190;
-	private static final int PANEL_H = 52;
-
-	private static final int COL_PANEL = 0xFFC6C6C6;
-	private static final int COL_OUTLINE = 0xFF373737;
-	private static final int COL_WHITE = 0xFFFFFFFF;
-	private static final int COL_TITLE = 0xFF3F3F3F;
-	private static final int COL_RED = 0xFFB02E26;
-
-	private static final long LIFETIME_MS = 20_000L;
-
-	private static String title;
-	private static String detail;
-	private static String acceptCommand;
-	private static String denyCommand;
-	private static String playerName;
-	private static String avatarName;
+	private static Invitation current;
 	private static int[] avatarPixels;
-	private static long expiresAt;
-	private static boolean expired;
-	private static boolean decided;
-	private static boolean toastShown;
+	private static long retryAvatarAt;
 	private static GateScreen gate;
-	private static long blockScreenCloseUntil;
 
-	private RequestConfirmScreen() {
+	private RequestConfirmScreen() {}
+
+	public static void offer(String title, String raw, String description, String acceptCommand) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.player == null || mc.getConnection() == null || acceptCommand.isBlank()) return;
+		current = new Invitation(title, Invitation.senderOf(raw), description, acceptCommand,
+			System.currentTimeMillis() + Invitation.LIFETIME_MS);
+		avatarPixels = null;
+		retryAvatarAt = 0;
+		ensureGate(mc);
 	}
 
-	public static boolean offer(String title, String detail, String acceptCommand, String denyCommand) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.player == null || mc.getConnection() == null) {
-			return false;
-		}
-		RequestConfirmScreen.title = title;
-		RequestConfirmScreen.detail = detail;
-		RequestConfirmScreen.acceptCommand = acceptCommand;
-		RequestConfirmScreen.denyCommand = denyCommand;
-		playerName = extractName(detail);
-		expiresAt = System.currentTimeMillis() + LIFETIME_MS;
-		expired = false;
-		decided = false;
-		toastShown = false;
-		avatarName = null;
-		avatarPixels = null;
+	// 连续收到邀请时复用当前 GateScreen，避免最后一次关闭后鼠标仍被空界面占用。
+	private static void ensureGate(Minecraft mc) {
 		if (mc.gui != null && mc.gui.screen() == null) {
 			gate = new GateScreen();
 			mc.gui.setScreen(gate);
-		} else {
-			gate = null;
 		}
-		return true;
 	}
 
 	public static boolean active() {
-		return !decided && !expired && title != null;
+		return current != null;
 	}
 
-	/** 同一次 ESC 的后续 setScreen(null) 也要拦掉。 */
-	public static boolean blockScreenCloseNow() {
-		return active() || System.currentTimeMillis() < blockScreenCloseUntil;
+	public static boolean isPausedScreen(Object screen) {
+		return screen instanceof PauseScreen || screen instanceof BeyondPauseScreen;
 	}
 
-	public static void holdScreenClose() {
-		blockScreenCloseUntil = System.currentTimeMillis() + 250L;
+	public static boolean visible() {
+		if (!active()) return false;
+		Minecraft mc = Minecraft.getInstance();
+		return mc != null && mc.gui != null && !isPausedScreen(mc.gui.screen());
 	}
 
 	public static void tick() {
-		if (title == null || decided || expired) {
-			return;
-		}
-		Minecraft live = Minecraft.getInstance();
-		if (live != null && live.gui != null && live.gui.screen() == null && gate == null
-				&& !decided && !expired && title != null) {
-			gate = new GateScreen();
-			live.gui.setScreen(gate);
-		}
-		if (System.currentTimeMillis() >= expiresAt) {
-			expired = true;
-			closeGate();
-			if (!toastShown) {
-				toastShown = true;
-				Minecraft mc = Minecraft.getInstance();
-				if (mc != null) {
-					mc.execute(() -> {
-						try {
-							SystemToast.add(mc.gui.toastManager(),
-								SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-								Component.literal(title), Component.literal("有人正在找你（点击聊天栏查看）"));
-						} catch (Throwable ignored) {
-						}
-					});
-				}
-			}
+		Invitation request = current;
+		if (request == null) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.player == null || mc.getConnection() == null) {
+			clear();
+		} else if (request.remaining(System.currentTimeMillis()) == 0) {
+			dismiss();
+			SystemToast.add(mc.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+				Component.literal(request.title()), Component.literal("弹窗已收起，可在聊天栏查看"));
+		} else {
+			ensureGate(mc);
 		}
 	}
 
 	public static void clear() {
-		title = null;
-		detail = null;
-		acceptCommand = null;
-		denyCommand = null;
-		playerName = null;
-		decided = false;
-		expired = false;
+		dismiss();
 	}
 
-	private static String extractName(String detail) {
-		if (detail == null || detail.isEmpty()) {
-			return "";
-		}
-		java.util.regex.Matcher after = java.util.regex.Pattern
-			.compile("(?i)(?:from|by|invited you to (?:a|the))\\s+([A-Za-z0-9_]{2,16})").matcher(detail);
-		if (after.find()) {
-			return after.group(1);
-		}
-		java.util.regex.Matcher m = java.util.regex.Pattern.compile("[A-Za-z0-9_]{2,16}").matcher(detail);
-		return m.find() ? m.group() : "";
-	}
-
-	private static int left(GuiGraphicsExtractor g) {
-		return (g.guiWidth() - PANEL_W) / 2;
-	}
-
-	private static int top(GuiGraphicsExtractor g) {
-		return (g.guiHeight() - PANEL_H) / 2;
-	}
-
-	private static int rowY(int top) {
-		return top + 20;
-	}
-
-	private static int slotX(int left, int index) {
-		return left + 10 + index * (SLOT + 1);
-	}
-
-	/** 绘制浮层；由 Screen / Hud 的 mixin 在末尾调用。 */
 	public static void renderOverlay(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		if (!active()) {
+		Invitation request = current;
+		if (request == null || !visible()) return;
+		Minecraft mc = Minecraft.getInstance();
+		Font font = mc.font;
+		if (mouseX < 0 && mc.mouseHandler != null && mc.getWindow() != null) {
+			mouseX = (int) mc.mouseHandler.getScaledXPos(mc.getWindow());
+			mouseY = (int) mc.mouseHandler.getScaledYPos(mc.getWindow());
+		}
+		var layout = DialogLayout.request(g.guiWidth(), g.guiHeight());
+		long now = System.currentTimeMillis();
+		int seconds = request.seconds(now);
+		g.nextStratum();
+		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x99000000);
+		DialogUi.panel(g, font, layout.panel(), request.title(), false);
+		DialogUi.icon(g, layout.panel(), NavigatorButtons.Slot.SOCIAL);
+		DialogUi.label(g, font, layout.timer(), seconds + " 秒", seconds <= 5 ? 0xFFFFB28E : 0xFFE3E3E3, true);
+		drawAvatar(g, font, layout.avatar(), request.sender(), now);
+		DialogUi.label(g, font, layout.name(), request.sender().isEmpty() ? "玩家名见聊天栏" : request.sender(),
+			DialogUi.INK, false);
+		DialogUi.label(g, font, layout.detail(), request.description(), DialogUi.MUTED, false);
+
+		Box track = layout.progress();
+		DialogUi.fill(g, track, 0xFF939393);
+		int length = request.progress(track.w(), now);
+		if (length > 0) DialogUi.fill(g, track.at(0, 0, length, track.h()), seconds <= 5 ? 0xFFBF4A48 : 0xFF368EC9);
+		DialogUi.button(g, font, layout.ignore(), "忽略", Tone.GRAY, layout.ignore().contains(mouseX, mouseY));
+		DialogUi.button(g, font, layout.accept(), "接受", seconds > 0 ? Tone.GREEN : Tone.DISABLED,
+			layout.accept().contains(mouseX, mouseY));
+		if (mc.gui.screen() == null) drawCursor(g, mouseX, mouseY);
+	}
+
+	private static void drawAvatar(GuiGraphicsExtractor g, Font font, Box b, String name, long now) {
+		if (!name.isEmpty() && avatarPixels == null && now >= retryAvatarAt) {
+			retryAvatarAt = now + 1000;
+			try {
+				avatarPixels = AvatarTextureResolver.resolve(ResolvableProfile.createUnresolved(name));
+			} catch (RuntimeException ignored) {
+				// 离线或头像加载失败时，仍然显示玩家名和操作按钮。
+			}
+		}
+		DialogUi.fill(g, b, DialogUi.BLACK);
+		DialogUi.fill(g, b.inset(1), DialogUi.WHITE);
+		DialogUi.fill(g, b.inset(2), 0xFF636363);
+		if (avatarPixels == null || avatarPixels.length < 196) {
+			DialogUi.label(g, font, b, name.isEmpty() ? "?" : name.substring(0, 1), DialogUi.WHITE, true);
 			return;
 		}
-		try {
-			Minecraft mc0 = Minecraft.getInstance();
-			g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x99000000);   // 半透明遮罩，可透视背包
-			if (mouseX < 0 && mc0 != null && mc0.mouseHandler != null && mc0.getWindow() != null) {
-				mouseX = (int) mc0.mouseHandler.getScaledXPos(mc0.getWindow());
-				mouseY = (int) mc0.mouseHandler.getScaledYPos(mc0.getWindow());
-			}
-			int left = left(g);
-			int top = top(g);
-			Minecraft mc = Minecraft.getInstance();
-			Font f = mc == null ? null : mc.font;
-
-			g.fill(left - 2, top - 2, left + PANEL_W + 2, top + PANEL_H + 2, COL_OUTLINE);
-			g.fill(left - 1, top - 1, left + PANEL_W + 1, top + PANEL_H + 1, COL_WHITE);
-			g.fill(left, top, left + PANEL_W, top + PANEL_H, COL_PANEL);
-
-			if (f != null) {
-				String t = title == null ? "" : title;
-				g.text(f, t, left + (PANEL_W - f.width(t)) / 2, top + 6, COL_TITLE, false);
-			}
-
-			// 服务器同款字形：红叉 (98,114)、绿钩 (134,114)，各 34×16，用剪裁区分别露出。
-			if (f != null) {
-				var glyph = Component.literal(String.valueOf(GLYPH)).withStyle(st ->
-					st.withFont(new net.minecraft.network.chat.FontDescription.Resource(FONT)));
-				int denyX = slotX(left, 1) + 1;
-				int tickX = slotX(left, 6) + 1;
-				int yAdj = 13;
-				g.enableScissor(denyX, rowY(top) - 2, denyX + 34, rowY(top) + SLOT + 2);
-				g.text(f, glyph, denyX - 98, rowY(top) - 114 + yAdj, 0xFFFFFFFF, false);
-				g.disableScissor();
-				g.enableScissor(tickX, rowY(top) - 2, tickX + 34, rowY(top) + SLOT + 2);
-				g.text(f, glyph, tickX - 134, rowY(top) - 114 + yAdj, 0xFFFFFFFF, false);
-				g.disableScissor();
-			}
-
-			// 头像
-			try {
-				int[] px = avatarPixels;
-				if (px == null && !playerName.isEmpty()) {
-					avatarName = playerName;
-					var profile = net.minecraft.world.item.component.ResolvableProfile.createUnresolved(playerName);
-					px = com.orqol.render.avatar.AvatarTextureResolver.resolve(profile);
-					avatarPixels = px;   // 同一弹窗只合成一次
-				}
-				int ox = left + (PANEL_W - 14) / 2;
-				int oy = rowY(top) + (SLOT - 14) / 2;
-				g.fill(ox - 1, oy - 1, ox + 15, oy + 15, 0xFF000000);
-				if (px == null) {
-					g.fill(ox, oy, ox + 14, oy + 14, 0xFF8A8A8A);
-				} else {
-					for (int py = 0; py < 14; py++) {
-						for (int pxi = 0; pxi < 14; pxi++) {
-							g.fill(ox + pxi, oy + py, ox + pxi + 1, oy + py + 1, px[py * 14 + pxi]);
-						}
-					}
-				}
-			} catch (Throwable ignored) {
-			}
-
-			if (f != null) {
-				long leftMs = Math.max(0, expiresAt - System.currentTimeMillis());
-				String s = (leftMs / 1000) + "s";
-				g.text(f, s, left + (PANEL_W - f.width(s)) / 2, rowY(top) + SLOT + 4, COL_RED, false);
-				if (mc0 != null && mc0.gui != null && mc0.gui.screen() == null) {
-					drawCursor(g, mouseX, mouseY);   // 仅无界面时自绘光标；有界面用系统光标
-				}
-			}
-		} catch (Throwable ignored) {
+		for (int i = 0; i < 196; i++) {
+			int x = b.x() + 2 + i % 14, y = b.y() + 2 + i / 14;
+			g.fill(x, y, x + 1, y + 1, avatarPixels[i]);
 		}
 	}
 
@@ -248,112 +139,51 @@ public final class RequestConfirmScreen {
 			g.fill(mx, my + i, mx + w, my + i + 1, 0xFFFFFFFF);
 		}
 	}
-	/** 点击浮层；返回 true 表示事件已被消费。 */
-	public static boolean handleClick(double mx, double my) {
-		if (!active()) {
-			return false;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.getWindow() == null) {
-		if (mc.gui != null && mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) {
-			return false;   // ESC 暂停菜单期间不显示、也不接收点击
-		}
-			return false;
-		}
-		int w = mc.getWindow().getGuiScaledWidth();
-		int h = mc.getWindow().getGuiScaledHeight();
-		int left = (w - PANEL_W) / 2;
-		int top = (h - PANEL_H) / 2;
-		int y = rowY(top);
-		if (my >= y && my < y + SLOT) {
-			if (mx >= slotX(left, 1) && mx < slotX(left, 3)) {
-				decide(false);
-				return true;
-			}
-			if (mx >= slotX(left, 6) && mx < slotX(left, 8)) {
-				decide(true);
-				return true;
-			}
-		}
-		return false;
-	}
 
-	private static void decide(boolean accept) {
-		if (decided) {
-			return;
-		}
-		decided = true;
-		title = null;
-		closeGate();
+	/** 弹窗打开时屏蔽下层点击，避免误操作背包。 */
+	public static boolean handleClick(double mx, double my, int button) {
+		if (!visible()) return false;
 		Minecraft mc = Minecraft.getInstance();
-		String cmd = accept ? acceptCommand : denyCommand;
-		if (mc == null) {
-			return;
-		}
-		if (cmd != null && !cmd.isBlank()) {
-			mc.execute(() -> {
+		var window = mc.getWindow();
+		var layout = DialogLayout.request(window.getGuiScaledWidth(), window.getGuiScaledHeight());
+		Invitation request = current;
+		switch (request.action(layout, mx, my, button, System.currentTimeMillis())) {
+			case NONE -> { }
+			case IGNORE -> dismiss();
+			case ACCEPT -> {
+				dismiss();
+				String command = request.accept();
 				if (mc.getConnection() != null) {
-					mc.getConnection().sendCommand(cmd.startsWith("/") ? cmd.substring(1) : cmd);
+					mc.getConnection().sendCommand(command.startsWith("/") ? command.substring(1) : command);
 				}
-			});
+			}
 		}
+		return true;
 	}
 
-	/** ESC 关闭弹窗：不发送任何命令，当前界面保持不动。 */
 	public static void dismiss() {
-		if (title == null) {
-			return;
-		}
-		title = null;
-		decided = true;
-		closeGate();
-	}
-	/** 关闭“类背包”遮罩界面，回到世界。 */
-	private static void closeGate() {
-		if (gate == null) {
-			return;
-		}
-		Minecraft mc = Minecraft.getInstance();
-		if (mc != null && mc.gui != null && mc.gui.screen() == gate) {
-			mc.gui.setScreen(null);
-		}
+		current = null;
+		avatarPixels = null;
+		GateScreen previous = gate;
 		gate = null;
+		if (previous == null) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc != null && mc.gui != null && mc.gui.screen() == previous) mc.gui.setScreen(null);
 	}
 
-	/** 无界面时用这个轻量 Screen：释放鼠标、锁住视角，系统光标可见。 */
-	public static final class GateScreen extends net.minecraft.client.gui.screens.Screen {
-		GateScreen() {
-			super(Component.empty());
-		}
+	/** 只有原来没有界面时才用它释放光标。 */
+	public static final class GateScreen extends Screen {
+		GateScreen() { super(Component.empty()); }
 
 		@Override
-		public boolean isPauseScreen() {
-			return false;
-		}
+		public boolean isPauseScreen() { return false; }
 
 		@Override
 		public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-			// 画面由 RequestConfirmScreen.renderOverlay 统一绘制
+			// 在所有屏幕共用的最后一层绘制。
 		}
 
 		@Override
-		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubled) {
-			return true;   // 点击由浮层接管
-		}
-
-		@Override
-		public void onClose() {
-			RequestConfirmScreen.title = null;
-			RequestConfirmScreen.decided = true;
-			Minecraft mc = Minecraft.getInstance();
-			if (mc != null && mc.gui != null && mc.gui.screen() == this) {
-				mc.gui.setScreen(null);
-			}
-			gate = null;
-		}
-	}
-	/** 由 ESC 暂停菜单调用：暂停时不显示浮层。 */
-	public static boolean isPausedScreen(Object screen) {
-		return screen instanceof net.minecraft.client.gui.screens.PauseScreen;
+		public void onClose() { dismiss(); }
 	}
 }

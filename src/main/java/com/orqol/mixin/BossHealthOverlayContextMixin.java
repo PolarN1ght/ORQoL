@@ -1,6 +1,6 @@
 package com.orqol.mixin;
 
-import com.orqol.render.overlay.BossBarOverlay;
+import com.linguafranca.BossBarOverlay;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,17 +22,17 @@ public abstract class BossHealthOverlayContextMixin {
 
 	@Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = DRAW_TEXT), require = 0)
 	private void orqol$enterBossBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-		BossBarOverlay.enter();
+		BossBarOverlay.enterBossBar();
 	}
 
 	@Inject(method = "extractRenderState",
 		at = @At(value = "INVOKE", target = DRAW_TEXT, shift = At.Shift.AFTER), require = 0)
 	private void orqol$exitBossBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-		BossBarOverlay.exit();
+		BossBarOverlay.exitBossBar();
 	}
 
 	@Inject(method = "extractRenderState", at = @At("RETURN"), require = 0)
 	private void orqol$resetBossBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
-		BossBarOverlay.reset();
+		BossBarOverlay.resetBossBarDepth();
 	}
 }

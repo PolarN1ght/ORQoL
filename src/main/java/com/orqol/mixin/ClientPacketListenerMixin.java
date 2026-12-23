@@ -3,16 +3,19 @@ package com.orqol.mixin;
 import com.orqol.client.BlockPlacePredictor;
 import com.orqol.client.BreakFlickerFilter;
 import com.orqol.client.CustomBlockItemPredictor;
-import com.orqol.client.TooltipScanner;
+import com.orqol.client.StreakChestHighlights;
+import com.orqol.client.StreakTasks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.spongepowered.asm.mixin.Mixin;
@@ -34,6 +37,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
+	@Inject(method = "handleContainerClose", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/player/LocalPlayer;clientSideCloseContainer()V"), cancellable = true)
+	private void orqol$keepNavigatorInventory(CallbackInfo ci) {
+		if (com.orqol.gui.NavigatorReturn.waitingInInventory()) ci.cancel();
+	}
+
+	// 换维度或重生时会主动关闭旧玩家的容器，不能带回旧背包。
+	@Inject(method = "handleRespawn", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/player/LocalPlayer;closeContainer()V"))
+	private void orqol$resetNavigatorOnRespawn(CallbackInfo ci) {
+		com.orqol.gui.NavigatorReturn.reset();
+	}
+
 	@Unique
 	private BlockState orqol$previousState;
 	@Unique
@@ -91,22 +107,23 @@ public abstract class ClientPacketListenerMixin {
 	 */
 	@Inject(method = "handleContainerContent", at = @At("RETURN"))
 	private void orqol$scanContainerContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
-		TooltipScanner.requestScan();
+		StreakChestHighlights.onContentsChanged(packet.containerId(), -1);
 	}
 
 	@Inject(method = "handleContainerSetSlot", at = @At("RETURN"))
 	private void orqol$scanContainerSlot(ClientboundContainerSetSlotPacket packet, CallbackInfo ci) {
-		TooltipScanner.requestScan();
+		StreakChestHighlights.onContentsChanged(packet.getContainerId(), packet.getSlot());
 	}
 
-	@Inject(method = "handleOpenScreen", at = @At("RETURN"))
-	private void orqol$scanOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
-		TooltipScanner.requestScan();
+
+	@Inject(method = "handleSystemChat", at = @At("RETURN"))
+	private void orqol$streakCompletion(ClientboundSystemChatPacket packet, CallbackInfo ci) {
+		if (!packet.overlay()) StreakTasks.onSystemMessage(packet.content());
 	}
 
-	@Inject(method = "handleSetPlayerInventory", at = @At("RETURN"))
-	private void orqol$scanPlayerInventory(ClientboundSetPlayerInventoryPacket packet, CallbackInfo ci) {
-		TooltipScanner.requestScan();
+	@Inject(method = "handleDisguisedChat", at = @At("RETURN"))
+	private void orqol$streakChatCompletion(ClientboundDisguisedChatPacket packet, CallbackInfo ci) {
+		StreakTasks.onSystemMessage(packet.message());
 	}
 
 	/**
@@ -115,23 +132,25 @@ public abstract class ClientPacketListenerMixin {
 	 */
 	@Inject(method = "handleOpenScreen", at = @At("HEAD"), cancellable = true)
 	private void orqol$silentOpenScreen(ClientboundOpenScreenPacket packet, CallbackInfo ci) {
-		if (com.orqol.client.StreakTasks.onSilentOpenScreen(packet.getContainerId(), packet.getTitle())) {
+		if (Minecraft.getInstance().isSameThread()
+				&& StreakTasks.onSilentOpenScreen(packet.getContainerId(), packet.getType(), packet.getTitle())) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "handleContainerContent", at = @At("HEAD"), cancellable = true)
 	private void orqol$silentContainerContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
-		if (com.orqol.client.StreakTasks.onSilentContainerContent(packet.containerId(), packet.items())) {
+		if (Minecraft.getInstance().isSameThread()
+				&& StreakTasks.onSilentContainerContent(packet.containerId(), packet.items())) {
 			ci.cancel();
 		}
 	}
 
 	@Inject(method = "handleContainerSetSlot", at = @At("HEAD"), cancellable = true)
 	private void orqol$silentContainerSlot(ClientboundContainerSetSlotPacket packet, CallbackInfo ci) {
-		if (com.orqol.client.StreakTasks.isSilentContainer(packet.getContainerId())) {
+		if (Minecraft.getInstance().isSameThread() && StreakTasks.isSilentContainer(packet.getContainerId())) {
 			// 首包常为空：把补发的单格内容喂给静默快照，凑齐再结算。
-			com.orqol.client.StreakTasks.onSilentContainerSlot(packet.getSlot(), packet.getItem());
+			StreakTasks.onSilentContainerSlot(packet.getSlot(), packet.getItem());
 			ci.cancel();
 		}
 	}

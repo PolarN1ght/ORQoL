@@ -1,20 +1,28 @@
 package com.orqol.client;
 
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import com.orqol.OrQol;
+import com.orqol.blocks.OrqolGate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.CustomModelData;
 import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -56,9 +64,6 @@ public final class StreakTasks {
 
 	private static final int MAX_ENTRIES = 8;
 	private static final long SCAN_INTERVAL_MS = 250L;
-	private static final Set<String> LOGGED_SCREENS = new LinkedHashSet<>();
-	/** 识别失败时打过槽位名的屏幕标题（避免刷屏）。 */
-	private static final Set<String> LOGGED_SCREEN_NAMES = new LinkedHashSet<>();
 
 	private static volatile List<Entry> entries = List.of();
 	private static volatile String sourceTitle = "";
@@ -79,6 +84,28 @@ public final class StreakTasks {
 		}
 	}
 
+	/** 缓存只补存判定同类物品所需的组件，避免重启后把自定义物品当成普通纸。 */
+	static void saveIdentity(JsonObject json, ItemStack stack) {
+		String id = CustomBlockItemPredictor.polymerId(stack);
+		if (id != null) json.addProperty("polymerId", id);
+		CustomModelData model = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+		if (model != null) json.add("model", CustomModelData.CODEC.encodeStart(JsonOps.INSTANCE, model).getOrThrow());
+	}
+
+	static void loadIdentity(JsonObject json, ItemStack stack) {
+		if (json.has("polymerId")) {
+			CompoundTag data = new CompoundTag();
+			CompoundTag polymer = new CompoundTag();
+			polymer.putString("id", json.get("polymerId").getAsString());
+			data.put("$polymer:stack", polymer);
+			stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+		}
+		if (json.has("model")) {
+			stack.set(DataComponents.CUSTOM_MODEL_DATA,
+				CustomModelData.CODEC.parse(JsonOps.INSTANCE, json.get("model")).getOrThrow());
+		}
+	}
+
 	/** 把当前清单写到 config/orqol-streaks.json，重启后 HUD 还能显示。 */
 	public static void save() {
 		java.nio.file.Path path = storePath();
@@ -95,6 +122,7 @@ public final class StreakTasks {
 				o.addProperty("have", e.have());
 				o.addProperty("need", e.need());
 				o.addProperty("name", e.stack().getHoverName().getString());
+				saveIdentity(o, e.stack());
 				array.add(o);
 			}
 			java.nio.file.Files.createDirectories(path.getParent());
@@ -105,8 +133,8 @@ public final class StreakTasks {
 		}
 	}
 
-	/** 启动时恢复上次的清单，避免每次进游戏都要先开一次 /streaks。 */
-	public static void load() {
+	/** 进世界后再构造 ItemStack。26.3 的客户端初始化阶段物品组件还没有绑定。 */
+	private static void load() {
 		java.nio.file.Path path = storePath();
 		if (path == null || !java.nio.file.Files.isRegularFile(path)) {
 			return;
@@ -125,16 +153,16 @@ public final class StreakTasks {
 					continue;
 				}
 				ItemStack stack = new ItemStack(ref.get().value(), o.get("count").getAsInt());
+				loadIdentity(o, stack);
 				String savedName = o.has("name") ? o.get("name").getAsString() : "";
 				String liveName = stack.getHoverName().getString();
-				if (savedName.contains("任务完成") || liveName.contains("任务完成")
-						|| savedName.contains("Task Complete") || savedName.contains("Completed")) {
+				if (completedName(savedName) || completedName(liveName)) {
 					continue;
 				}
 				loaded.add(new Entry(stack, o.get("have").getAsInt(), o.get("need").getAsInt()));
 			}
 			if (!loaded.isEmpty()) {
-				entries = loaded;
+				entries = List.copyOf(loaded);
 				sourceTitle = "缓存";
 				OrQol.LOGGER.info("[ORQoL] 已恢复提交清单：{} 件", loaded.size());
 			}
@@ -150,11 +178,76 @@ public final class StreakTasks {
 		return sourceTitle;
 	}
 
+	enum Completion { NONE, ROUND, DAY }
+
+	// 服务端的奖励通知分首轮、中间轮和全天完成三种。单格 Delivered! 和背包数量都不能证明交完一轮。
+	static Completion completion(String text) {
+		// 服务器新版奖励消息去掉了 have，且把獾币和红宝石拆成了两行。
+		if (text.contains("All Tasks Complete!") && text.contains("completed today's tasks!")) {
+			return Completion.DAY;
+		}
+		if (text.contains("Task Complete!") && (text.contains("progressed your streak!")
+				|| text.contains("completed task #") && text.contains("Badger Coins"))) {
+			return Completion.ROUND;
+		}
+		return Completion.NONE;
+	}
+
+	static final class RoundRefresh {
+		private String lastNotice = "";
+		private long lastNoticeAt;
+		private boolean pending;
+
+		boolean accept(Component message, long now) {
+			String text = message.getString();
+			Completion result = completion(text);
+			if (result == Completion.NONE || ChatOrigin.isPlayerSpeech(message)) return false;
+			if (text.equals(lastNotice) && now - lastNoticeAt < 5_000L) return false;
+			lastNotice = text;
+			lastNoticeAt = now;
+			pending = result == Completion.ROUND;
+			return true;
+		}
+
+		boolean takeIfReady(boolean ready) {
+			if (!pending || !ready) return false;
+			pending = false;
+			return true;
+		}
+	}
+
+	private static RoundRefresh refresh = new RoundRefresh();
+
+	public static void onSystemMessage(Component message) {
+		if (!OrqolGate.isOriginRealms() || !refresh.accept(message, System.currentTimeMillis())) return;
+		pendingScans = 0; // 防止刚交完的旧界面又把上一轮写回来。
+		if (silentCapture) discardSilentResult = true;
+		clear();
+	}
+
+	public static void disconnect() {
+		refresh = new RoundRefresh();
+		pendingScans = 0;
+		silentCapture = false;
+		silentContainerId = -1;
+		silentSnapshot = null;
+		silentCollectUntil = 0L;
+		awaitingAutoClose = false;
+		inWorld = false;
+		lastAutoRequest = 0L;
+	}
+
 	public static void tick(Minecraft minecraft) {
 		if (minecraft == null || minecraft.player == null) {
 			return;
 		}
 		long now = System.currentTimeMillis();
+		// 不受旧清单的 10 分钟有效期和开关 HUD 的 30 秒限流影响。等服务端关掉提交窗口，
+		// 避免命令顶掉用户正在操作的容器，或让静默收包与另一次请求重叠。
+		if (refresh.pending && refresh.takeIfReady(canRefresh(minecraft))) {
+			lastAutoRequest = now;
+			requestSilent();
+		}
 		if (now - lastScan < SCAN_INTERVAL_MS) {
 			return;
 		}
@@ -164,13 +257,6 @@ public final class StreakTasks {
 		if (silentCapture && silentCollectUntil > 0L && now >= silentCollectUntil) {
 			com.orqol.OrQol.LOGGER.info("[ORQoL] 静默采集：收集窗口结束，结算快照");
 			finishSilent();
-		}
-		if (silentRetryAt > 0L && now >= silentRetryAt) {
-			silentRetryAt = 0L;
-			com.orqol.OrQol.LOGGER.info("[ORQoL] 静默采集：执行自动重试");
-			requestSilent();
-			silentRetryLeft = Math.max(0, silentRetryLeft - 1);
-			silentRetryAt = 0L;
 		}
 		// 每天登录后自动拉一次清单：进世界约 6 秒、清单为空或已过期时发一次 /streaks。
 		// （只在 streakAutoRequest 打开时才真的发，默认关闭；本身只是一次计数器判断。）
@@ -214,21 +300,12 @@ public final class StreakTasks {
 			// 先判断这是不是「连续任务」界面：那里面有一格写着连胜进度（lore: "Streak Highscore"，
 			// 译名可能被我们翻成中文，所以名字和 lore 都看，英文优先）。
 			if (!isStreakScreen(menu, inventory)) {
-				// 万一服务端换了标记文字，这里至少留下一条线索：大界面里出现 3 件以上
-				// 「不是纸、没有 lore」的真实物品，很像提交清单却又不认识标记。
-				if (menu.slots.size() >= 40
-						&& collectRequirements(menu, inventory).size() >= 3) {
-					logOnce("unmarked", title, List.of());
-					logCandidateNames(menu, inventory, title);
-				}
 				return;
 			}
 			// 完成状态也要先走完自动关窗：原来这里直接 return，导致「交完之后自动弹出的
 			// 窗口」永远不关。
 			boolean completed = isCompletedScreen(menu, inventory);
 			List<Entry> found = completed ? List.of() : collectRequirements(menu, inventory);
-			captureSnapshot(minecraft, menu, inventory, title, found);
-		save();
 			if (autoClose(awaitingAutoClose, minecraft, found.size(), completed)) {
 				awaitingAutoClose = false;
 			}
@@ -254,6 +331,13 @@ public final class StreakTasks {
 		} catch (Throwable t) {
 			OrQol.LOGGER.warn("[ORQoL] 读取提交清单失败", t);
 		}
+	}
+
+	private static boolean canRefresh(Minecraft minecraft) {
+		return !silentCapture && minecraft.getConnection() != null && minecraft.gui.screen() == null
+			&& minecraft.player.containerMenu == minecraft.player.inventoryMenu
+			&& minecraft.player.containerMenu.getCarried().isEmpty()
+			&& !AuctionQuickList.isBusy() && OrqolGate.isOriginRealms();
 	}
 
 	/** 从一件物品的 lore 里读出「已交/需要」，读不出来就返回 null（不是清单物品）。 */
@@ -303,13 +387,19 @@ public final class StreakTasks {
 		entries = List.copyOf(found);
 		sourceTitle = title;
 		lastUpdated = System.currentTimeMillis();
+		save();
 		StringBuilder detail = new StringBuilder();
+		StringBuilder have = new StringBuilder();
 		for (Entry entry : found) {
 			detail.append(entry.stack().getHoverName().getString())
 				.append('x').append(entry.need()).append(' ');
+			if (have.length() > 0) {
+				have.append('/');
+			}
+			have.append(currentHave(entry.stack()));
 		}
-		OrQol.LOGGER.info("[ORQoL] 提交清单更新：{} 项 需要={}（{}）",
-			found.size(), detail.toString().trim(), title);
+		OrQol.LOGGER.info("[ORQoL] 提交清单更新：{} 项 需要={} 已交={}（{}）",
+			found.size(), detail.toString().trim(), have, title);
 	}
 
 	private static boolean sameAs(List<Entry> found) {
@@ -321,7 +411,7 @@ public final class StreakTasks {
 			Entry a = current.get(i);
 			Entry b = found.get(i);
 			if (a.have() != b.have() || a.need() != b.need()
-				|| !ItemStack.isSameItemSameComponents(a.stack(), b.stack())) {
+				|| !sameRequirement(a.stack(), b.stack())) {
 				return false;
 			}
 		}
@@ -329,56 +419,6 @@ public final class StreakTasks {
 	}
 
 	/** 最近一次打开的容器界面快照：标题 + 每个槽位的名字/数量/lore，用来诊断识别不到的原因。 */
-	private static volatile List<String> snapshot = List.of();
-	private static volatile String snapshotTitle = "";
-	private static volatile String snapshotKey = "";
-	private static final java.util.Set<String> LOGGED_SNAPSHOTS = new java.util.LinkedHashSet<>();
-
-	private static void captureSnapshot(Minecraft minecraft, AbstractContainerMenu menu,
-			net.minecraft.world.Container inventory, String title, List<Entry> found) {
-		StringBuilder key = new StringBuilder(title).append('|').append(menu.slots.size());
-		for (int i = 0; i < menu.slots.size() && i < 12; i++) {
-			Slot slot = menu.slots.get(i);
-			if (slot != null) {
-				key.append('|').append(slot.getItem().getHoverName().getString())
-					.append('x').append(slot.getItem().getCount());
-			}
-		}
-		String keyText = key.toString();
-		if (keyText.equals(snapshotKey)) {
-			return;
-		}
-		snapshotKey = keyText;
-		snapshotTitle = title;
-		List<String> lines = new ArrayList<>();
-		for (int i = 0; i < menu.slots.size(); i++) {
-			Slot slot = menu.slots.get(i);
-			if (slot == null || slot.getItem().isEmpty()) {
-				continue;
-			}
-			ItemStack stack = slot.getItem();
-			String side = slot.container == inventory ? "player" : "box";
-			StringBuilder lore = new StringBuilder();
-			ItemLore itemLore = stack.get(DataComponents.LORE);
-			if (itemLore != null) {
-				for (Component line : itemLore.lines()) {
-					if (line != null) {
-						lore.append('|').append(line.getString());
-					}
-				}
-			}
-			lines.add(String.format("slot#%d %s %s x%d lore=%s", i, side,
-				stack.getHoverName().getString(), stack.getCount(), lore));
-		}
-		snapshot = List.copyOf(lines);
-		if (LOGGED_SNAPSHOTS.size() < 60 && LOGGED_SNAPSHOTS.add(keyText)) {
-			OrQol.LOGGER.info("[ORQoL] 容器快照：标题=\"{}\" 槽位={} 命中={}", title,
-				menu.slots.size(), found.size());
-			for (String line : lines) {
-				OrQol.LOGGER.info("[ORQoL]   {}", line);
-			}
-		}
-	}
 
 	/** 这一屏是不是「连续任务」界面：箱子侧有写着连胜进度/獾的格子。 */
 	/**
@@ -510,6 +550,11 @@ public final class StreakTasks {
 			|| name.contains("Delivered") || name.contains("已完成"));
 	}
 
+	private static boolean completedName(String name) {
+		return name.contains("任务完成") || name.contains("Task Complete")
+			|| name.contains("Tasks completed") || name.contains("Completed");
+	}
+
 	/** 整屏是不是“今天已经全部交完”的状态。 */
 	private static boolean isCompletedScreen(AbstractContainerMenu menu,
 			net.minecraft.world.Container inventory) {
@@ -517,9 +562,7 @@ public final class StreakTasks {
 			if (slot == null || slot.container == inventory || slot.getItem().isEmpty()) {
 				continue;
 			}
-			String name = slot.getItem().getHoverName().getString();
-			if (name.contains("任务完成") || name.contains("Task Complete")
-				|| name.contains("Completed")) {
+			if (completedName(slot.getItem().getHoverName().getString()) || completedName(rawName(slot.getItem()))) {
 				return true;
 			}
 			String lore = loreText(slot.getItem());
@@ -541,11 +584,47 @@ public final class StreakTasks {
 		int total = 0;
 		for (int i = 0; i < inventory.getContainerSize(); i++) {
 			ItemStack stack = inventory.getItem(i);
-			if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, sample)) {
+			if (!stack.isEmpty() && sameRequirement(stack, sample)) {
 				total += stack.getCount();
 			}
 		}
 		return total;
+	}
+
+	/**
+	 * 判断背包里的物品能否算作某条提交需求。
+	 *
+	 * <p>不能直接用 {@link ItemStack#isSameItemSameComponents}：下界石英、青金石、钻石等
+	 * 「盔甲纹饰材料」物品带 {@code minecraft:provides_trim_material}，值是
+	 * {@code Holder.Reference}，没有实现值相等——服务端在连胜界面里放的那一件和背包里的同一件
+	 * 解析出的引用不是同一个对象，组件比较会判成不同物品（2026-12-14 生产实测：背包 8 个青金石，
+	 * HUD 长期 0/8；同日的下界石英 0/2 同理）。所以改为按 **OriginRealms 物品身份** 比较：
+	 * 底子物品 + Polymer id（壳 id 与底子相同则视为原版物品）+ custom_model_data。
+	 *
+	 * <p>反过来也不能退回「只看物品 id」：纸底子自定义物品（霜之碎片/獾币/雕像/工具…）
+	 * 靠 Polymer id 与 custom_model_data 区分，这正是 2026-12-13 那个误报的修法。
+	 */
+	static boolean sameRequirement(ItemStack stack, ItemStack sample) {
+		if (stack == null || sample == null || stack.isEmpty() || sample.isEmpty()) {
+			return false;
+		}
+		if (stack.getItem() != sample.getItem()) {
+			return false;
+		}
+		String base = net.minecraft.core.registries.BuiltInRegistries.ITEM
+			.getKey(stack.getItem()).toString();
+		String a = itemIdentity(CustomBlockItemPredictor.polymerId(stack), base);
+		String b = itemIdentity(CustomBlockItemPredictor.polymerId(sample), base);
+		if (!Objects.equals(a, b)) {
+			return false;
+		}
+		return Objects.equals(stack.get(DataComponents.CUSTOM_MODEL_DATA),
+			sample.get(DataComponents.CUSTOM_MODEL_DATA));
+	}
+
+	/** Polymer 给原版物品套的壳（id 与底子同名）等同于原版物品本身。 */
+	private static String itemIdentity(String polymerId, String baseId) {
+		return polymerId == null || polymerId.equals(baseId) ? baseId : polymerId;
 	}
 
 	private static String loreText(ItemStack stack) {
@@ -578,6 +657,7 @@ public final class StreakTasks {
 			inWorld = true;
 			joinDelay = 0;
 			loginRequested = false;
+			if (entries.isEmpty() && !refresh.pending && OrqolGate.isOriginRealms()) load();
 		}
 		if (loginRequested) {
 			return;
@@ -615,15 +695,12 @@ public final class StreakTasks {
 	private static int autoCloseScans;
 	private static final long AUTO_REQUEST_GAP_MS = 30_000L;
 	private static final long AUTO_REQUEST_STALE_MS = 10 * 60_000L;
-	private static final java.util.Set<String> LOGGED_DIALOGS = new java.util.LinkedHashSet<>();
 
 	// ---- 静默采集：在数据包层截取，完全不弹界面 --------------------------------
 
-	/** 静默请求窗口：窗口内到达的容器包在 {@code ClientPacketListenerMixin} 里直接拦下。 */
+	/** 静默请求窗口：只拦截返回的 Streaks 菜单及其对应的槽位包。 */
 	private static volatile boolean silentCapture;
-	/** 静默采集首包为空时的自动重试（最多 2 次，间隔 2 秒）。 */
-	private static int silentRetryLeft = 2;
-	private static long silentRetryAt;
+	private static boolean discardSilentResult;
 	private static volatile int silentContainerId = -1;
 	private static volatile String silentTitle = "";
 	private static volatile long silentSince;
@@ -640,6 +717,12 @@ public final class StreakTasks {
 
 	/** 界面打开事件：只在这里排几次补扫，界面稳定后不再常态遍历槽位。 */
 	public static void onScreenOpened(Screen screen) {
+		// 普通箱子与双箱不会是四行的 Streaks 菜单，不为它们反复解析全箱名字和 lore。
+		if (screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen chest
+				&& (chest.getMenu().getRowCount() == 3 || chest.getMenu().getRowCount() == 6)) {
+			pendingScans = 0;
+			return;
+		}
 		if (screen instanceof AbstractContainerScreen<?>
 				|| screen instanceof net.minecraft.client.gui.screens.dialog.DialogScreen<?>) {
 			pendingScans = SCANS_AFTER_OPEN;
@@ -656,13 +739,12 @@ public final class StreakTasks {
 	 */
 	public static void requestSilent() {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft.getConnection() == null || minecraft.player == null) {
+		if (silentCapture || refresh.pending || minecraft.getConnection() == null || minecraft.player == null) {
 			return;
 		}
 		silentCapture = true;
+		discardSilentResult = false;
 		silentContainerId = -1;
-		silentRetryLeft = 2;
-		silentRetryAt = 0L;
 		silentTitle = "";
 		silentSince = System.currentTimeMillis();
 		silentSnapshot = null;
@@ -677,19 +759,22 @@ public final class StreakTasks {
 		return silentCapture;
 	}
 
-	/** 打开界面包：窗口内直接取消，返回 true 表示已拦截（不会生成界面）。 */
-	public static boolean onSilentOpenScreen(int containerId, Component title) {
-		if (!silentCapture) {
+	/** 只拦截 Streaks 的四行菜单，避免刷新途中吞掉玩家打开的箱子。 */
+	public static boolean onSilentOpenScreen(int containerId, MenuType<?> type, Component title) {
+		if (!silentCapture || silentContainerId >= 0 || type != MenuType.GENERIC_9x4) {
 			return false;
 		}
+		String name = title.getString();
+		// 资源包 custom_ui/badges/streaks_main.png 对应的标题字形。
+		if (name.indexOf('\uc28f') < 0 && !TITLE_HINT.matcher(name).find()) return false;
 		silentContainerId = containerId;
-		silentTitle = title == null ? "" : title.getString();
+		silentTitle = name;
 		OrQol.LOGGER.info("[ORQoL] 静默采集：拦下界面 id={} 标题=\"{}\"", containerId, silentTitle);
 		return true;
 	}
 
 	public static boolean isSilentContainer(int containerId) {
-		return silentCapture && containerId == silentContainerId;
+		return silentCapture && containerId >= 0 && containerId == silentContainerId;
 	}
 
 	/**
@@ -697,27 +782,33 @@ public final class StreakTasks {
 	 *
 	 * <p>服务端发来的第一个内容包经常是空的（物品随后才到），之前的写法一收到就回关闭包，
 	 * 服务端就不再补发，于是 HUD 永远是空的——只有玩家自己打开界面才看得到数据。
-	 * 现在改为：取消这个包（界面不生成），把快照存起来；如果已经有物品就立刻结算，
+	 * 现在改为：取消这个包（界面不生成），把快照存起来；材料行已齐就立刻结算，
 	 * 否则等 1.2 秒内后续的 {@code ContainerSetSlot} 补齐再结算，最后才回关闭包。
 	 */
 	public static boolean onSilentContainerContent(int containerId, List<ItemStack> items) {
 		if (!isSilentContainer(containerId)) {
 			return false;
 		}
-		silentSnapshot = new java.util.ArrayList<>(items == null ? List.of() : items);
-		boolean hasItems = false;
-		for (ItemStack stack : silentSnapshot) {
-			if (stack != null && !stack.isEmpty()) {
-				hasItems = true;
-				break;
-			}
-		}
-		if (hasItems) {
-			OrQol.LOGGER.info("[ORQoL] 静默采集：内容包已带物品，立即结算");
+		// 后 36 格是玩家背包，首包只有背包、按钮时仍要等服务端补齐材料。
+		silentSnapshot = new ArrayList<>(items.subList(0, Math.min(36, items.size())));
+		while (silentSnapshot.size() < 36) silentSnapshot.add(ItemStack.EMPTY);
+		if (readyToParse(silentSnapshot)) {
 			finishSilent();
 		} else {
 			silentCollectUntil = System.currentTimeMillis() + SILENT_COLLECT_MS;
-			OrQol.LOGGER.info("[ORQoL] 静默采集：首包为空，等待 {} ms 内的补发内容", SILENT_COLLECT_MS);
+		}
+		return true;
+	}
+
+	static boolean hasMaterialRow(List<ItemStack> items) {
+		return items.size() > 32 && !items.get(30).isEmpty() && !items.get(31).isEmpty() && !items.get(32).isEmpty();
+	}
+
+	// 换轮时上轮的 Delivered! 占位格可能先到。留出补发窗口，不要把过渡状态当成下一轮。
+	static boolean readyToParse(List<ItemStack> items) {
+		if (!hasMaterialRow(items)) return false;
+		for (int i = 30; i <= 32; i++) {
+			if (isDelivered(rawName(items.get(i)))) return completedName(rawName(items.get(12)));
 		}
 		return true;
 	}
@@ -731,11 +822,8 @@ public final class StreakTasks {
 			return;
 		}
 		silentSnapshot.set(slot, stack);
-		if (stack != null && !stack.isEmpty()) {
-			// 拿到第一件真实物品后稍微再等一会（同批还有别的槽位），但不超过收集窗口。
-			silentCollectUntil = Math.min(silentCollectUntil == 0L
-				? System.currentTimeMillis() + 300L
-				: System.currentTimeMillis() + 300L, System.currentTimeMillis() + 300L);
+		if ((slot == 12 || slot >= 30 && slot <= 32) && readyToParse(silentSnapshot)) {
+			finishSilent();
 		}
 	}
 
@@ -753,6 +841,7 @@ public final class StreakTasks {
 			minecraft.getConnection().send(
 				new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(containerId));
 		}
+		if (discardSilentResult) return;
 		int before = entries.size();
 		try {
 			if (snapshot != null) {
@@ -791,8 +880,7 @@ public final class StreakTasks {
 	/** 超时清理：服务端没回容器内容（例如没有任务）时别一直卡在窗口里。 */
 	private static void silentTimeout(long now) {
 		if (silentCapture && now - silentSince > SILENT_TIMEOUT_MS) {
-			silentCapture = false;
-			silentContainerId = -1;
+			finishSilent();
 			OrQol.LOGGER.info("[ORQoL] 静默采集：超时未收到容器内容");
 		}
 	}
@@ -801,52 +889,14 @@ public final class StreakTasks {
 		if (items == null || items.isEmpty()) {
 			return;
 		}
-		boolean marked = false;
-		for (ItemStack stack : items) {
-			if (stack == null || stack.isEmpty()) {
-				continue;
-			}
-			if (STREAK_MARKER.matcher(stack.getHoverName().getString()).find()
-					|| STREAK_MARKER.matcher(rawName(stack)).find()) {
-				marked = true;
-				break;
-			}
-		}
-		// 这里不再强制要求“连续任务标记”物品：静默请求是我们主动发的 /streaks，
-		// 服务端下发的材料包里通常没有那件标记物品，旧检查会把整包判为无关（HUD 因此为空）。
-		// 标记仍只作为日志信息，方便区分“打开了别的箱子”。
-		if (!marked) {
-			OrQol.LOGGER.info("[ORQoL] 静默采集：快照里没有标记物品，按主动 /streaks 请求继续解析");
-		}
-		// 诊断：打印快照前几格，解析失败时能直接看出服务端到底发了什么。
-		try {
-			StringBuilder dump = new StringBuilder();
-			int shown = 0;
-			for (ItemStack stack : items) {
-				if (shown >= 6) {
-					break;
-				}
-				if (stack == null || stack.isEmpty()) {
-					continue;
-				}
-				if (dump.length() > 0) {
-					dump.append("、");
-				}
-				dump.append(stack.getHoverName().getString()).append("x").append(stack.getCount());
-				shown++;
-			}
-			OrQol.LOGGER.info("[ORQoL] 静默采集：快照 {} 格，前几项：{}", items.size(), dump);
-		} catch (Throwable ignored) {
-		}
-		// 完成状态下 30/31/32 三格会变成「任务完成！」占位纸片：这不是材料，直接清空 HUD。
+		// 完成状态下 12/13/14 是「任务完成！」，30/31/32 是「已送达！」。
 		for (ItemStack stack : items) {
 			if (stack == null || stack.isEmpty()) {
 				continue;
 			}
 			String n = stack.getHoverName().getString();
 			String r = rawName(stack);
-			if (n.contains("任务完成") || r.contains("Task Complete") || n.contains("Task Complete")
-					|| n.contains("Completed") || r.contains("Completed")) {
+			if (completedName(n) || completedName(r)) {
 				if (!entries.isEmpty()) {
 					OrQol.LOGGER.info("[ORQoL] 静默采集：今日任务已完成，清空提交清单");
 					clear();
@@ -864,9 +914,18 @@ public final class StreakTasks {
 		int limit = Math.min(items.size(), 36);
 		List<Entry> run = new ArrayList<>();
 		int runStart = -1;
-		for (int i = 0; i < limit; i++) {
+		for (int i = hasMaterialRow(items) ? 30 : 0; i < limit; i++) {
 			ItemStack stack = items.get(i);
-			if (stack == null || stack.isEmpty() || isStreakChrome(stack.getHoverName().getString())) {
+			if (stack == null || stack.isEmpty()) {
+				run.clear();
+				runStart = -1;
+				continue;
+			}
+			// 名称命中界面固定文案，或者 lore 是提示行（「Basic: (1/5)」「Time left: …」），都不算材料：
+			// 静默路径原来只看名字，服务端/译名一换词就会把按钮当材料（12-02/03 出现过
+			// 「去找獾接受x5」「退出/了解更多关于连击/即将获得的奖励」「已送达！」被当成清单）。
+			if (isStreakChrome(stack.getHoverName().getString()) || isStreakChrome(rawName(stack))
+					|| isHintLore(loreText(stack))) {
 				run.clear();
 				runStart = -1;
 				continue;
@@ -886,14 +945,18 @@ public final class StreakTasks {
 			return;
 		}
 		update(new ArrayList<>(run), title == null ? "" : title);
-		save();
 		OrQol.LOGGER.info("[ORQoL] 静默采集完成：{} 件（未弹界面，槽位 {} 起）", run.size(), runStart);
 	}
 
-	/** 连续任务界面里的固定提示/按钮文案：这类格子不可能是提交材料。 */
+	/** 连续任务界面里的固定提示/按钮文案：这类格子不可能是提交材料。
+	 *
+	 * <p>按最新译文基础（zh_overrides.json：Current Streak Score:/Streak Highscore:/Time Left:/
+	 * Click to accept task/Go to Badger to deliver items/Delivered!）补齐：旧正则只认「去找獾」，
+	 * 新译名「去找 Badger 交付物品」匹配不到；「剩余时间」「点击接受任务」「已送达！」同理。
+	 * 英文兜底保留，防止客户端没来得及翻译时漏排除。 */
 	private static final java.util.regex.Pattern STREAK_CHROME = java.util.regex.Pattern.compile(
-		"^(退出|了解更多|去找獾|当前连续记录|即将获得的奖励|距离连续登录重置|连续记录积分)"
-			+ "|连续记录|连胜积分|Streak|Days Until",
+		"^(退出|了解更多|去找|剩余时间|点击接受任务|当前连续记录|即将获得的奖励|距离连续登录重置|连续记录积分)"
+			+ "|连续记录|连胜积分|Streak|Days Until|已送达|Delivered|Time Left|Click to accept|Go to Badger",
 		java.util.regex.Pattern.CASE_INSENSITIVE);
 
 	private static boolean isStreakChrome(String name) {
@@ -934,7 +997,6 @@ public final class StreakTasks {
 		String lower = joined.toLowerCase(Locale.ROOT);
 		boolean streakTalk = lower.contains("streak") || joined.contains("连胜")
 			|| lower.contains("badger") || joined.contains("獾") || joined.contains("提交");
-		snapshotDialog(title, joined, items, streakTalk);
 		if (!streakTalk) {
 			return;
 		}
@@ -952,6 +1014,7 @@ public final class StreakTasks {
 
 	/** 清单为空或太旧时，自动请求一次清单界面（限流 30 秒一次）。 */
 	private static void autoRequest(Minecraft minecraft) {
+		if (refresh.pending || silentCapture) return;
 		long now = System.currentTimeMillis();
 		if (now - lastAutoRequest < AUTO_REQUEST_GAP_MS) {
 			return;
@@ -969,20 +1032,6 @@ public final class StreakTasks {
 		minecraft.getConnection().sendCommand("streaks");
 	}
 
-	private static void snapshotDialog(String title, String text, List<ItemStack> items, boolean streakTalk) {
-		String key = title + "|" + items.size() + "|" + text.length();
-		if (LOGGED_DIALOGS.size() > 40 || !LOGGED_DIALOGS.add(key)) {
-			return;
-		}
-		StringBuilder names = new StringBuilder();
-		for (ItemStack stack : items) {
-			names.append(stack.getHoverName().getString()).append('x').append(stack.getCount())
-				.append(' ');
-		}
-		OrQol.LOGGER.info("[ORQoL] 对话快照：标题=\"{}\" 相关={} 物品={} 正文={}",
-			title, streakTalk, names.toString().trim(), text.length() > 160
-				? text.substring(0, 160) : text);
-	}
 
 	private static Object readField(Object target, String name) {
 		Class<?> type = target.getClass();
@@ -1000,37 +1049,6 @@ public final class StreakTasks {
 		return null;
 	}
 
-	private static void logOnce(String key, String title, List<Entry> found) {
-		String signature = key + "|" + title;
-		if (LOGGED_SCREENS.size() > 32 || !LOGGED_SCREENS.add(signature)) {
-			return;
-		}
-		OrQol.LOGGER.info("[ORQoL] 提交界面识别：标题=\"{}\" 识别条目={}（key={}）", title, found.size(), key);
-	}
-
-	/**
-	 * 识别失败时把槽位名字的**原文**打一行出来（每屏最多一次、最多 12 个），
-	 * 下次服务端再改标记文字时不用再猜。
-	 */
-	private static void logCandidateNames(AbstractContainerMenu menu, net.minecraft.world.Container inventory,
-			String title) {
-		if (LOGGED_SCREEN_NAMES.size() >= 8 || !LOGGED_SCREEN_NAMES.add(title == null ? "" : title)) {
-			return;
-		}
-		StringBuilder out = new StringBuilder();
-		int shown = 0;
-		for (Slot slot : menu.slots) {
-			if (shown >= 12) {
-				break;
-			}
-			if (slot == null || slot.container == inventory || slot.getItem().isEmpty()) {
-				continue;
-			}
-			out.append('|').append(rawName(slot.getItem()));
-			shown++;
-		}
-		OrQol.LOGGER.info("[ORQoL] 提交界面候选槽位名：{}", out);
-	}
 
 	/** 诊断：把最近一次识别结果和当前界面的每一件物品写进日志。 */
 	/**
@@ -1039,17 +1057,6 @@ public final class StreakTasks {
 	 * <p>不要读“当前界面”——客户端指令是在聊天界面关掉之后才执行的，那时 screen 已经不是容器了
 	 * （0.5.9 的 dump 因此打印出标题空、条目 0）。容器快照是在界面开着的时候抓的。
 	 */
-	public static void dump(Minecraft minecraft) {
-		OrQol.LOGGER.info("[ORQoL] 提交清单 dump：标题=\"{}\" 条目={}", sourceTitle, entries.size());
-		for (Entry entry : entries) {
-			OrQol.LOGGER.info("[ORQoL]   {} {}/{}", entry.stack().getHoverName().getString(),
-				entry.have(), entry.need());
-		}
-		OrQol.LOGGER.info("[ORQoL] 最近一次容器快照：标题=\"{}\" 行={}", snapshotTitle, snapshot.size());
-		for (String line : snapshot) {
-			OrQol.LOGGER.info("[ORQoL]   {}", line);
-		}
-	}
 
 	/**
 	 * 当前打开的容器里是否摆着清单上的那几件材料（用来决定要不要在这块界面上画一份 HUD）。
@@ -1057,7 +1064,17 @@ public final class StreakTasks {
 	 * <p>原版在打开界面时会整个隐藏 HUD，所以只靠 HudElement 的话，玩家在 /streaks 界面里
 	 * 是看不到清单的；这条判断让界面里也能叠一份。
 	 */
-	/** 背包里现有的同类物品数量：HUD 每帧现算，捡到材料数字会立刻跟着变。 */
+	/**
+	 * 背包里现有的同类物品数量：HUD 每帧现算，捡到材料数字会立刻跟着变。
+	 *
+	 * <p><b>绝不能只按物品 id 统计</b>：OriginRealms 的自定义物品大量是 Polymer 的
+	 * {@code minecraft:paper} 底子（獾币、雕像、逆转之书、霜之碎片、蓝莓、棉莎草、蜗牛壳、
+	 * 石灰岩……），只看 id 会把背包里所有 paper 物品累加到同一条需求上。实测
+	 * 2026-12-13 06:53 的任务要求「霜之碎片x5」，背包里 0 个霜之碎片，但背包共有 78 个 paper
+	 * 物品（4 座雕像 + 獾币 64+8 + 工具 + 逆转之书），旧实现会显示「霜之碎片 78/5」。
+	 * 所以必须和采集时（{@link #countInInventory}）用同一套判定，见
+	 * {@link #sameRequirement}（按 OR 物品身份：底子 + Polymer id + custom_model_data）。
+	 */
 	public static int currentHave(ItemStack sample) {
 		if (sample == null) {
 			return 0;
@@ -1066,15 +1083,19 @@ public final class StreakTasks {
 		if (minecraft.player == null) {
 			return 0;
 		}
-		// HUD 每帧都会问一次「背包里有多少」：按客户端 tick 缓存，避免每帧数一遍 36 格。
 		refreshHaveCache(minecraft);
-		String key = net.minecraft.core.registries.BuiltInRegistries.ITEM
-			.getKey(sample.getItem()).toString();
-		Integer cached = haveCache.get(key);
-		return cached == null ? 0 : cached;
+		int total = 0;
+		for (ItemStack stack : haveSnapshot) {
+			if (sameRequirement(stack, sample)) {
+				total += stack.getCount();
+			}
+		}
+		return total;
 	}
 
-	private static final java.util.Map<String, Integer> haveCache = new java.util.HashMap<>();
+	/** 背包快照：按客户端 tick 缓存一份深拷贝，计数时逐格用 {@link #sameRequirement} 比对，
+	 *  不做 id 级聚合（paper 底子的自定义物品不能互相顶替）。 */
+	private static List<ItemStack> haveSnapshot = List.of();
 	private static long haveCacheTick = Long.MIN_VALUE;
 
 	private static void refreshHaveCache(Minecraft minecraft) {
@@ -1083,22 +1104,22 @@ public final class StreakTasks {
 			return;
 		}
 		haveCacheTick = tick;
-		haveCache.clear();
-		if (minecraft.player == null) {
-			return;
-		}
-		for (ItemStack stack : minecraft.player.getInventory()) {
-			if (stack == null || stack.isEmpty()) {
-				continue;
+		List<ItemStack> snapshot = new ArrayList<>();
+		if (minecraft.player != null) {
+			for (ItemStack stack : minecraft.player.getInventory()) {
+				if (stack != null && !stack.isEmpty()) {
+					snapshot.add(stack.copy());
+				}
 			}
-			String key = net.minecraft.core.registries.BuiltInRegistries.ITEM
-				.getKey(stack.getItem()).toString();
-			haveCache.merge(key, stack.getCount(), Integer::sum);
 		}
+		haveSnapshot = snapshot;
 	}
 
 	public static void clear() {
+		if (entries.isEmpty()) return;
 		entries = List.of();
 		sourceTitle = "";
+		lastUpdated = 0L;
+		save();
 	}
 }

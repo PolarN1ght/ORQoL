@@ -107,6 +107,8 @@ public final class Normalizer {
 
     private static boolean allowed(char c) {
         return c == 0x09 || c == 0x20 || (c >= 0x21 && c <= 0x7E)
+                // 保留附魔等级 Ⅰ–Ⅹ，避免查词前把带等级的书名清洗成无等级书名。
+                || (c >= 'Ⅰ' && c <= 'Ⅹ')
                 || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF)
                 || (c >= 0x3000 && c <= 0x303F) || (c >= 0xFF00 && c <= 0xFFEF)
                 || c == 0x00D7 || c == 0x00F7 || c == 0x00B0 || c == 0x00B1

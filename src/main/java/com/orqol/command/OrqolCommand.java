@@ -37,10 +37,6 @@ public final class OrqolCommand {
 
 	static LiteralArgumentBuilder<FabricClientCommandSource> build() {
 		LiteralArgumentBuilder<FabricClientCommandSource> root = LiteralArgumentBuilder.literal("orqol");
-		// The release build hands this mod to people who only play: the diagnostic commands are not
-		// registered at all (not hidden, absent), so nobody can switch on the UI dump and turn the log
-		// into a hundred megabytes by typing the wrong thing.
-		boolean release = com.orqol.BuildInfo.release();
 
 		root.executes(OrqolCommand::help);
 		root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("help")
@@ -49,10 +45,6 @@ public final class OrqolCommand {
 		root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("info")
 			.executes(OrqolCommand::info));
 
-		if (!release) {
-			root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("debug")
-				.executes(OrqolCommand::debug));
-		}
 
 		LiteralArgumentBuilder<FabricClientCommandSource> config = LiteralArgumentBuilder.literal("config");
 		config.executes(context -> {
@@ -63,13 +55,11 @@ public final class OrqolCommand {
 			return 1;
 		});
 		root.then(config);
+		root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("cosmetics")
+			.executes(context -> com.orqol.stash.WardrobeSync.start(Minecraft.getInstance())));
 
 		LiteralArgumentBuilder<FabricClientCommandSource> chatai = LiteralArgumentBuilder.literal("chatai");
 		chatai.executes(OrqolCommand::chatAiStatus);
-		chatai.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
-			.executes(context -> setChatAi(context, true)));
-		chatai.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
-			.executes(context -> setChatAi(context, false)));
 		chatai.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("key")
 			.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("value", StringArgumentType.greedyString())
 				.executes(OrqolCommand::setChatAiKey)));
@@ -89,17 +79,10 @@ public final class OrqolCommand {
 			.executes(context -> setEnabled(context, false)));
 		hud.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("reset")
 			.executes(OrqolCommand::resetOffset));
-		if (!release) {
-			hud.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("preview")
-				.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
-					.executes(context -> setPreview(context, true)))
-				.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
-					.executes(context -> setPreview(context, false))));
-			hud.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("offset")
-				.then(RequiredArgumentBuilder.<FabricClientCommandSource, Integer>argument("rows", IntegerArgumentType.integer(-10, 10))
-					.then(RequiredArgumentBuilder.<FabricClientCommandSource, Integer>argument("pixels", IntegerArgumentType.integer(-200, 200))
-						.executes(OrqolCommand::setOffset))));
-		}
+		hud.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("offset")
+			.then(RequiredArgumentBuilder.<FabricClientCommandSource, Integer>argument("rows", IntegerArgumentType.integer(-10, 10))
+				.then(RequiredArgumentBuilder.<FabricClientCommandSource, Integer>argument("pixels", IntegerArgumentType.integer(-200, 200))
+					.executes(OrqolCommand::setOffset))));
 		root.then(hud);
 
 		// 每日连续任务（/streak）的提交清单 HUD。
@@ -112,8 +95,6 @@ public final class OrqolCommand {
 			.executes(context -> setStreakHud(context, false)));
 		streak.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("reset")
 			.executes(OrqolCommand::resetStreakHud));
-		streak.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("dump")
-			.executes(OrqolCommand::dumpStreak));
 		streak.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("offset")
 			.then(RequiredArgumentBuilder.<FabricClientCommandSource, Integer>argument("x",
 					IntegerArgumentType.integer(-1, 4000))
@@ -122,34 +103,6 @@ public final class OrqolCommand {
 					.executes(OrqolCommand::setStreakOffset))));
 		root.then(streak);
 
-		{
-			// 背饰预览是排障手段，正式版也保留（6.2.10）：数据/姿势哪一层出问题都靠它区分。
-			LiteralArgumentBuilder<FabricClientCommandSource> backswag = LiteralArgumentBuilder.literal("backswag");
-			backswag.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("preview")
-				.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
-					.executes(context -> setBackSwagPreview(context, true)))
-				.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
-					.executes(context -> setBackSwagPreview(context, false))));
-			root.then(backswag);
-		}
-
-		{
-			// 申请弹窗/提醒的本地测试入口：不用真等别人 TP 你，直接把一条「服务器原文」喂给
-			// InteractionAlerts，走完整条链路（匹配 → Toast → 弹窗），正式版保留以便排障。
-			LiteralArgumentBuilder<FabricClientCommandSource> alert = LiteralArgumentBuilder.literal("alert");
-			LiteralArgumentBuilder<FabricClientCommandSource> test = LiteralArgumentBuilder.literal("test");
-			for (String kind : new String[] {"tp", "tpahere", "trade", "friend", "mention", "msg"}) {
-				test.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal(kind)
-					.executes(context -> testAlert(context, kind)));
-			}
-			alert.then(test);
-			alert.executes(context -> {
-				context.getSource().sendFeedback(Component.literal(
-					"/orqol alert test <tp|tpahere|trade|friend|mention|msg> — 本地模拟一条申请，用于测试提醒与确认弹窗"));
-				return 1;
-			});
-			root.then(alert);
-		}
 
 		LiteralArgumentBuilder<FabricClientCommandSource> macro = LiteralArgumentBuilder.literal("macro");
 		macro.executes(OrqolCommand::macroStatus);
@@ -203,28 +156,6 @@ public final class OrqolCommand {
 			.executes(context -> setStatueFix(context, false)));
 		root.then(statue);
 
-		if (!release) {
-			root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("look")
-				.executes(OrqolCommand::look));
-
-			root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("dig")
-				.executes(OrqolCommand::dig));
-
-			root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("watch")
-				.executes(OrqolCommand::watch));
-
-			root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("held")
-				.executes(OrqolCommand::held));
-			root.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("tooltip")
-				.executes(OrqolCommand::tooltip));
-
-			LiteralArgumentBuilder<FabricClientCommandSource> blockstates =
-				LiteralArgumentBuilder.literal("blockstates");
-			blockstates.executes(OrqolCommand::blockStates);
-			blockstates.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("clear")
-				.executes(OrqolCommand::clearBlockStates));
-			root.then(blockstates);
-		}
 
 		LiteralArgumentBuilder<FabricClientCommandSource> interact = LiteralArgumentBuilder.literal("interact");
 		interact.executes(OrqolCommand::interactStatus);
@@ -301,39 +232,6 @@ public final class OrqolCommand {
 			.executes(OrqolCommand::resetGesture));
 		root.then(gesture);
 
-		if (!release) {
-			// tooltip 结构诊断：把每个叶子的文本/字体/颜色写进 logs/orqol-tooltip.txt
-			LiteralArgumentBuilder<FabricClientCommandSource> tooltip =
-				LiteralArgumentBuilder.literal("tooltip");
-			tooltip.executes(context -> {
-				com.orqol.lang.Lang.setTooltipDump(!com.orqol.lang.Lang.tooltipDump());
-				context.getSource().sendFeedback(Component.literal(
-					"[ORQoL] tooltip 结构诊断：" + (com.orqol.lang.Lang.tooltipDump() ? "开" : "关")));
-				return 1;
-			});
-			tooltip.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
-				.executes(context -> {
-					com.orqol.lang.Lang.setTooltipDump(true);
-					context.getSource().sendFeedback(Component.literal("[ORQoL] tooltip 结构诊断：开"));
-					return 1;
-				}));
-			tooltip.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
-				.executes(context -> {
-					com.orqol.lang.Lang.setTooltipDump(false);
-					context.getSource().sendFeedback(Component.literal("[ORQoL] tooltip 结构诊断：关"));
-					return 1;
-				}));
-			root.then(tooltip);
-		}
-
-		LiteralArgumentBuilder<FabricClientCommandSource> prof = LiteralArgumentBuilder.literal("prof");
-		prof.executes(context -> {
-			com.orqol.Prof.toggle();
-			context.getSource().sendFeedback(net.minecraft.network.chat.Component.literal(
-				"[ORQoL] 性能计数：" + (com.orqol.Prof.enabled() ? "开" : "关")));
-			return 1;
-		});
-		root.then(prof);
 
 		LiteralArgumentBuilder<FabricClientCommandSource> lang = LiteralArgumentBuilder.literal("lang");
 		lang.executes(OrqolCommand::langStatus);
@@ -345,16 +243,6 @@ public final class OrqolCommand {
 			.executes(OrqolCommand::reloadLang));
 		lang.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("toggle")
 			.executes(OrqolCommand::langToggle));
-		if (!release) {
-			lang.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("dump")
-				.executes(OrqolCommand::dumpLang));
-			lang.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("harvest")
-				.executes(OrqolCommand::langStatus)
-				.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
-					.executes(context -> setHarvest(context, true)))
-				.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
-					.executes(context -> setHarvest(context, false))));
-		}
 		root.then(lang);
 
 		// 考古保护：拿铲子时禁止挖可疑沙砾/沙子及其下方方块。
@@ -366,246 +254,158 @@ public final class OrqolCommand {
 			.executes(context -> setProtect(context, false)));
 		root.then(protect);
 
-		// 扫描背包与当前打开的容器，把物品文本一次性收进词表（无需鼠标悬停）。
-		if (!release) {
-			LiteralArgumentBuilder<FabricClientCommandSource> scan = LiteralArgumentBuilder.literal("scan");
-			scan.executes(OrqolCommand::scanTexts);
-			root.then(scan);
-		}
 
-		// 乐谱导入：解析 MIDI，打开乐谱后自动把音符写进编辑器。
-		LiteralArgumentBuilder<FabricClientCommandSource> music = LiteralArgumentBuilder.literal("music");
-		music.executes(OrqolCommand::musicStatus);
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("status")
-			.executes(OrqolCommand::musicStatus));
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("list")
-			.executes(OrqolCommand::musicList));
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("tracks")
-			.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("file",
-					StringArgumentType.string())
-				.executes(OrqolCommand::musicTracks)));
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("menu")
-			.executes(context -> {
-				Minecraft.getInstance().gui.setScreen(new com.orqol.music.MusicMenuScreen());
-				return 1;
-			}));
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("stop")
-			.executes(context -> {
-				com.orqol.music.MusicImport.stop();
-				return 1;
-			}));
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("verify")
-			.executes(context -> com.orqol.music.MusicImport.verifyNow()));
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("resume")
-			.executes(context -> {
-				com.orqol.music.MusicImport.armRepair();
-				return 1;
-			}));
-		music.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("import")
-			.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("file",
-					StringArgumentType.string())
-				.executes(context -> musicImport(context, 0))
-				.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("auto")
-					.executes(OrqolCommand::musicImportAuto))
-				.then(RequiredArgumentBuilder.<FabricClientCommandSource, Integer>argument("instrument",
-						IntegerArgumentType.integer(0, 14))
-					.executes(context -> musicImport(context,
-						IntegerArgumentType.getInteger(context, "instrument"))))));
-		root.then(music);
+		// 刷子大图预览的位置 / 缩放（OR Stash 的 BigSusItem 设置）。
+		LiteralArgumentBuilder<FabricClientCommandSource> brush =
+			LiteralArgumentBuilder.literal("brush");
+		brush.executes(OrqolCommand::brushStatus);
+		brush.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
+			.executes(context -> setBrushPreview(context, true)));
+		brush.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
+			.executes(context -> setBrushPreview(context, false)));
+		brush.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("scale")
+			.then(RequiredArgumentBuilder.<FabricClientCommandSource, Double>argument("value",
+					DoubleArgumentType.doubleArg(0.0, 10.0))
+				.executes(OrqolCommand::setBrushScale)));
+		brush.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("pos")
+			.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("value",
+					StringArgumentType.word())
+				.executes(OrqolCommand::setBrushPosition)));
+		root.then(brush);
+
+		// 可选 Discord Rich Presence：使用玩家自己的 Discord Application ID。
+		LiteralArgumentBuilder<FabricClientCommandSource> discord =
+			LiteralArgumentBuilder.literal("discord");
+		discord.executes(OrqolCommand::discordStatus);
+		discord.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
+			.executes(context -> setDiscord(context, true)));
+		discord.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
+			.executes(context -> setDiscord(context, false)));
+		discord.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("appid")
+			.then(RequiredArgumentBuilder.<FabricClientCommandSource, String>argument("id",
+					StringArgumentType.word())
+				.executes(OrqolCommand::setDiscordAppId)));
+		root.then(discord);
+
 
 		return root;
 	}
 
-	private static java.nio.file.Path musicDirectory() {
-		return Minecraft.getInstance().gameDirectory.toPath().resolve("config").resolve("orqol-music");
-	}
-
-	private static int musicStatus(CommandContext<FabricClientCommandSource> context) {
-		context.getSource().sendFeedback(Component.literal("[OR+] 乐谱导入：" + com.orqol.music.MusicImport.status()));
-		context.getSource().sendFeedback(Component.literal(
-			"  import <文件.mid> [乐器0-14] — 单轨，全部塞进一个页签"));
-		context.getSource().sendFeedback(Component.literal(
-			"  import <文件.mid> auto — 按轨道名/GM 音色自动分到多个页签"));
-		context.getSource().sendFeedback(Component.literal(
-			"  tracks <文件.mid> — 预览每轨会落到哪个乐器，再决定要不要 auto"));
-		context.getSource().sendFeedback(Component.literal(
-			"  verify — 重新读取手里的乐谱，和上次导入的 MIDI 计划核对"));
-		context.getSource().sendFeedback(Component.literal(
-			"  resume — 续传：只补上次计划里当前空格的缺失音，不重复已有音"));
-		return 1;
-	}
-
-	private static int musicList(CommandContext<FabricClientCommandSource> context) {
-		try {
-			java.nio.file.Path dir = musicDirectory();
-			java.nio.file.Files.createDirectories(dir);
-			java.util.List<String> names = new java.util.ArrayList<>();
-			try (var stream = java.nio.file.Files.list(dir)) {
-				stream.filter(path -> {
-					String name = path.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-					return name.endsWith(".mid") || name.endsWith(".midi");
-				}).sorted().forEach(path -> names.add(path.getFileName().toString()));
-			}
-			if (names.isEmpty()) {
-				context.getSource().sendFeedback(Component.literal(
-					"[OR+] 还没有 MIDI。把文件放进 " + dir + " 后再执行 /orqol music list"));
-			} else {
-				context.getSource().sendFeedback(Component.literal("[OR+] 可用 MIDI（" + names.size() + "）："));
-				for (String name : names) {
-					context.getSource().sendFeedback(Component.literal("  " + name));
-				}
-			}
-		} catch (Exception e) {
-			context.getSource().sendError(Component.literal("[OR+] 读取目录失败: " + e.getMessage()));
-		}
-		return 1;
-	}
-
-	private static java.nio.file.Path resolveMusicFile(CommandContext<FabricClientCommandSource> context)
-			throws Exception {
-		java.nio.file.Path dir = musicDirectory();
-		java.nio.file.Files.createDirectories(dir);
-		String raw = StringArgumentType.getString(context, "file");
-		java.nio.file.Path file = dir.resolve(raw).normalize();
-		if (!file.startsWith(dir)) {
-			context.getSource().sendError(Component.literal("[OR+] 文件名不合法"));
-			return null;
-		}
-		if (!java.nio.file.Files.isRegularFile(file)) {
-			java.nio.file.Path mid = java.nio.file.Path.of(file + ".mid");
-			java.nio.file.Path midi = java.nio.file.Path.of(file + ".midi");
-			if (java.nio.file.Files.isRegularFile(mid)) {
-				file = mid;
-			} else if (java.nio.file.Files.isRegularFile(midi)) {
-				file = midi;
-			} else {
-				context.getSource().sendError(Component.literal("[OR+] 找不到文件: " + file));
-				return null;
-			}
-		}
-		return file;
-	}
-
-	private static int musicImport(CommandContext<FabricClientCommandSource> context, int instrument) {
-		try {
-			java.nio.file.Path file = resolveMusicFile(context);
-			if (file == null) {
-				return 0;
-			}
-			com.orqol.music.MidiImporter.Song song = com.orqol.music.MidiImporter.load(file, -1);
-			com.orqol.music.MusicImport.arm(song, instrument);
-			context.getSource().sendFeedback(Component.literal(
-				"[OR+] " + song.notes().size() + " 个音符，约 " + (song.endSlot() / 2) + " 拍，"
-					+ "乐器页签 " + instrument + "。现在右键打开空白乐谱。"));
-		} catch (Exception e) {
-			context.getSource().sendError(Component.literal("[OR+] 读取 MIDI 失败: " + e));
-		}
-		return 1;
-	}
-
-	/** /orqol music import <file> auto：按轨道名/GM 音色自动分到 15 个乐器页签。 */
-	private static int musicImportAuto(CommandContext<FabricClientCommandSource> context) {
-		try {
-			java.nio.file.Path file = resolveMusicFile(context);
-			if (file == null) {
-				return 0;
-			}
-			com.orqol.music.MidiImporter.MultiSong song = com.orqol.music.MidiImporter.loadMulti(file);
-			com.orqol.music.MusicImport.armMulti(song);
-			context.getSource().sendFeedback(Component.literal(
-				"[OR+] 共 " + song.parts().size() + " 条音轨，约 " + (song.endSlot() / 2)
-					+ " 拍。现在右键打开空白乐谱。"));
-		} catch (Exception e) {
-			context.getSource().sendError(Component.literal("[OR+] 读取 MIDI 失败: " + e));
-		}
-		return 1;
-	}
-
-	/** /orqol music tracks <file>：预览每轨会落到哪个乐器页签。 */
-	private static int musicTracks(CommandContext<FabricClientCommandSource> context) {
-		try {
-			java.nio.file.Path file = resolveMusicFile(context);
-			if (file == null) {
-				return 0;
-			}
-			java.util.List<com.orqol.music.MidiImporter.TrackInfo> tracks =
-				com.orqol.music.MidiImporter.inspect(file);
-			context.getSource().sendFeedback(Component.literal(
-				"[OR+] " + file.getFileName() + " 共 " + tracks.size() + " 条有音符的轨："));
-			for (com.orqol.music.MidiImporter.TrackInfo track : tracks) {
-				String name = track.name().isEmpty() ? "(未命名)" : track.name();
-				context.getSource().sendFeedback(Component.literal(
-					"  轨 " + track.track() + " [" + name + "] GM " + track.program()
-						+ " → " + com.orqol.music.MidiImporter.instrumentName(track.instrument())
-						+ "（" + track.notes() + " 音）"));
-			}
-			context.getSource().sendFeedback(Component.literal(
-				"  用 /orqol music import " + file.getFileName() + " auto 按此映射导入"));
-		} catch (Exception e) {
-			context.getSource().sendError(Component.literal("[OR+] 读取 MIDI 失败: " + e));
-		}
-		return 1;
-	}
-
-	private static int scanTexts(CommandContext<FabricClientCommandSource> context) {
-		com.orqol.client.TooltipScanner.scan(net.minecraft.client.Minecraft.getInstance());
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 已扫描 "
-			+ com.orqol.client.TooltipScanner.lastStacks() + " 个物品，新记录 "
-			+ com.orqol.client.TooltipScanner.lastHarvested() + " 条文本"
-			+ "（累计 " + com.orqol.lang.Lang.harvestedCount() + " 条，用 /orqol lang dump 导出）"));
-		return 1;
-	}
-
-	/** /orqol help：列出全部子命令与作用。 */
-	/** 模拟一条真实的申请原文，走 InteractionAlerts 的完整链路。 */
-	private static int testAlert(CommandContext<FabricClientCommandSource> context, String kind) {
-		String self = context.getSource().getPlayer() == null ? "You"
-			: context.getSource().getPlayer().getGameProfile().name();
-		String who = self;
-		String text = switch (kind) {
-			case "tp" -> "[!] " + who + " is requesting to teleport to you! [ACCEPT]";
-			case "tpahere" -> "[!] " + who + " is requesting you teleport to them! [ACCEPT]";
-			case "trade" -> "[!] " + who + " wants to trade with you! [ACCEPT]";
-			case "friend" -> "[!] " + who + " sent you a friend request! [ACCEPT]";
-			case "mention" -> "" + who + ": @" + self + " come here a sec";
-			default -> "" + who + " whispers to you: hello there";
-		};
-		com.orqol.client.InteractionAlerts.resetThrottle();
-		com.orqol.client.InteractionAlerts.inspect(Component.literal(text));
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 已模拟 " + kind + "：" + text));
-		return 1;
-	}
 
 	private static int help(CommandContext<FabricClientCommandSource> context) {
 		String[] lines = {
 			"[ORQoL] 可用命令（/orqol <子命令>）：",
 			"help — 显示这份帮助",
-			"info — 显示版本、配置路径等基本信息",
-			"debug — 输出调试信息（排查问题用）",
+			"info — 查看服务器、汉化和 HUD 状态",
+			"config — 打开 OR+ 设置和翻译接口",
+			"cosmetics — 打开衣橱并同步四类饰品的拥有状态（Esc 停止）",
 			"lang on|off|toggle|reload — 汉化开关 / 重载词典（热键 P）",
 			"protect on|off — 可疑方块（考古）防护开关（热键默认未绑定）",
-			"hud on|off|reset|preview|offset — 服务器 HUD 相关显示、位置与预览",
-			"streak on|off|reset|dump|offset — 每日獾提交材料清单 HUD（热键 Z）",
-			"backswag preview on|off — 背饰预览（背后挂示例箱子，用于核对贴背位置与穿模）",
+			"hud on|off|offset|reset — 火箭 HUD 显示与位置调整",
+			"streak on|off|reset|offset — 每日獾提交材料清单 HUD（热键 Z）",
+			"discord on|off|appid <id> — 可选 Discord Rich Presence（Application ID 由你自己创建）",
+			"brush on|off|scale <0-10>|pos <left|crosshair|right> — 刷子大图预览开关 / 缩放 / 位置",
 			"macro list|on|off|set — 快捷命令宏（默认 N 导航 / G 动作菜单）",
 			"interact on|off|instant|fast|smooth|sneak|learned — 音符盒方块右键交互的兼容处理",
 			"cull on|off — 隐藏被遮挡方块面的剔除优化",
 			"safe on|off — 安全模式（出问题时关掉实验性注入）",
 			"skins on|off — 玩家头像皮肤缓存修复",
 			"statue on|off — 光影下命名雕像修复（位置 + 石灰材质）",
-			"music import|tracks|list|stop|status|verify|resume — MIDI 自动写乐谱（单轨/自动多音色）",
 			"tint on|off — 主城展示方块免染色",
 			"finish on|off — 漆面（炫彩）相关显示兼容",
 			"gesture offset|scale|reset — 手势渲染的位置与缩放微调",
-			"look / watch / held / dig — 开发版诊断：观察方块/手持物/挖掘情况",
-			"tooltip on|off — 开发版：导出 tooltip 结构日志",
-			"prof — 开发版：输出渲染耗时分析",
-			"scan — 开发版：扫描背包与容器文本并入词表",
-			"blockstates clear — 开发版：清空已学习的方块外观",
 		};
 		for (String line : lines) {
 			context.getSource().sendFeedback(Component.literal(line));
 		}
+		return 1;
+	}
+
+
+	private static int brushStatus(CommandContext<FabricClientCommandSource> context) {
+		OrqolConfig config = OrqolConfig.get();
+		context.getSource().sendFeedback(Component.literal(
+			"[ORQoL] 刷子大图预览: " + (config.bigSusItem ? "开启" : "关闭")
+				+ "，缩放 " + config.bigSusItemScale + "，位置 " + config.bigSusItemPosition));
+		context.getSource().sendFeedback(Component.literal(
+			"  /orqol brush on|off|scale <0-10>|pos <left|crosshair|right>"));
+		return 1;
+	}
+
+	private static int setBrushPreview(CommandContext<FabricClientCommandSource> context, boolean enabled) {
+		OrqolConfig config = OrqolConfig.get();
+		config.bigSusItem = enabled;
+		config.save();
+		context.getSource().sendFeedback(Component.literal(
+			"[ORQoL] 刷子大图预览已" + (enabled ? "开启" : "关闭")));
+		return 1;
+	}
+
+	private static int setBrushScale(CommandContext<FabricClientCommandSource> context) {
+		double value = DoubleArgumentType.getDouble(context, "value");
+		OrqolConfig config = OrqolConfig.get();
+		config.bigSusItemScale = value;
+		config.save();
+		context.getSource().sendFeedback(Component.literal(
+			"[ORQoL] 刷子大图预览缩放设为 " + value));
+		return 1;
+	}
+
+	private static int setBrushPosition(CommandContext<FabricClientCommandSource> context) {
+		String value = StringArgumentType.getString(context, "value").toLowerCase(java.util.Locale.ROOT);
+		if (!value.equals("left") && !value.equals("crosshair") && !value.equals("right")) {
+			context.getSource().sendError(Component.literal(
+				"[ORQoL] 位置只能是 left / crosshair / right"));
+			return 0;
+		}
+		OrqolConfig config = OrqolConfig.get();
+		config.bigSusItemPosition = value;
+		config.save();
+		context.getSource().sendFeedback(Component.literal(
+			"[ORQoL] 刷子大图预览位置设为 " + value));
+		return 1;
+	}
+
+	private static int discordStatus(CommandContext<FabricClientCommandSource> context) {
+		OrqolConfig config = OrqolConfig.get();
+		String id = config.discordAppId == null ? "" : config.discordAppId.trim();
+		context.getSource().sendFeedback(Component.literal(
+			"[ORQoL] Discord Rich Presence: " + (config.discordRichPresence ? "开启" : "关闭")));
+		context.getSource().sendFeedback(Component.literal(
+			"  Application ID: " + (id.isEmpty() ? "未设置" : id)
+				+ (id.isEmpty() || com.orqol.stash.DiscordRichPresence.validAppId(id) ? "" : "（格式无效）")));
+		context.getSource().sendFeedback(Component.literal(
+			"  连接状态: " + com.orqol.stash.DiscordRichPresence.status()));
+		context.getSource().sendFeedback(Component.literal(
+			"  请在 Discord Developer Portal 自建 Application，然后 /orqol discord appid <数字ID> 与 on。"));
+		context.getSource().sendFeedback(Component.literal(
+			"  OR+ 不使用 OR Stash 的 Application ID，也不连接 orstash.com。"));
+		return 1;
+	}
+
+	private static int setDiscord(CommandContext<FabricClientCommandSource> context, boolean enabled) {
+		OrqolConfig config = OrqolConfig.get();
+		config.discordRichPresence = enabled;
+		config.save();
+		com.orqol.stash.DiscordRichPresence.tick();
+		context.getSource().sendFeedback(Component.literal(
+			"[ORQoL] Discord Rich Presence 已" + (enabled ? "开启" : "关闭")));
+		return 1;
+	}
+
+	private static int setDiscordAppId(CommandContext<FabricClientCommandSource> context) {
+		String id = StringArgumentType.getString(context, "id").trim();
+		if (!com.orqol.stash.DiscordRichPresence.validAppId(id)) {
+			context.getSource().sendError(Component.literal(
+				"[ORQoL] Application ID 应为 15–22 位数字"));
+			return 0;
+		}
+		OrqolConfig config = OrqolConfig.get();
+		config.discordAppId = id;
+		config.save();
+		com.orqol.stash.DiscordRichPresence.tick();
+		context.getSource().sendFeedback(Component.literal(
+			"[ORQoL] Discord Application ID 已保存：" + id));
 		return 1;
 	}
 
@@ -629,32 +429,18 @@ public final class OrqolCommand {
 
 	private static int langStatus(CommandContext<FabricClientCommandSource> context) {
 		OrqolConfig config = OrqolConfig.get();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 汉化: "
-			+ (config.langEnabled ? "开" : "关") + "，词典 " + com.orqol.lang.Lang.dictionarySize() + " 条"
-			+ "，记录: " + (config.langHarvest ? "开" : "关")
-			+ "（已记录 " + com.orqol.lang.Lang.harvestedCount() + " 条）"));
-		// Only advertise what this build actually registers: the release build has no dump/harvest.
-		context.getSource().sendFeedback(Component.literal(com.orqol.BuildInfo.release()
-			? "  /orqol lang on|off|reload"
-			: "  /orqol lang on|off|reload|dump|harvest on|off"));
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 汉化与聊天翻译"
+			+ (config.langEnabled ? "已开启" : "已关闭") + "，词典 " + com.orqol.lang.Lang.dictionarySize() + " 条"
+			+ "（/orqol lang on|off|toggle|reload）"));
 		return 1;
 	}
 
 	private static int setLang(CommandContext<FabricClientCommandSource> context, boolean enabled) {
-		OrqolConfig config = OrqolConfig.get();
-		config.langEnabled = enabled;
-		config.save();
+		com.orqol.lang.Lang.setEnabled(enabled);
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 汉化已" + (enabled ? "开启" : "关闭")));
 		return 1;
 	}
 
-	private static int setHarvest(CommandContext<FabricClientCommandSource> context, boolean enabled) {
-		OrqolConfig config = OrqolConfig.get();
-		config.langHarvest = enabled;
-		config.save();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 文本记录已" + (enabled ? "开启" : "关闭")));
-		return 1;
-	}
 
 	private static int langToggle(CommandContext<FabricClientCommandSource> context) {
 		com.orqol.lang.Lang.toggle();
@@ -669,14 +455,6 @@ public final class OrqolCommand {
 		return 1;
 	}
 
-	private static int dumpLang(CommandContext<FabricClientCommandSource> context) {
-		boolean ok = com.orqol.lang.Lang.dumpHarvest();
-		context.getSource().sendFeedback(Component.literal(ok
-			? "[ORQoL] 已导出 config/orqol-harvest.json（" + com.orqol.lang.Lang.harvestedCount()
-				+ " 条），把这个文件发我即可补译"
-			: "[ORQoL] 导出失败，看日志"));
-		return 1;
-	}
 
 	private static int gestureStatus(CommandContext<FabricClientCommandSource> context) {
 		OrqolConfig config = OrqolConfig.get();
@@ -752,15 +530,6 @@ public final class OrqolCommand {
 		return 1;
 	}
 
-	private static int look(CommandContext<FabricClientCommandSource> context) {
-		for (String line : com.orqol.debug.LookDebug.describe(context.getSource().getClient())) {
-			context.getSource().sendFeedback(Component.literal("[ORQoL] " + line));
-			// 聊天栏有行数上限，同时写日志，方便一次性把整份结果发回来。
-			com.orqol.OrQol.LOGGER.info("[ORQoL] look {}", line);
-		}
-		return 1;
-	}
-
 	private static int info(CommandContext<FabricClientCommandSource> context) {
 		FabricClientCommandSource source = context.getSource();
 		Minecraft minecraft = source.getClient();
@@ -771,14 +540,7 @@ public final class OrqolCommand {
 		source.sendFeedback(Component.literal("  服务器: "
 			+ (minecraft.getCurrentServer() == null ? "<单人>" : minecraft.getCurrentServer().ip)
 			+ (OrqolGate.isOriginRealms() ? " (OriginRealms 判定: 是)" : " (OriginRealms 判定: 否)")));
-		source.sendFeedback(Component.literal("  enhanced 握手: "
-			+ (OrqolNetworking.isHandshakeComplete() ? "成功" : "未完成")
-			+ ", 待补发背饰: " + OrqolNetworking.pendingCount()));
-		String unknownIds = OrqolNetworking.unknownIdSummary();
-		source.sendFeedback(Component.literal("  背饰包: 收到 " + OrqolNetworking.backItemCount() + " 个"
-			+ (unknownIds.isEmpty() ? "" : "，未识别包 id: " + unknownIds)));
-		source.sendFeedback(Component.literal("  自定义方块清单: " + OrqolBlockRegistry.count() + " 项"
-			+ "，右键" + (config.customBlockItemPass ? "交给物品" : "吞掉")));
+		source.sendFeedback(Component.literal("  汉化与聊天翻译 " + (config.translationEnabled() ? "开" : "关")));
 		source.sendFeedback(Component.literal("  HUD: " + (config.rocketHudEnabled ? "开" : "关")
 			+ ", 上移 " + config.rocketHudRowOffset + " 格, 右移 " + config.rocketHudXOffset + "px"
 			+ (config.rocketHudPreview ? ", 预览开" : "")));
@@ -808,60 +570,29 @@ public final class OrqolCommand {
 		return 1;
 	}
 
-	private static int debug(CommandContext<FabricClientCommandSource> context) {
-		FabricClientCommandSource source = context.getSource();
-		LocalPlayer player = source.getPlayer();
-		if (player == null) {
-			source.sendError(Component.literal("[ORQoL] 不在世界中"));
-			return 0;
-		}
-		ItemStack boots = player.getItemBySlot(EquipmentSlot.FEET);
-		source.sendFeedback(Component.literal("[ORQoL] 脚部物品组件: " + RocketBootsData.dump(boots)));
-		RocketBootsData.Data data = RocketBootsData.read(boots);
-		source.sendFeedback(Component.literal("[ORQoL] 解析结果: fuelTotal=" + data.fuelTotal()
-			+ " fuelRemaining=" + data.fuelRemaining()));
-		return 1;
-	}
 
 	private static int hudStatus(CommandContext<FabricClientCommandSource> context) {
 		OrqolConfig config = OrqolConfig.get();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] HUD "
 			+ (config.rocketHudEnabled ? "开启" : "关闭")
 			+ "，上移 " + config.rocketHudRowOffset + " 格，右移 " + config.rocketHudXOffset + "px"
-			+ (com.orqol.BuildInfo.release()
-				? "（/orqol hud on|off|reset）"
-				: "（/orqol hud on|off|offset <格> <像素>|reset）")));
+			+ "（/orqol hud on|off|offset <格> <像素>|reset）"));
 		return 1;
 	}
 
 	private static int chatAiStatus(CommandContext<FabricClientCommandSource> context) {
 		OrqolConfig config = OrqolConfig.get();
-		boolean hasKey = config.chatAiApiKey != null && !config.chatAiApiKey.isBlank();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 聊天 AI 翻译：" +
-			(config.chatAiEnabled ? "开启" : "关闭") +
-			"（Key " + (hasKey ? "已配置" : "未配置") + "，模型 " + config.chatAiModel + "）"));
-		return 1;
-	}
-
-	private static int setChatAi(CommandContext<FabricClientCommandSource> context, boolean enabled) {
-		// 聊天翻译是独立开关：只影响聊天，其它文本翻译不受影响。
-		OrqolConfig shared = OrqolConfig.get();
-		shared.chatAiEnabled = enabled;
-		shared.save();
-		OrqolConfig config = OrqolConfig.get();
-		config.chatAiEnabled = enabled;
-		config.save();
-		com.orqol.lingua.LinguaPort.applyEnabled(enabled);
-		com.orqol.lang.Lang.invalidateTranslationCaches();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 聊天 AI 翻译已" + (enabled ? "开启" : "关闭")));
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 翻译接口 " + config.selectedMode()
+			+ "，在线翻译" + (config.onlineTranslation() ? "已启用" : "未启用")));
 		return 1;
 	}
 
 	private static int setChatAiKey(CommandContext<FabricClientCommandSource> context) {
 		String value = StringArgumentType.getString(context, "value").trim();
 		OrqolConfig config = OrqolConfig.get();
-		config.chatAiApiKey = value;
+		synchronized (config) { config.chatAiApiKey = value; }
 		config.save();
+		com.orqol.lingua.LinguaPort.refreshChatAiSettings();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 已保存 API Key：" + mask(value)));
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 提示：命令会留在聊天记录与日志里，建议用完删掉那行历史。"));
 		return 1;
@@ -870,8 +601,19 @@ public final class OrqolCommand {
 	private static int setChatAiEndpoint(CommandContext<FabricClientCommandSource> context) {
 		String value = StringArgumentType.getString(context, "value").trim();
 		OrqolConfig config = OrqolConfig.get();
-		config.chatAiEndpoint = value;
+		if (!com.orqol.lang.TranslationApi.validUrl(value)) {
+			context.getSource().sendFeedback(Component.literal("[OR+] 请填写有效的 HTTPS 接口地址"));
+			return 0;
+		}
+		synchronized (config) {
+			if (!com.orqol.lang.TranslationApi.sameOrigin(config.chatAiEndpoint, value)) {
+				config.chatAiApiKey = "";
+				context.getSource().sendFeedback(Component.literal("[OR+] 地址已切换，请重新填写密钥"));
+			}
+			config.chatAiEndpoint = com.orqol.lang.TranslationApi.normalize(value);
+		}
 		config.save();
+		com.orqol.lingua.LinguaPort.refreshChatAiSettings();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 聊天 AI 端点：" + value));
 		return 1;
 	}
@@ -879,8 +621,9 @@ public final class OrqolCommand {
 	private static int setChatAiModel(CommandContext<FabricClientCommandSource> context) {
 		String value = StringArgumentType.getString(context, "value").trim();
 		OrqolConfig config = OrqolConfig.get();
-		config.chatAiModel = value;
+		synchronized (config) { config.chatAiModel = value; }
 		config.save();
+		com.orqol.lingua.LinguaPort.refreshChatAiSettings();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 聊天 AI 模型：" + value));
 		return 1;
 	}
@@ -928,7 +671,7 @@ public final class OrqolCommand {
 			+ (config.streakHudEnabled ? "开启" : "关闭")
 			+ "，位置 " + (config.streakHudX < 0 ? "自动右上角" : config.streakHudX + "," + config.streakHudY)
 			+ "，已记录 " + count + " 项"
-			+ "（/orqol streak on|off|offset <x> <y>|reset|dump）"));
+			+ "（/orqol streak on|off|offset <x> <y>|reset）"));
 		return 1;
 	}
 
@@ -974,32 +717,6 @@ public final class OrqolCommand {
 		config.streakHudY = 6;
 		config.save();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 提交清单位置已重置为右上角"));
-		return 1;
-	}
-
-	private static int dumpStreak(CommandContext<FabricClientCommandSource> context) {
-		com.orqol.client.StreakTasks.dump(Minecraft.getInstance());
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 已把提交界面内容写入日志"));
-		return 1;
-	}
-
-	private static int setPreview(CommandContext<FabricClientCommandSource> context, boolean enabled) {
-		OrqolConfig config = OrqolConfig.get();
-		config.rocketHudPreview = enabled;
-		config.save();
-		context.getSource().sendFeedback(Component.literal(enabled
-			? "[ORQoL] 预览已开启：即使没穿火箭靴也会画一行示例格子（40/60 = 7 满 1 半 2 空）"
-			: "[ORQoL] 预览已关闭"));
-		return 1;
-	}
-
-	private static int setBackSwagPreview(CommandContext<FabricClientCommandSource> context, boolean enabled) {
-		OrqolConfig config = OrqolConfig.get();
-		config.backSwagPreview = enabled;
-		config.save();
-		context.getSource().sendFeedback(Component.literal(enabled
-			? "[ORQoL] 背饰预览已开启：会往自己背后挂一个箱子，按 F5 看第三人称是否贴合（/orqol backswag preview off 关闭）"
-			: "[ORQoL] 背饰预览已关闭"));
 		return 1;
 	}
 
@@ -1072,6 +789,7 @@ public final class OrqolCommand {
 		OrqolConfig config = OrqolConfig.get();
 		config.safeMode = on;
 		config.save();
+		com.orqol.lang.Lang.refreshTranslationState();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 安全模式已"
 			+ (on ? "开启：翻译/提示扫描/方块预测/剔除/交互/头像层全部停用" : "关闭：恢复正常")
 			+ "（立即生效）"));
@@ -1169,156 +887,6 @@ public final class OrqolCommand {
 		return 1;
 	}
 
-	private static int clearBlockStates(CommandContext<FabricClientCommandSource> context) {
-		int before = com.orqol.client.CustomBlockItemPredictor.size();
-		com.orqol.client.CustomBlockItemPredictor.clear();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 已清空 " + before + " 条已学习的方块外观"));
-		return 1;
-	}
-
-	private static int held(CommandContext<FabricClientCommandSource> context) {
-		FabricClientCommandSource source = context.getSource();
-		LocalPlayer player = source.getPlayer();
-		if (player == null) {
-			source.sendError(Component.literal("[ORQoL] 不在世界中"));
-			return 0;
-		}
-		ItemStack main = player.getMainHandItem();
-		ItemStack off = player.getOffhandItem();
-		source.sendFeedback(Component.literal("[ORQoL] 主手: " + RocketBootsData.describe(main)));
-		source.sendFeedback(Component.literal("  组件: " + RocketBootsData.dump(main)));
-		if (!off.isEmpty()) {
-			source.sendFeedback(Component.literal("[ORQoL] 副手: " + RocketBootsData.describe(off)));
-			source.sendFeedback(Component.literal("  组件: " + RocketBootsData.dump(off)));
-		}
-		return 1;
-	}
-
-	/**
-	 * Explains why the block under the crosshair refuses to break.
-	 *
-	 * <p>Prints the block state, the Origin Realms block it maps to, and every client side gate that
-	 * can stop a dig: the archaeology guard, the custom block break deferral, and the destroy progress
-	 * cap. A block that "cannot be broken" is one of those, or a server side tool requirement - this
-	 * command tells which.
-	 */
-	private static int dig(CommandContext<FabricClientCommandSource> context) {
-		FabricClientCommandSource source = context.getSource();
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft.level == null || minecraft.player == null) {
-			source.sendFeedback(Component.literal("[ORQoL] 不在世界中"));
-			return 0;
-		}
-		if (!(minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)) {
-			source.sendFeedback(Component.literal("[ORQoL] 准星没对着方块"));
-			return 0;
-		}
-		net.minecraft.core.BlockPos pos = hit.getBlockPos();
-		net.minecraft.world.level.block.state.BlockState state = minecraft.level.getBlockState(pos);
-		source.sendFeedback(Component.literal("[ORQoL] 目标 " + pos.toShortString() + "  " + state));
-		source.sendFeedback(Component.literal("  方块: "
-			+ net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock())));
-		java.util.Optional<OrqolBlockRegistry.CustomBlock> custom = OrqolBlockRegistry.find(state);
-		custom.ifPresent(block -> source.sendFeedback(Component.literal(
-			"  起源领域方块: " + block.name() + (block.intractable() ? " (可交互)" : ""))));
-		if (state.getBlock() instanceof net.minecraft.world.level.block.NoteBlock) {
-			source.sendFeedback(Component.literal("  音符盒: instrument="
-				+ state.getValue(net.minecraft.world.level.block.NoteBlock.INSTRUMENT)
-				+ " note=" + state.getValue(net.minecraft.world.level.block.NoteBlock.NOTE)
-				+ " powered=" + state.getValue(net.minecraft.world.level.block.NoteBlock.POWERED)));
-		}
-		float progress = state.getDestroyProgress(minecraft.player, minecraft.level, pos);
-		source.sendFeedback(Component.literal("  破坏进度/刻: " + progress
-			+ "  (自定义方块会被限到 0.04)"));
-		source.sendFeedback(Component.literal("  考古保护会拦截="
-			+ com.orqol.client.SuspiciousBlockGuard.shouldBlock(minecraft, pos)
-			+ "   潜行可强制，/orqol protect off 可关闭"));
-		source.sendFeedback(Component.literal("  自定义方块延迟破坏="
-			+ com.orqol.client.BreakFlickerFilter.deferBreak(minecraft, pos)));
-		source.sendFeedback(Component.literal("  手持: "
-			+ RocketBootsData.describe(minecraft.player.getMainHandItem())));
-		return 1;
-	}
-
-	private static int watch(CommandContext<FabricClientCommandSource> context) {
-		com.orqol.client.BreakFlickerFilter.startWatch();
-		context.getSource().sendFeedback(Component.literal(
-			"[ORQoL] 开始记录身边 8 格的方块变化 20 秒（写到 logs/latest.log）"));
-		context.getSource().sendFeedback(Component.literal(
-			"  现在去破坏那个会闪的自定义方块，然后把 latest.log 里带 [ORQoL] block update 的行发我"));
-		return 1;
-	}
-
-	/** Dumps how each tooltip line of the held item is built (plain text, translation key, siblings). */
-	private static int tooltip(CommandContext<FabricClientCommandSource> context) {
-		FabricClientCommandSource source = context.getSource();
-		LocalPlayer player = source.getPlayer();
-		net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-		if (player == null || minecraft.level == null) {
-			source.sendError(Component.literal("[ORQoL] 不在世界中"));
-			return 0;
-		}
-		ItemStack held = player.getMainHandItem();
-		source.sendFeedback(Component.literal("[ORQoL] 主手 " + RocketBootsData.describe(held) + " 的 tooltip:"));
-		java.util.List<net.minecraft.network.chat.Component> lines = held.getTooltipLines(
-			net.minecraft.world.item.Item.TooltipContext.of(minecraft.level), player,
-			net.minecraft.world.item.TooltipFlag.NORMAL);
-		int index = 0;
-		for (net.minecraft.network.chat.Component line : lines) {
-			source.sendFeedback(Component.literal("  [" + index++ + "] " + describeLine(line, 0)));
-		}
-		// Same tooltip again with translation switched off: the raw server lines plus the verdict for
-		// every adjacent pair. Both go to the log, so a stuck sentence can be diagnosed from the file.
-		java.util.List<net.minecraft.network.chat.Component> raw;
-		com.orqol.lang.Lang.setRawMode(true);
-		try {
-			raw = held.getTooltipLines(net.minecraft.world.item.Item.TooltipContext.of(minecraft.level),
-				player, net.minecraft.world.item.TooltipFlag.NORMAL);
-		} finally {
-			com.orqol.lang.Lang.setRawMode(false);
-		}
-		source.sendFeedback(Component.literal("[ORQoL] 原文 " + raw.size() + " 行，译文 " + lines.size() + " 行："));
-		index = 0;
-		for (net.minecraft.network.chat.Component line : raw) {
-			source.sendFeedback(Component.literal("  raw[" + index++ + "] " + describeLine(line, 0)));
-		}
-		for (int i = 0; i + 1 < raw.size(); i++) {
-			source.sendFeedback(Component.literal("  合并判断 [" + i + "]+[" + (i + 1) + "] "
-				+ com.orqol.lang.Lang.pairDecision(raw, i)));
-		}
-		return 1;
-	}
-
-	private static String describeLine(net.minecraft.network.chat.Component line, int depth) {
-		StringBuilder builder = new StringBuilder();
-		String kind = line.getContents().getClass().getSimpleName();
-		if (kind.isEmpty()) {
-			kind = "Text";
-		}
-		builder.append(kind).append(" \"")
-			.append(line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents key
-				? key.getKey()
-				: line.getString())
-			.append("\"");
-		if (!line.getSiblings().isEmpty()) {
-			for (net.minecraft.network.chat.Component child : line.getSiblings()) {
-				builder.append(" + ");
-				if (depth < 3) {
-					builder.append(describeLine(child, depth + 1));
-				} else {
-					builder.append('"').append(child.getString()).append('"');
-				}
-			}
-		}
-		return builder.toString();
-	}
-
-	private static int setUiDebug(CommandContext<FabricClientCommandSource> context, boolean enabled) {
-		com.orqol.lang.Lang.setScreenProbe(enabled);
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 界面文本诊断已"
-			+ (enabled ? "开启（每一行绘制都会写入日志，看完记得关闭）" : "关闭")));
-		return 1;
-	}
 
 	private static int setSneak(CommandContext<FabricClientCommandSource> context, boolean sneak) {
 		OrqolConfig config = OrqolConfig.get();
