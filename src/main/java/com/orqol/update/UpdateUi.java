@@ -1,4 +1,4 @@
-package plus;
+package com.orqol.update;
 
 import java.util.List;
 import java.util.Locale;

@@ -1,4 +1,4 @@
-package plus;
+package com.orqol.update;
 
 import com.google.gson.JsonParser;
 import java.net.URI;
@@ -18,7 +18,7 @@ final class ReleaseNotes {
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(4500);
                 conn.setReadTimeout(5000);
-                conn.setRequestProperty("User-Agent", "OriginRealmsPlus/1.1");
+                conn.setRequestProperty("User-Agent", "ORPlus/10.2");
                 try {
                     if (conn.getResponseCode() != 200) continue;
                     try (var in = conn.getInputStream()) {

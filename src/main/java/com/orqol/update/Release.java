@@ -1,4 +1,4 @@
-package plus;
+package com.orqol.update;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -18,7 +18,7 @@ record Release(String version, int size, String digest) {
             || !f[3].matches("[1-9][0-9]{0,7}") || !f[4].matches("[a-f0-9]{64}")) throw new IOException("Format");
         int size = Integer.parseInt(f[3]);
         if (size > LIMIT) throw new IOException("Oversize");
-        try (InputStream in = Release.class.getResourceAsStream("/release-public.txt")) {
+        try (InputStream in = Release.class.getResourceAsStream("release-public.txt")) {
             byte[] key = Base64.getDecoder().decode(new String(in.readAllBytes(),StandardCharsets.US_ASCII).trim());
             Signature sig = Signature.getInstance("SHA256withECDSA");
             sig.initVerify(KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(key)));
@@ -27,9 +27,10 @@ record Release(String version, int size, String digest) {
         }
         return new Release(f[2], size, f[4]);
     }
-    boolean newerThan(Release other) {
+    boolean newerThan(Release other) { return isNewerThan(other.version()); }
+    boolean isNewerThan(String other) {
         return Runtime.Version.parse(version.replaceFirst("(\\.0)+$","")).compareTo(
-            Runtime.Version.parse(other.version.replaceFirst("(\\.0)+$",""))) > 0;
+            Runtime.Version.parse(other.replaceFirst("(\\.0)+$",""))) > 0;
     }
     void check(byte[] jar) throws Exception {
         if (jar.length != size || !HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(jar)).equals(digest))
@@ -50,8 +51,13 @@ record Release(String version, int size, String digest) {
         }
         if (!release || !metadata) throw new IOException("Wrong artifact");
     }
-    void check(Path file) throws Exception {
+    void check(Path file) throws Exception { checkedBytes(file); }
+    byte[] checkedBytes(Path file) throws Exception {
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file)!=size) throw new IOException("Missing file");
-        try (var in=Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS)) {check(in.readNBytes(size+1));}
+        try (var in=Files.newInputStream(file,LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = in.readNBytes(size+1);
+            check(bytes);
+            return bytes;
+        }
     }
 }

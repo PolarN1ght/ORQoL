@@ -17,7 +17,7 @@ tasks.withType(JavaCompile).configureEach {
 }
 processResources {
     inputs.property 'version', project.version
-    filesMatching('fabric.mod.json') { expand version: project.version }
+    filesMatching('fabric.mod.json') { filter { line -> line.replace('${version}', project.version.toString()) } }
 }
 tasks.named('test') { enabled = false }
 ['Logic','Blocks','BootsData','Lang','Overlay','Protocol','BeyondSettings','stash.Stash'].each { suite ->
