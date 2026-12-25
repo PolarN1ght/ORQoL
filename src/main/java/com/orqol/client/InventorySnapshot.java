@@ -1,6 +1,7 @@
 package com.orqol.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Arrays;
@@ -44,7 +45,11 @@ public final class InventorySnapshot {
 		if (minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
 			return;
 		}
-		var inventory = minecraft.player.getInventory();
+		capture(minecraft.player.getInventory());
+	}
+
+	/** 进入服务器菜单之前或上架收尾时调用，调用方先确认没有服务器菜单。 */
+	public static void capture(Container inventory) {
 		for (int i = 0; i < 36; i++) {
 			ItemStack live = inventory.getItem(i);
 			if (!ItemStack.matches(STACKS[i], live)) {
@@ -65,13 +70,5 @@ public final class InventorySnapshot {
 	public static boolean live(Minecraft minecraft) {
 		return minecraft != null && minecraft.player != null
 			&& minecraft.player.containerMenu == minecraft.player.inventoryMenu;
-	}
-
-	/** 优先真实背包，服务器 GUI 还没关干净时退回快照。 */
-	public static ItemStack item(Minecraft minecraft, int index) {
-		if (live(minecraft)) {
-			return minecraft.player.getInventory().getItem(index);
-		}
-		return get(index);
 	}
 }

@@ -1,7 +1,10 @@
 package com.orqol.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.orqol.OrQol;
+import com.orqol.client.AuctionQuickList;
+import com.orqol.config.OrqolConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -22,7 +25,7 @@ public final class NavigatorBarWidget extends AbstractWidget {
 
 	public NavigatorBarWidget() {
 		super(0, 0, NavigatorButtons.BAR_WIDTH, NavigatorButtons.BAR_HEIGHT,
-			Component.literal("Origin Realms 导航栏（12 按钮）"));
+			Component.literal(MenuText.tr("Origin Realms 导航栏（12 按钮）")));
 	}
 
 	@Override
@@ -43,9 +46,9 @@ public final class NavigatorBarWidget extends AbstractWidget {
 	private void showTooltip(GuiGraphicsExtractor graphics, NavigatorButtons.Slot hovered,
 			int mouseX, int mouseY) {
 		List<Component> lines = new ArrayList<>();
-		lines.add(Component.literal(hovered.title()).withColor(0xFFFFFFFF));
-		for (String detail : hovered.details()) {
-			lines.add(Component.literal(detail).withColor(0xFFA0A0A0));
+		lines.add(Component.literal(MenuText.tr(hovered.title())).withColor(0xFFFFFFFF));
+		for (String detail : hovered.details(OrqolConfig.get().auctionQuickList)) {
+			lines.add(Component.literal(MenuText.tr(detail)).withColor(0xFFA0A0A0));
 		}
 		graphics.setTooltipForNextFrame(Minecraft.getInstance().font, lines, Optional.empty(),
 			mouseX, mouseY);
@@ -62,8 +65,10 @@ public final class NavigatorBarWidget extends AbstractWidget {
 			return false;
 		}
 
-		NavigatorButtons.Action action =
-			NavigatorButtons.clickAction(event.button(), slot, event.hasShiftDown());
+		boolean modified = event.hasShiftDown() || (slot == NavigatorButtons.Slot.AUCTION
+			&& MouseButtons.isRight(event.button()) && sneakKeyHeld());
+		NavigatorButtons.Action action = NavigatorButtons.clickAction(event.button(), slot, modified,
+			OrqolConfig.get().auctionQuickList);
 		if (action == null) {
 			return false;
 		}
@@ -76,8 +81,21 @@ public final class NavigatorBarWidget extends AbstractWidget {
 		return true;
 	}
 
+	// 打开背包后游戏会释放移动按键，改绑的潜行键需要读取实际按下状态。
+	private static boolean sneakKeyHeld() {
+		var binding = Minecraft.getInstance().options.keyShift;
+		if (binding.isUnbound()) return false;
+		var key = InputConstants.getKey(binding.saveString());
+		return key.getType() == InputConstants.Type.KEYBOARD && key.getValue() >= 0
+			&& InputConstants.isKeyDown(key.getValue());
+	}
+
 	private void run(NavigatorButtons.Action action) {
 		Minecraft minecraft = Minecraft.getInstance();
+		if (action.kind() == NavigatorButtons.Kind.OPEN_QUICK_LIST) {
+			AuctionQuickList.requestFromInventory(minecraft);
+			return;
+		}
 		if (action.kind() == NavigatorButtons.Kind.OPEN_CATALOG_SEARCH) {
 			openSearch(minecraft, InventorySearchScreen.Mode.CATALOG);
 			return;

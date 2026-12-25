@@ -1,6 +1,7 @@
 package com.orqol.mixin;
 
 import com.orqol.config.OrqolConfig;
+import com.orqol.net.OrState;
 import com.orqol.api.OrqolCullBox;
 import com.orqol.render.ItemBackfaceCulling;
 import com.orqol.render.finish.ExternalShaderPipeline;
@@ -25,7 +26,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * 主城无损优化 C：Interaction 没有可见内容（注册的是 NoopRenderer，什么也不画），但原版仍会
@@ -136,10 +136,19 @@ public abstract class LevelExtractorNoopSkipMixin {
 		return entity.hasIndirectPassenger(player);
 	}
 
-	@Inject(method = "isEntityVisible(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDDFJ)Z",
-		at = @At("HEAD"), cancellable = true)
-	private void orqol$skipNoopEntities(Entity entity, Frustum frustum, double camX, double camY, double camZ,
-			float partialTick, long visibleMillis, CallbackInfoReturnable<Boolean> cir) {
+	// Only the world scan needs this filter. Preserve vanilla and other mods' visibility
+	// checks for candidates without allocating a cancellable callback for every entity.
+	@Redirect(method = "extractVisibleEntities(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/renderer/state/level/LevelRenderState;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/extract/LevelExtractor;isEntityVisible(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDDFJ)Z"),
+		require = 0)
+	private boolean orqol$visibleInScan(LevelExtractor extractor, Entity entity, Frustum frustum,
+			double camX, double camY, double camZ, float partialTick, long visibleMillis) {
+		return !orqol$skipNoopEntities(entity, frustum, camX, camY, camZ)
+			&& extractor.isEntityVisible(entity, frustum, camX, camY, camZ, partialTick, visibleMillis);
+	}
+
+	@Unique
+	private static boolean orqol$skipNoopEntities(Entity entity, Frustum frustum, double camX, double camY, double camZ) {
 		OrqolConfig config = OrqolConfig.get();
 		if (orqol$clusterScan) {
 			AABB box = entity instanceof OrqolCullBox holder ? holder.orqol$cullingBox() : null;
@@ -166,17 +175,20 @@ public abstract class LevelExtractorNoopSkipMixin {
 				com.orqol.render.ItemBackfaceCulling.statClusterChecks++;
 				if (visible == 2) {
 					com.orqol.render.ItemBackfaceCulling.statClusterHidden++;
-					cir.setReturnValue(false);
-					return;
+					return true;
 				}
 			}
 		}
 		if (config.mainCityLosslessOptimization && config.losslessNoopSkip && entity instanceof Interaction) {
-			cir.setReturnValue(false);
-			return;
+			return true;
 		}
-		if (orqol$hiZScan && orqol$hiZHidden.contains(entity.getId())) {
-			cir.setReturnValue(false);
+		// EntityRenderer would reject it at the same coordinates. Keep the passenger
+		// exception and let custom display subclasses use their own renderer.
+		if (entity.getClass() == Display.ItemDisplay.class && config.mainCityLosslessOptimization
+			&& config.losslessCulling && OrState.inOriginIsles()
+			&& !entity.shouldRender(camX, camY, camZ) && !entity.isVehicle()) {
+			return true;
 		}
+		return orqol$hiZScan && orqol$hiZHidden.contains(entity.getId());
 	}
 }

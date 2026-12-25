@@ -60,7 +60,7 @@ public final class BeyondConnectRenderer {
 			drawThrobber(graphics, layout.throbber());
 		}
 		long now = Util.getMillis();
-		drawTip(graphics, layout.tips(), selectTip(seed, now), 2);
+		drawTip(graphics, layout.tips(), MenuText.tr(selectTip(seed, now)), 2);
 	}
 
 	public static void renderDisconnected(GuiGraphicsExtractor graphics, int width, int height,
@@ -73,7 +73,7 @@ public final class BeyondConnectRenderer {
 		Font font = net.minecraft.client.Minecraft.getInstance().font;
 		int centerX = box.x() + box.width() / 2;
 		int y = box.y() + TEXT_TOP_INSET;
-		Component title = Component.literal("连接失败")
+		Component title = Component.literal(MenuText.tr("连接失败"))
 			.withStyle(style -> style.withColor(net.minecraft.ChatFormatting.RED).withBold(true));
 		for (FormattedCharSequence line : font.split(title, box.width())) {
 			drawCenteredLine(graphics, font, line, centerX, y, 0xFFFFFFFF, true);

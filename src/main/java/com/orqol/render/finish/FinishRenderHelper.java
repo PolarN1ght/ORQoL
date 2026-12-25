@@ -28,6 +28,7 @@ import org.joml.Vector3fc;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -50,6 +51,16 @@ public final class FinishRenderHelper {
 
 	private static int failures;
 	private static boolean facePathLogged;
+
+	// Only the remapped geometry is stable. resolveView still updates the texture
+	// for each camera, animation and frame before we consult this cache.
+	private static final int MAX_REMAPPED_QUADS = 8192;
+	private static final Map<BakedQuad, RemappedQuad> REMAPPED = new IdentityHashMap<>();
+	private record RemappedQuad(FinishTextureCache.AtlasSample sample, FinishFace face, BakedQuad quad) {}
+
+	static void clearRemappedQuads() {
+		REMAPPED.clear();
+	}
 
 	private FinishRenderHelper() {
 	}
@@ -111,6 +122,8 @@ public final class FinishRenderHelper {
 			return null;
 		}
 		List<PendingLayer> pending = new ArrayList<>();
+		FinishFace.Scratch faceScratch = null;
+		FinishView.Scratch viewScratch = null;
 		boolean perspective = RenderSystem.getProjectionType() == ProjectionType.PERSPECTIVE;
 		for (int i = 0; i < activeLayers; i++) {
 			LayerRenderState layer = layers[i];
@@ -179,16 +192,18 @@ public final class FinishRenderHelper {
 						layerViewMatrix = new Matrix4f(layerModelView).mul(layerPose.pose());
 					}
 					baked = new ArrayList<>(quadsInGroup.size());
+					if (faceScratch == null) faceScratch = new FinishFace.Scratch();
+					if (viewPath && viewScratch == null) viewScratch = new FinishView.Scratch();
 					int faceCount = 0;
 					for (BakedQuad quad : quadsInGroup) {
-						FinishFace face = FinishFace.from(quad);
+						FinishFace face = FinishFace.from(quad, faceScratch);
 						FinishTextureCache.AtlasSample faceSample = null;
 						if (face != null) {
 							if (viewPath) {
 								Vector3f normal = layerPose.transformNormal(
-									quad.direction().getUnitVec3f(), new Vector3f());
+									quad.direction().getUnitVec3f(), viewScratch.normal);
 								FinishView view = FinishView.from(quad, layerViewMatrix, layerModelView,
-									viewProjection, normal);
+									viewProjection, normal, viewScratch);
 								if (view != null) {
 									faceSample = FinishTextureCache.INSTANCE.resolveView(
 										group.sprite(), finishId, face, view);
@@ -201,7 +216,7 @@ public final class FinishRenderHelper {
 							}
 						}
 						if (faceSample != null) {
-							baked.add(rewriteQuadUvToAtlas(quad, faceSample, face));
+							baked.add(remapFace(quad, faceSample, face));
 							faceCount++;
 						} else {
 							// 面数据退化或图集已满：保留整张贴图的旧近似，至少仍能正常显示。
@@ -316,6 +331,20 @@ public final class FinishRenderHelper {
 
 	private static BakedQuad rewriteQuadUvToAtlas(BakedQuad quad, FinishTextureCache.AtlasSample sample) {
 		return rewriteQuadUvToAtlas(quad, sample, null);
+	}
+
+	static BakedQuad remapFace(BakedQuad source, FinishTextureCache.AtlasSample sample, FinishFace face) {
+		if (!RenderSystem.isOnRenderThread() || !OrqolConfig.get().mainCityLosslessOptimization) {
+			return rewriteQuadUvToAtlas(source, sample, face);
+		}
+		RemappedQuad cached = REMAPPED.get(source);
+		if (cached != null && cached.sample == sample && cached.face.equals(face)) {
+			return cached.quad;
+		}
+		BakedQuad result = rewriteQuadUvToAtlas(source, sample, face);
+		if (cached == null && REMAPPED.size() >= MAX_REMAPPED_QUADS) REMAPPED.clear();
+		REMAPPED.put(source, new RemappedQuad(sample, face, result));
+		return result;
 	}
 
 	/**

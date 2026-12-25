@@ -79,7 +79,7 @@ public final class InventorySearchScreen extends Screen {
 	private int selected;
 
 	public InventorySearchScreen(Screen parent, Mode mode) {
-		super(Component.literal(mode.title()));
+		super(Component.literal(MenuText.tr(mode.title())));
 		this.parent = parent;
 		this.mode = mode;
 	}
@@ -98,7 +98,7 @@ public final class InventorySearchScreen extends Screen {
 			NavigatorButtons.top(bookY, height), height);
 		String previous = input == null ? "" : input.getValue();
 		this.input = new EditBox(this.font, layout.fieldX() + 2, layout.fieldY() + 2,
-			layout.fieldWidth() - 4, 10, Component.literal(this.mode.title()));
+			layout.fieldWidth() - 4, 10, Component.literal(MenuText.tr(this.mode.title())));
 		this.input.setBordered(false);
 		this.input.setMaxLength(mode == Mode.CATALOG ? 80 : 256);
 		this.input.setTextColor(0xFFE0E0E0);
@@ -177,7 +177,7 @@ public final class InventorySearchScreen extends Screen {
 		graphics.fill(fieldX + 1, fieldY + 1, fieldX + fieldWidth - 1,
 			fieldY + fieldHeight - 1, 0xFF000000);
 		if (this.input.getValue().isEmpty()) {
-			graphics.text(this.font, this.mode.hint(), fieldX + 3, fieldY + 3,
+			graphics.text(this.font, MenuText.tr(this.mode.hint()), fieldX + 3, fieldY + 3,
 				0xFF999999, false);
 		}
 		String tip = status != null ? status : mode.searchTip() != null ? mode.searchTip() : "输入玩家名后按回车查看资料";

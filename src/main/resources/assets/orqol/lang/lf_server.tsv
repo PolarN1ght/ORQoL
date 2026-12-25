@@ -1100,13 +1100,13 @@ a completed artifact	a 已完成神器	community
 a donation!	一份捐赠！	community
 a fight to remember! of course, there were many memorable fights in our time...	一场值得铭记的战斗！当然，在我们的时代有许多值得铭记的战斗……	community
 a fresh coat	焕然一新	community
-a gesture	一个手势	community
+a gesture	一个动作	community
 a meeting of	一次会议	community
 a moment when shot	射击瞬间	community
 a painting"	a 画"	community
 a pet strider	a 宠物炽足兽	community
 a planter box	种植箱	community
-a rascal	一个流氓	community
+a rascal	一只淘气鬼	community
 a redstone	红石	community
 a ruby deposit	红宝石矿脉	community
 a ruby {{0}}	一颗红宝石 {{0}}	community
@@ -1313,7 +1313,7 @@ ask for them!	向他们索要！	community
 aspect	方位	community
 assemble # artifacts using	使用以下物品组装#个神器	community
 assemble 150 artifacts using	使用以下物品组装150个神器	community
-assemble 25 artifacts using	使用考古台中的碎片	community
+assemble 25 artifacts using	用碎片组装 25 件神器	community
 assemble 75 artifacts using	使用以下物品组装75个神器	community
 assemble artifact fragments into	将神器碎片组装成	community
 assembles fragments	组装碎片	community
@@ -1396,7 +1396,7 @@ badger task exclusive	獾任务专属	community
 badger's forest	獾的森林	community
 badges	徽章	community
 badlands	恶地	community
-badlands and defeat the marauder	荒地并击败掠夺者	community
+badlands and defeat the marauder	荒地并击败 Marauder	community
 bag o' soil	一袋泥土	community
 bahadamus	巴哈达姆斯	community
 baked goods	烘焙食品	community
@@ -1500,7 +1500,7 @@ bigger if needed	需要时更大	community
 billboard	广告牌	community
 binding	绑定	community
 binding curse	绑定诅咒	community
-binoculars gesture	双筒望远镜手势	community
+binoculars gesture	双筒望远镜动作	community
 birch	白桦木	community
 birch beam	白桦木梁	community
 birch leaf	白桦树叶	community
@@ -1538,12 +1538,12 @@ blighted bone	枯萎之骨	community
 blighted shroom	枯萎蘑菇	community
 blighted shroomlight	腐化菌光体	community
 blindcat	盲猫	community
-blitz	闪电	community
+blitz	闪电兽	community
 blitz bow skin	闪击弓皮肤	community
 blitz rod	闪电棒	community
 blitz spawner	闪电生成器	community
 blizzard call	暴雪召唤	community
-blizzard call gesture	暴风雪召唤手势	community
+blizzard call gesture	暴风雪召唤动作	community
 blizzard hat	暴雪帽	community
 blizzard staff	暴雪法杖	community
 blizzard wings	暴风雪之翼	community
@@ -1644,7 +1644,7 @@ brown terracotta shingles	棕色陶瓦瓦片	community
 brown toadstool hat	棕色毒蘑菇帽	community
 brown/red/sugar	棕色/红色/糖	community
 browse your hats, back swags,	浏览你的帽子、背部装饰，	community
-brushing gesture	刷拭手势	community
+brushing gesture	刷拭动作	community
 brushing suspicious sand or	刷可疑的沙子或	community
 brute helmet	蛮力头盔	community
 bubble lovely kitty beanie finish token	泡泡可爱猫咪毛线帽完成令牌	community
@@ -1675,7 +1675,7 @@ bunny beanie	兔耳帽	community
 bunny ears	兔耳	community
 bunny headband	兔耳发箍	community
 bunny headband bowless	兔耳发箍 无蝴蝶结	community
-bunny hop gesture	兔子跳手势	community
+bunny hop gesture	兔子跳动作	community
 burger cap	汉堡帽	community
 burger signage	汉堡招牌	community
 burn it with fire!	用火烧掉它！	community
@@ -1958,14 +1958,14 @@ closed	已关闭	community
 closed book	合上的书	community
 closed for	已关闭	community
 closed wooden crate	已关闭的木制补给箱	community
-cloud hover gesture	云悬停手势	community
+cloud hover gesture	云悬停动作	community
 cloud wings	云翼	community
 clov/moss/shelff	三叶草/苔藓/架子	community
 clover	三叶草	community
 clover deity crown	三叶草神冠	community
 clover deity crown (crownless)	三叶草神冠（无冠）	community
 clover deity crown (hornless)	三叶草神冠（无角）	community
-clown car gesture	小丑车手势	community
+clown car gesture	小丑车动作	community
 clown hat	小丑帽	community
 club	公会	community
 club xd	俱乐部 xd	community
@@ -2049,7 +2049,7 @@ control panel	控制面板	community
 cooked frog leg	熟蛙腿	community
 cooked meats	熟肉	community
 cooked turkey	熟火鸡	community
-cooking gesture	烹饪手势	community
+cooking gesture	烹饪动作	community
 cool cool homes	酷炫家园	community
 cooper	库珀	community
 cooper's	库珀的	community
@@ -2161,7 +2161,7 @@ cuckoo clock	布谷鸟钟	community
 culling off	剔除关闭	community
 culling on	剔除开启	community
 curated by	由以下人员策划	community
-current rank:	当前分辨率等级:	community
+current rank:	current rank:	community
 current streak score:	当前连胜分数：	community
 current streak score: 0	当前连胜得分：0	community
 currently online	当前在线	community
@@ -2218,10 +2218,10 @@ dealt to all targets	对所有目标造成	community
 debug cullboxes off	调试剔除框关闭	community
 debug cullboxes on	调试剔除框开启	community
 december 04, 2023 (02:09 pm)	2023年12月4日 (下午02:09)	community
-december 05, 2025	05年2025月#日	community
+december 05, 2025	2025年12月5日	community
 december 23, 2025	2025年12月23日	community
-december 26, 2025	26年2025月#日	community
-december 29, 2025	29年2025月#日	community
+december 26, 2025	2025年12月26日	community
+december 29, 2025	2025年12月29日	community
 decrepit stones	破败之石	community
 dee doo, vroom	嘟嘟，轰隆	community
 deep dark	深暗之域	community
@@ -2233,9 +2233,9 @@ deepslate {{0}}	深板岩 {{0}}	community
 deer mount	鹿坐骑	community
 defeat a blaze and collect a	击败烈焰人并收集一个	community
 defeat it	击败它	community
-defeat the marauder within #	在#秒内击败掠夺者	community
-defeat the marauder within 90	在90秒内击败掠夺者	community
-defeat the marauder without	击败掠夺者而不	community
+defeat the marauder within #	在#秒内击败 Marauder	community
+defeat the marauder within 90	在90秒内击败 Marauder	community
+defeat the marauder without	击败 Marauder 而不	community
 delete	删除	community
 deliver box	运送箱	community
 demon horns	恶魔角	community
@@ -2298,7 +2298,7 @@ display plaque	展示牌	community
 divine dew	神圣甘露	community
 dm for pricing	私信询价	community
 do /pay	请执行 /pay	community
-do any gesture	做任何手势	community
+do any gesture	做任何动作	community
 do i give you	我给你吗	community
 do not sit then leave this chair	不要坐下后离开这把椅子	community
 do not take my stuff	不要拿我的东西	community
@@ -2375,8 +2375,8 @@ dungeon cage	地牢笼子	community
 dusty sherd	尘土陶片	community
 dynamite	炸药	community
 each copy of og	每份og	community
-each cosmetic from this crate has a #% chance to come with a finish!	这个补给箱中的每个装饰品都有#%的概率附带一个成品！	community
-each cosmetic from this crate has a 0.55% chance to come with a finish!	这个补给箱中的每个装饰品都有0.55%的概率附带一个成品！	community
+each cosmetic from this crate has a #% chance to come with a finish!	此宝箱中的每件饰品都有 #% 的概率自带炫彩！	community
+each cosmetic from this crate has a 0.55% chance to come with a finish!	此宝箱中的每件饰品都有 0.55% 的概率自带炫彩！	community
 each cosmetic in this bundle has a #% chance to come with a finish!	此礼包中的每件装饰品都有#%的概率附带特殊外观效果！	community
 each cosmetic in this bundle has a 2% chance to come with a finish!	此礼包中的每件装饰品都有2%的概率附带特殊外观效果！	community
 each cosmetic {{0}} this crate has a 0.55% chance to come {{1}} a finish!	每个外观 {{0}} 本补给箱有 0.55% 的几率附带 {{1}} 炫彩！	community
@@ -2417,8 +2417,8 @@ elephant inflatable	充气大象	community
 elevator-#	电梯-#	community
 elevator-2	电梯-2	community
 elf's message	精灵的消息	community
-elite	精英	community
-elite rank	ELITE 等级	community
+elite	elite	community
+elite rank	elite rank	community
 elixir of youth	青春灵药	community
 emerald bricks	绿宝石红砖块	community
 emerald pillar	绿宝石柱	community
@@ -2515,7 +2515,7 @@ extraqted	已提取	community
 eye, magma cream,	眼睛，岩浆膏，	community
 f# tuning fork	F# 音叉	community
 fabia......	法比娅……	community
-fabrick furniture	法布里克家具	community
+fabrick furniture	Fabrick家具	community
 faction 1 -	阵营 1 -	community
 faction 1 - miners. try to vote out the traitors!	阵营 1 - 矿工。试着投票淘汰叛徒！	community
 faction 2 -	阵营 2 -	community
@@ -2545,7 +2545,7 @@ fast food crate	快餐补给箱	community
 fast food crate exclusive	快餐补给箱专属	community
 father" ah	父亲”啊	community
 feather falling iv	摔落缓冲 IV	community
-feather falling iv 400r	摔落保护 IV 400r	community
+feather falling iv 400r	摔落缓冲 IV 400r	community
 featured	精选	community
 featured badge	精选徽章	community
 fedora	软呢帽	community
@@ -2753,9 +2753,9 @@ garden sand	花园沙子	community
 garden table	花园桌	community
 gear	装备	community
 gest/cost/skin	手势/费用/皮肤	community
-gesture	手势	community
-gesture crate key	手势箱钥匙	community
-gestures	手势	community
+gesture	动作	community
+gesture crate key	动作箱钥匙	community
+gestures	动作	community
 get #	获得 #	community
 get 777	获得 777	community
 get new cosmetics	获取新装饰品	community
@@ -2791,7 +2791,7 @@ glide down	滑翔而下	community
 glistering berries	闪烁浆果	community
 glistering berry sack	闪烁浆果袋	community
 glistering melon	闪烁的西瓜	community
-glitch marauder helmet finish token	故障掠夺者头盔成品令牌	community
+glitch marauder helmet finish token	故障 Marauder 头盔成品令牌	community
 global chat	全局聊天	community
 globe balloon	地球气球	community
 gloom grime	幽暗污垢	community
@@ -2912,7 +2912,7 @@ grumble through.	嘟囔着抱怨。	community
 guardian and	守卫者和	community
 guitar	吉他	community
 gum gum	口香糖	community
-gummy swet	软糖	community
+gummy swet	软糖史维特	community
 guy. we hate him.)	家伙。我们恨他。）	community
 hall of	大厅	community
 hallo {{0}}	你好 {{0}}	community
@@ -3045,7 +3045,7 @@ i thought this was	我以为这是	community
 i thought you wo...	我以为你会……	community
 i used to love trading cosmo coins, those were the days. if you have any i'd love to see them!	我以前很喜欢交易宇宙币，那真是美好的日子。如果你有的话，我很想看看！	community
 i used to run my own mechanic shop, yet in all my years of running that place i have no clue how rusty is still functioning.. ha!	我曾经经营过自己的机械修理店，但在我经营那家店的这么多年里，我完全不知道Rusty是怎么还能运转的……哈！	community
-i want a gesture...	我想要一个手势……	community
+i want a gesture...	我想要一个动作……	community
 i would tell you my favorite joke, but my bike puns can be wheely tiresome. ha ha! do you get it?	我本想给你讲我最喜欢的笑话，但我的自行车双关语实在太累人了。哈哈！你听懂了吗？	community
 i write entries for any artifacts you have completed in your journal! so find more!	我会为你日志中已完成的任何神器撰写条目！所以去寻找更多吧！	community
 i'll place it ri...	我会把它放这……	community
@@ -3077,7 +3077,7 @@ if you dont have	如果你没有	community
 if you have any	如果你有任何	community
 if you interested	如果你感兴趣	community
 if you recieve	如果你收到	community
-if you recieve a {{0}} request, you are dead. do any gesture	如果你收到 {{0}} 请求，你就死了。做任意手势	community
+if you recieve a {{0}} request, you are dead. do any gesture	如果你收到 {{0}} 请求，你就死了。做任意动作	community
 if you see any produce fall out of our cart can you let me know? jacko doesn't like letting food go to waste.	如果你看到有任何农产品从我们的车上掉下来，能告诉我吗？Jacko不喜欢让食物白白浪费。	community
 if you steal from	如果你偷取	community
 ignore the signs	无视告示牌	community
@@ -3184,7 +3184,7 @@ items when opened	打开时获得的物品	community
 its a rare drop	这是一个稀有掉落物	community
 ivy pergola	常春藤棚架	community
 jab enemies at range and	远程刺击敌人并	community
-jackhammer gesture	手提钻手势	community
+jackhammer gesture	手提钻动作	community
 jackolantern=#	南瓜灯=#	community
 jackolantern=4	南瓜灯=4	community
 jade	翡翠	community
@@ -3210,7 +3210,7 @@ jojo - giorno giovanna	jojo - 乔鲁诺·乔巴纳	community
 journal	日志	community
 jug or the hare.	壶或野兔。	community
 july 19, 2023 (06:29 pm)	2023年7月19日 (下午06:29)	community
-july 28, 2026 (01:16 pm)	28年2026月01日 (下午16:#)	community
+july 28, 2026 (01:16 pm)	2026年7月28日 13:16	community
 jump twice to take	双击跳跃以起飞	community
 june 18, 2026	2026年6月18日	community
 jungle	丛林	community
@@ -3378,11 +3378,11 @@ limestone bricks	石灰岩砖	community
 limestone pillar	石灰岩柱	community
 limestone {{0}}	石灰岩 {{0}}	community
 link discord	关联 Discord	community
-linked gesture:	关联手势：	community
-linked gesture: gold rain	关联手势：金雨	community
-linked gesture: jingle bell	关联手势：铃儿响叮当	community
-linked gesture: manta ray	联动手势：蝠鲼	community
-linked gesture: raven hover	关联手势：渡鸦悬停	community
+linked gesture:	关联动作：	community
+linked gesture: gold rain	关联动作：金雨	community
+linked gesture: jingle bell	关联动作：铃儿响叮当	community
+linked gesture: manta ray	联动动作：蝠鲼	community
+linked gesture: raven hover	关联动作：渡鸦悬停	community
 list copy of copy	副本列表的副本	community
 list copy of og #	og # 的列表副本	community
 list copy of og 4	og 4 的列表副本	community
@@ -3503,21 +3503,21 @@ marathon	马拉松	community
 marathon ii	马拉松 II	community
 marathon iii	马拉松 iii	community
 marathon iii 200r	马拉松 III 200r	community
-marauder augments	掠夺者强化	community
-marauder bindings	掠夺者绑带	community
-marauder bindings (green)	掠夺者护腕（绿色）	community
-marauder compass	掠夺者指南针	community
-marauder down	掠夺者倒下	community
-marauder exclusive loot	掠夺者专属战利品	community
-marauder helmet	掠夺者头盔	community
-marauder horn	掠夺者号角	community
-marauder master	掠夺者大师	community
-marauder plaque	掠夺者牌匾	community
-marauder roar gesture	掠夺者咆哮手势	community
-marauder speedrunner	掠夺者速通者	community
-marauder stallion	掠夺者骏马	community
-marauder trophy	掠夺者战利品	community
-march 05, 2026	05年2026月#日	community
+marauder augments	Marauder 强化	community
+marauder bindings	Marauder 绑带	community
+marauder bindings (green)	Marauder 护腕（绿色）	community
+marauder compass	Marauder 指南针	community
+marauder down	Marauder 倒下	community
+marauder exclusive loot	Marauder 专属战利品	community
+marauder helmet	Marauder 头盔	community
+marauder horn	Marauder 号角	community
+marauder master	Marauder 大师	community
+marauder plaque	Marauder 牌匾	community
+marauder roar gesture	Marauder 咆哮动作	community
+marauder speedrunner	Marauder 速通者	community
+marauder stallion	Marauder 骏马	community
+marauder trophy	Marauder 战利品	community
+march 05, 2026	2026年3月5日	community
 march 08, 2026	2026年3月8日	community
 market stall at origin isles.	起源岛的市场摊位。	community
 marketplace	市场	community
@@ -3546,7 +3546,7 @@ mayotown museum:	mayotown博物馆：	community
 mean dudes	刻薄家伙	community
 means	方式	community
 means it's	意思是	community
-media	媒体	community
+media	media	community
 medieval	中世纪	community
 medieval candelabra	中世纪烛台	community
 medieval cart	中世纪手推车	community
@@ -3591,7 +3591,7 @@ mining crate exclusive	限定采矿箱	community
 mining tools	采矿工具	community
 misc.e	杂项.e	community
 mission to help all	帮助所有人的任务	community
-mistral staff	西北风法杖	community
+mistral staff	凛风法杖	community
 moa egg	恐鸟蛋	community
 moa plushie	恐鸟毛绒玩具	community
 mob exhibits /\	生物展品 /\	community
@@ -3612,10 +3612,10 @@ mohawk hair	莫西干发型	community
 moldy teacup iiis	发霉的茶杯 iii	community
 molten net finish token	熔融下界完成令牌	community
 monday = pg	星期一 = PG	community
-money rain gesture	金钱雨手势	community
+money rain gesture	金钱雨动作	community
 money sack	钱袋	community
 monkey backswag	猴子背包	community
-monkey mode gesture	猴子模式手势	community
+monkey mode gesture	猴子模式动作	community
 monkey plushie	猴子毛绒玩具	community
 mooncake	月饼	community
 moonlight sonata	月光奏鸣曲	community
@@ -3667,7 +3667,7 @@ must be ultra	必须是 ULTRA	community
 must be vip	必须是 VIP	community
 must be {{0}}	必须是 {{0}}	community
 must be {{0}} or higher	必须是 {{0}} 或更高等级	community
-mvp rank	MVP 等级	community
+mvp rank	mvp rank	community
 my auctions	我的拍卖	community
 my faces to steal	我的脸可供偷取	community
 my various artifact observations.	我的各种神器观察记录。	community
@@ -3675,8 +3675,8 @@ my various fish observations.	我的各种鱼类观察。	community
 my/friends faces	我的/好友的面孔	community
 mycena toadstool hat	小菇毒蘑菇帽	community
 mysticyuki	神秘雪希	community
-mythic	神话	community
-mythic rank	MYTHIC 等级	community
+mythic	mythic	community
+mythic rank	mythic rank	community
 name	名称	community
 named items	命名物品	community
 named sloppy joe	名叫邋遢乔	community
@@ -3766,13 +3766,13 @@ noteblock music	音符盒音乐	community
 notgaps	无间隙	community
 notyourlyn	不是你的林恩	community
 nov 10th	11月10日	community
-november 03, 2026	03年2026月#日	community
+november 03, 2026	2026年11月3日	community
 november 06, 2026	2026年11月6日	community
-november 09, 2026	09年2026月#日	community
-november 12, 2026	12年2026月#日	community
-november 15, 2026	15年2026月#日	community
-november 18, 2026	18年2026月#日	community
-november 21, 2026	21年2026月#日	community
+november 09, 2026	2026年11月9日	community
+november 12, 2026	2026年11月12日	community
+november 15, 2026	2026年11月15日	community
+november 18, 2026	2026年11月18日	community
+november 21, 2026	2026年11月21日	community
 novice archeologist	新手考古学家	community
 novice fashionista	时尚新手	community
 novice hero	新手英雄	community
@@ -3804,9 +3804,9 @@ ocean, shoreline	海洋，海岸线	community
 ocean, shoreline, tropical	海洋、海岸线、热带	community
 octane - don toliver	辛烷 - don toliver	community
 octarock	八爪章鱼	community
-october 16, 2026	16年2026月#日	community
+october 16, 2026	2026年10月16日	community
 october 22, 2026	2026年10月22日	community
-october 31, 2026	31年2026月#日	community
+october 31, 2026	2026年10月31日	community
 odd moa egg	奇怪的恐鸟蛋	community
 of arrows from just one	仅一支箭	community
 of arrows {{0}} just one	箭矢 {{0}} 仅需一支	community
@@ -3869,7 +3869,7 @@ options in enchant tables	附魔台选项	community
 or /pay	或 /pay	community
 or bucks	OR币	community
 or dropped	或掉落	community
-or gesture a token holds	或手势一个令牌持有	community
+or gesture a token holds	或动作一个令牌持有	community
 or looted through the world.	或通过世界掠夺获得。	community
 or rename and gift to a friend!	或者重命名并赠送给朋友！	community
 or theater	或剧院	community
@@ -4000,7 +4000,7 @@ penguin farm	企鹅农场	community
 people i know	我认识的人	community
 people i know irl	我现实中认识的人	community
 people you will be	你们将成为的人	community
-perform gestures and pick	执行手势并拾取	community
+perform gestures and pick	执行动作并拾取	community
 performing jab attacks	进行刺拳攻击	community
 perma frost	永久冻土	community
 permafrost	永冻	community
@@ -4242,8 +4242,8 @@ private chat	私聊	community
 private message toggle	私聊开关	community
 private message {{0}}	私信 {{0}}	community
 prizes here!	奖励在这里！	community
-pro	专业版	community
-pro rank	PRO 等级	community
+pro	pro	community
+pro rank	pro rank	community
 procrastinator	拖延者	community
 produce multiplier fertilizer	产量倍增肥料	community
 product	产品	community
@@ -4297,7 +4297,7 @@ purchased 1x blank music sheet for 7000 rubies!	已购买 1x 空白乐谱，花�
 purchased 1x crop basket for 200 rubies!	已购买 1x 作物篮，花费 200 红宝石！	community
 purchased 1x demon wings for 9999 rubies!	购买了 1x 恶魔之翼，花费 9999 颗红宝石！	community
 purchased 1x honey wand for 100 rubies!	购买了 1x 蜂蜜魔杖，花费 100 颗红宝石！	community
-purchased 1x marauder helmet for 899 rubies!	已购买 1x 掠夺者头盔，花费 899 红宝石！	community
+purchased 1x marauder helmet for 899 rubies!	已购买 1x Marauder 头盔，花费 899 红宝石！	community
 purchased 1x mending i for 2999 rubies!	购买了 1x 经验修补 I，花费 2999 红宝石！	community
 purchased 1x net for 100 rubies!	已购买 1x 网，花费 100 红宝石！	community
 purchased 1x potion balloon for 200 rubies!	已购买 1x 药水气球，花费 200 红宝石！	community
@@ -4348,10 +4348,10 @@ random energy	随机能量	community
 random finish	随机炫彩	community
 range: high	范围：高	community
 range: low	范围：低	community
-rank	等级	community
+rank	rank	community
 rank up to unlock	升级以解锁	community
 rank.	等级.	community
-ranks	会员等级	community
+ranks	ranks	community
 ranks as a bonus reward.	等级作为额外奖励。	community
 ranks, cosmetics and more	等级、装饰品及更多	community
 rare mobs	稀有生物	community
@@ -4412,7 +4412,7 @@ redeem	兑换	community
 redeem rewards	领取奖励	community
 redeem this cosmetic at	兑换此装饰品于	community
 redeem this finish at	兑换此完成于	community
-redeem this gesture at	在此兑换此手势	community
+redeem this gesture at	在此兑换此动作	community
 redeem tokens	兑换代币	community
 redeem tokens for cosmetics	用代币兑换外观	community
 redstone	红石	community
@@ -4519,7 +4519,7 @@ robots	机器人	community
 rock	岩石	community
 rocket emporium!	火箭商店！	community
 rocket materials	火箭材料	community
-rocket rider gesture	火箭骑手手势	community
+rocket rider gesture	火箭骑手动作	community
 rocket shop	火箭商店	community
 rockets, sandal	火箭，凉鞋	community
 rocketship	火箭飞船	community
@@ -4653,7 +4653,7 @@ sells for: 550	售价：550	community
 sells for: 640	售价：640	community
 sensor	传感器	community
 september 19, 2026	2026年9月19日	community
-september 22, 2026	22年2026月#日	community
+september 22, 2026	2026年9月22日	community
 server guides	服务器指南	community
 service	服务	community
 set a mummy's rags on fire with	用以下物品点燃木乃伊的破布：	community
@@ -4894,7 +4894,7 @@ speaking of which, have a look at your archeology research in your journal!	说�
 spears	长矛	community
 spectertide	旁观潮汐	community
 spell book	法术书	community
-spellcasting gesture	施法手势	community
+spellcasting gesture	施法动作	community
 spend	花费	community
 spend more than	花费超过	community
 spend your or-bucks on bundles, crates, ranks and more. get more or-bucks on our webstore!	将你的 OR币 花在礼包、箱子、等级等上面。在我们的网店获取更多 OR币！	community
@@ -4929,7 +4929,7 @@ spring pig plushie	春季小猪毛绒玩具	community
 spring serum	春季血清	community
 spring swing	春季秋千	community
 spring yard sign	春季庭院标牌	community
-sprinkler dance gesture	洒水器舞手势	community
+sprinkler dance gesture	洒水器舞动作	community
 spruce	云杉	community
 spruce beam	云杉木梁	community
 spruce paper lantern	云杉纸灯笼	community
@@ -5281,7 +5281,7 @@ to create a copper golem	制作一个铜傀儡	community
 to earn the	来赚取	community
 to enter the aether dimension	进入天境维度	community
 to gather seeds	收集种子	community
-to gesture!	来做出手势！	community
+to gesture!	来做出动作！	community
 to get upstairs	上楼	community
 to grow each day at # am.	每天上午#点生长。	community
 to grow each day at 7 am.	每天上午7点生长。	community
@@ -5403,10 +5403,10 @@ twisted titan	扭曲泰坦	community
 twisted titan专属礼包	扭曲泰坦专属礼包	community
 twuthbrush	牙刷	community
 type in /g wave	输入 /g wave	community
-type in {{0}} wave to gesture!	输入 {{0}} wave 来做手势！	community
+type in {{0}} wave to gesture!	输入 {{0}} wave 来做动作！	community
 ufo balloon	UFO气球	community
-ultra	超级	community
-ultra rank	ULTRA 等级	community
+ultra	ultra	community
+ultra rank	ultra rank	community
 unavailable in:	在以下情况不可用：	community
 unavailable in: 7 days and 2 hours	不可用：7天2小时	community
 unavailable in: 7天2小时	不可用：7天2小时	community
@@ -5506,7 +5506,7 @@ vertical skyroot planks	竖直天根木板	community
 vertical spruce planks	竖云杉木板	community
 vertical warped planks	竖纹诡异木板	community
 vertical wisteria planks	竖直紫藤木板	community
-victory gesture	胜利手势	community
+victory gesture	胜利动作	community
 view	查看	community
 view all enchantments	查看所有附魔	community
 view auctions	查看拍卖	community
@@ -5516,7 +5516,7 @@ view crate	查看补给箱	community
 view crate contents	查看补给箱内容	community
 view friends	查看好友	community
 view furniture	查看家具	community
-view gesture	查看手势	community
+view gesture	查看动作	community
 view item reward	查看物品奖励	community
 view our catalog of cosmetics	查看我们的装饰品目录	community
 view profile	查看资料	community
@@ -5529,7 +5529,7 @@ view {{0}}'s profile	查看 {{0}} 的个人资料	community
 vine	藤蔓	community
 vines >>>>>>	藤蔓 >>>>>>	community
 violin	小提琴	community
-vip rank	VIP 等级	community
+vip rank	vip rank	community
 visible or hidden	可见或隐藏	community
 visit	访问	community
 visit an open world, gathering	探索开放世界，收集	community
@@ -5576,7 +5576,7 @@ water tower	水塔	community
 watered	浇灌过的	community
 watered in order for your crop	为你的作物浇水	community
 watering can be done with	浇水可以用	community
-watering gesture	浇水手势	community
+watering gesture	浇水动作	community
 waters planter boxes in	为种植箱浇水	community
 wdym there is mu...	你什么意思，那里有mu……	community
 we appreciate it!	我们很感激！	community
@@ -5733,8 +5733,8 @@ world:	世界：	community
 world: naohuah's realm	世界：Naohuah的领域	community
 would be slightly	会稍微	community
 would like to buy	想要购买	community
-wraith	幽灵	community
-wraith ribs	幽灵肋骨	community
+wraith	幽魂	community
+wraith ribs	幽魂肋骨	community
 wrapped gift	包装好的礼物	community
 wriggle	扭动	community
 wriggle or roll.	扭动或翻滚。	community
@@ -5836,7 +5836,7 @@ you found a	你发现了一个	community
 you go. did you	你先走。你走了吗	community
 you have 17248 rubies.	你有 17248 颗红宝石。	community
 you have been rewarded 10 and 10! good job for completing the pick me up badge.	你已获得 10 和 10 的奖励！完成“接住我”徽章干得漂亮。	community
-you have been rewarded 10, 10 and confetti cannon gesture! good job for completing the friendly faces badge.	你已获得 10、10 和彩纸炮手势奖励！恭喜你完成友善面孔徽章。	community
+you have been rewarded 10, 10 and confetti cannon gesture! good job for completing the friendly faces badge.	你已获得 10、10 和彩纸炮动作奖励！恭喜你完成友善面孔徽章。	community
 you have been rewarded 20 and 100! good job for completing the into the depths badge.	你已获得 20 和 100 的奖励！恭喜你完成“深入深渊”徽章。	community
 you have been rewarded 20 and 25! good job for completing the getting an upgrade badge.	你已获得 20 和 25 的奖励！恭喜你完成了“获得升级”徽章。	community
 you have been rewarded 25, 50 and raccoon hat! good job for completing the scavenger hunt badge.	你已获得 25、50 和浣熊帽奖励！恭喜你完成寻宝徽章。	community

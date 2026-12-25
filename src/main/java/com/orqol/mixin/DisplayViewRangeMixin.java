@@ -3,11 +3,16 @@ package com.orqol.mixin;
 import com.orqol.OrQol;
 import com.orqol.config.OrqolConfig;
 import com.orqol.render.finish.ExternalShaderPipeline;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Display;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 主城性能模式：只缩短物品展示实体（item_display）的客户端渲染视距。
@@ -24,13 +29,14 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * <p><b>阴影 pass</b>：item_display 本来就在性能模式下跳过 submit；这里在 shouldRender
  * 阶段直接返回 0，让其阴影 pass 的 extract 也不发生。
  *
- * <p><b>视距缓存</b>：item_display 的 SynchedEntityData 视距在客户端一 tick 内不会变化，按
- * display.tickCount 缓存原始值，避免每帧重复查找。
+ * <p>缓存原始视距。同步数据更新时立即失效，视距倍率和阴影判定仍逐次执行。
  *
  * <p>用户已确认“主城性能模式”可以隐藏远处展示物细节，并允许展示物不投射光影阴影。
  */
 @Mixin(Display.class)
 public abstract class DisplayViewRangeMixin {
+	@Shadow @Final private static EntityDataAccessor<Float> DATA_VIEW_RANGE_ID;
+
 	private static boolean orqol$loggedMode;
 
 	@Unique
@@ -42,15 +48,16 @@ public abstract class DisplayViewRangeMixin {
 	@Redirect(method = "shouldRenderAtSqrDistance", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/world/entity/Display;getViewRange()F"), require = 0)
 	private float orqol$scaleItemDisplayViewRange(Display display) {
-		OrqolConfig config = OrqolConfig.get();
-		boolean itemDisplay = display instanceof Display.ItemDisplay;
-		boolean cacheOnly = config.mainCityLosslessOptimization && config.losslessEntityCache;
-		if (!itemDisplay || (!config.mainCityPerformanceMode && !cacheOnly)) {
+		if (!(display instanceof Display.ItemDisplay)) {
 			return ((DisplayAccessor) display).orqol$getViewRange();
 		}
-		if (config.mainCityPerformanceMode && ExternalShaderPipeline.isShadowPass()) {
+		OrqolConfig config = OrqolConfig.get();
+		if (config.skipDisplayShadows() && ExternalShaderPipeline.isShadowPass()) {
 			// 阴影 pass 不参与 item_display 的 shouldRender，连 extract 也省掉。
 			return 0.0F;
+		}
+		if (!config.mainCityPerformanceMode && !(config.mainCityLosslessOptimization && config.losslessEntityCache)) {
+			return ((DisplayAccessor) display).orqol$getViewRange();
 		}
 		float original = orqol$cachedViewRange(display);
 		if (!config.mainCityPerformanceMode) {
@@ -67,21 +74,21 @@ public abstract class DisplayViewRangeMixin {
 		return original * (float) scale;
 	}
 
-	/**
-	 * 主城性能模式与主城无损优化的 B 共用：item_display 的 SynchedEntityData 视距在客户端一
-	 * tick 内不会变化，按 display.tickCount 缓存原始值，避免每帧重复查找。
-	 */
+	@Inject(method = "onSyncedDataUpdated(Lnet/minecraft/network/syncher/EntityDataAccessor;)V",
+		at = @At("HEAD"), require = 1)
+	private void orqol$invalidateViewRange(EntityDataAccessor<?> key, CallbackInfo ci) {
+		if (DATA_VIEW_RANGE_ID.equals(key)) {
+			this.orqol$viewRangeCacheTick = Integer.MIN_VALUE;
+		}
+	}
+
 	@Unique
 	private float orqol$cachedViewRange(Display display) {
-		int tick = display.tickCount;
-		float original;
-		if (this.orqol$viewRangeCacheTick == tick) {
-			original = this.orqol$viewRangeCacheOriginal;
-		} else {
-			original = ((DisplayAccessor) display).orqol$getViewRange();
+		int tick = display.getClass() == Display.ItemDisplay.class ? 0 : display.tickCount;
+		if (this.orqol$viewRangeCacheTick != tick) {
+			this.orqol$viewRangeCacheOriginal = ((DisplayAccessor) display).orqol$getViewRange();
 			this.orqol$viewRangeCacheTick = tick;
-			this.orqol$viewRangeCacheOriginal = original;
 		}
-		return original;
+		return this.orqol$viewRangeCacheOriginal;
 	}
 }

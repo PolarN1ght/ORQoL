@@ -1,10 +1,10 @@
 {
   "aechor_plant": "天境食人花",
   "aerbunny": "天境兔",
-  "aerwhale": "以太鲸",
+  "aerwhale": "天境鲸",
   "allay": "悦灵",
   "armadillo": "犰狳",
-  "bandit_rider": "掠夺者",
+  "bandit_rider": "Marauder",
   "barrage": "弹幕兽",
   "bolt": "闪电兽",
   "bramble_ball": "荆棘",
@@ -22,7 +22,7 @@
   "grizzly_bear": "灰熊",
   "gullet": "大胃怪",
   "hermit_crab": "寄居蟹",
-  "horsed_bandit_rider": "掠夺者",
+  "horsed_bandit_rider": "Marauder",
   "ice_chunk": "冰块",
   "iceologer": "冰术师",
   "koi": "锦鲤",
@@ -55,9 +55,9 @@
   "strata_golem": "灰烬魔像",
   "swet": "史维特",
   "toxic_sporent": "剧毒孢子兽",
-  "tuff_golem": "凝灰石头傀儡",
+  "tuff_golem": "凝灰岩傀儡",
   "turkey": "火鸡",
-  "wraith": "幽灵",
+  "wraith": "幽魂",
   "zebra": "斑马",
   "zephyr": "西风兽"
 }

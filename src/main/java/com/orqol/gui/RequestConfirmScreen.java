@@ -62,7 +62,7 @@ public final class RequestConfirmScreen {
 		} else if (request.remaining(System.currentTimeMillis()) == 0) {
 			dismiss();
 			SystemToast.add(mc.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-				Component.literal(request.title()), Component.literal("弹窗已收起，可在聊天栏查看"));
+				Component.literal(MenuText.tr(request.title())), Component.literal(MenuText.tr("弹窗已收起，可在聊天栏查看")));
 		} else {
 			ensureGate(mc);
 		}

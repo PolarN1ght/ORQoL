@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class BossEventStashMixin {
 	@Inject(method = "setName", at = @At("HEAD"), require = 0)
 	private void orqol$discordRealmName(Component name, CallbackInfo ci) {
+		com.orqol.client.JackoTrades.onClock(name);
 		DiscordRichPresence.onBossBarName(name);
 	}
 }

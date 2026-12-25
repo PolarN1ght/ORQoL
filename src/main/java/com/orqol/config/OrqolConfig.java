@@ -33,6 +33,8 @@ public final class OrqolConfig {
 	 * 跟着更新。快捷键在「按键绑定」里，{@code /orqol streak on|off} 也能开关。
 	 */
 	public boolean streakHudEnabled = true;
+	/** Twiggy 提供情报后，在右上角优先显示 Jacko 五天的收购顺序。 */
+	public boolean jackoHudEnabled = true;
 
 	/** 展示实体（item_display）接管：动作部件、命名雕像、剔除盒。关掉可完全退回原版渲染。 */
 	public boolean displayOverride = true;
@@ -86,11 +88,18 @@ public final class OrqolConfig {
 	public boolean cullingOptimization = true;
 	/** 主城性能模式：缩短 item_display 的客户端渲染视距，并略过展示物的光影阴影 pass（远处展示物会隐藏）。 */
 	public boolean mainCityPerformanceMode = false;
+	/** 仅在起源群岛省略物品展示实体的光影投影，不缩放视距。 */
+	public boolean skipCityDisplayShadows = false;
+
+	public boolean skipDisplayShadows() {
+		return mainCityPerformanceMode || (skipCityDisplayShadows && com.orqol.net.OrState.inOriginIsles());
+	}
+
 	/** 主城性能模式下的 item_display 视距倍率；1.0=关闭缩放，0.25=视距缩到四分之一。 */
 	public double itemDisplayViewRangeScale = 0.25D;
 	/**
 	 * 主城无损优化（默认开启）——只去掉重复/无收益的工作，不缩放视距、不关阴影、不隐藏可见内容：
-	 * A) 有模型包围盒的 noCulling Display 真正参与视锥剔除；B) 按 tick 缓存 glowing / 名牌可见 /
+	 * A) 有模型包围盒的 noCulling Display 真正参与视锥剔除；B) 按同步数据变化缓存物品展示的 glowing / 名牌可见 /
 	 * Display 视距的 SynchedEntityData 读取；C) extract 时跳过 Interaction 这类无可见内容的实体。
 	 * 三个子开关只为逐项 A/B，正常游玩用总开关即可。
 	 */
@@ -295,7 +304,7 @@ public final class OrqolConfig {
 	/** 自己的拍卖成交时播放提示音。 */
 	public boolean auctionPing = true;
 	/**
-	 * 快速上架：拍卖界面点「+」格子时打开 OR+ 自己的上架窗口（拖物品 + 输价格 + 确认）。
+	 * 快速上架：潜行右键背包底栏的拍卖行，或点击拍卖行的「+」。
 	 *
 	 * <p>确认后把物品换到主手，间隔发两次 {@code /auction 价格}（服务器第二次才真正上架）。
 	 */

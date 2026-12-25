@@ -82,7 +82,7 @@ public abstract class ItemDisplayRendererMixin {
 			SubmitNodeCollector collector, int packedLight, float interpolation, CallbackInfo ci) {
 		// 主城性能模式：item_display 不参与 Iris 阴影 pass（主画面照常渲染）。
 		// 这里只跳过 submit，阴影 map 里就没有展示物；用户已确认可接受展示物少影子。
-		if (com.orqol.config.OrqolConfig.get().mainCityPerformanceMode
+		if (com.orqol.config.OrqolConfig.get().skipDisplayShadows()
 				&& com.orqol.render.finish.ExternalShaderPipeline.isShadowPass()) {
 			ci.cancel();
 			return;

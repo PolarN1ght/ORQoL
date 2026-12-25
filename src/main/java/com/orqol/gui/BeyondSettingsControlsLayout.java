@@ -39,8 +39,12 @@ public final class BeyondSettingsControlsLayout {
 	}
 
 	public static Layout compute(int width, int height) {
-		var g = BeyondSettingsLayout.grid(width, height);
-		return new Layout(g.box(251, 93, 280, 20),
+		return compute(width, height, false);
+	}
+
+	public static Layout compute(int width, int height, boolean english) {
+		var g = BeyondSettingsLayout.grid(width, height, english);
+		return new Layout(g.box(251, 93, english ? 336 : 280, 20),
 			g.slider(121), g.slider(140), g.slider(205),
 			g.half(0, 160), g.half(0, 179), g.half(1, 179), g.half(1, 160),
 			g.mode(0, 226), g.mode(1, 226), g.mode(0, 246), g.mode(1, 246), g.half(0, 266));

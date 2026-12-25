@@ -28,22 +28,32 @@ public record FinishFace(float u0, float v0, float u1, float v1,
 	private static final float[][] FACE_UV = {{0.0F, 0.0F}, {0.0F, 1.0F}, {1.0F, 1.0F}, {1.0F, 0.0F}};
 
 	public static FinishFace from(BakedQuad quad) {
+		return from(quad, new Scratch());
+	}
+
+	// Owned by a single render plan. Only the immutable result enters the atlas cache.
+	static final class Scratch {
+		final float[] u = new float[4];
+		final float[] v = new float[4];
+	}
+
+	static FinishFace from(BakedQuad quad, Scratch scratch) {
 		TextureAtlasSprite sprite = quad.materialInfo().sprite();
 		float spriteURange = sprite.getU1() - sprite.getU0();
 		float spriteVRange = sprite.getV1() - sprite.getV0();
 		if (spriteURange <= 1.0E-6F || spriteVRange <= 1.0E-6F) {
 			return null;
 		}
-		long[] packed = {quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3()};
-		float[] u = new float[4];
-		float[] v = new float[4];
+		float[] u = scratch.u;
+		float[] v = scratch.v;
 		float uMin = Float.POSITIVE_INFINITY;
 		float uMax = Float.NEGATIVE_INFINITY;
 		float vMin = Float.POSITIVE_INFINITY;
 		float vMax = Float.NEGATIVE_INFINITY;
 		for (int i = 0; i < 4; i++) {
-			u[i] = quantize((UVPair.unpackU(packed[i]) - sprite.getU0()) / spriteURange);
-			v[i] = quantize((UVPair.unpackV(packed[i]) - sprite.getV0()) / spriteVRange);
+			long packed = quad.packedUV(i);
+			u[i] = quantize((UVPair.unpackU(packed) - sprite.getU0()) / spriteURange);
+			v[i] = quantize((UVPair.unpackV(packed) - sprite.getV0()) / spriteVRange);
 			uMin = Math.min(uMin, u[i]);
 			uMax = Math.max(uMax, u[i]);
 			vMin = Math.min(vMin, v[i]);
@@ -54,11 +64,11 @@ public record FinishFace(float u0, float v0, float u1, float v1,
 		if (uSpan <= 1.0F / QUANT || vSpan <= 1.0F / QUANT) {
 			return null;
 		}
-		float[] px = new float[4];
-		float[] py = new float[4];
+		float[] px = u;
+		float[] py = v;
 		for (int i = 0; i < 4; i++) {
-			px[i] = (u[i] - uMin) / uSpan;
-			py[i] = (v[i] - vMin) / vSpan;
+			px[i] = (px[i] - uMin) / uSpan;
+			py[i] = (py[i] - vMin) / vSpan;
 		}
 
 		// 求 faceUV = A * 面内UV + b。任意四边形上 faceUV 与 UV0 都是顶点属性线性插值，

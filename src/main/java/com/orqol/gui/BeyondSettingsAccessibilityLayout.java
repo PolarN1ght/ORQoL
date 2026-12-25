@@ -16,7 +16,11 @@ public final class BeyondSettingsAccessibilityLayout {
 	}
 
 	public static Layout compute(int width, int height) {
-		var g = BeyondSettingsLayout.grid(width, height);
+		return compute(width, height, false);
+	}
+
+	public static Layout compute(int width, int height, boolean english) {
+		var g = BeyondSettingsLayout.grid(width, height, english);
 		return new Layout(g.slider(100), g.slider(125), g.slider(150), g.slider(175),
 			g.slider(200), g.slider(225), g.half(0, 257), g.half(1, 257));
 	}

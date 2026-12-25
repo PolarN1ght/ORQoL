@@ -64,7 +64,10 @@ final class DialogUi {
 	}
 
 	static void label(GuiGraphicsExtractor g, Font f, Box b, String text, int color, boolean center) {
-		Component line = BeyondNativeText.label(text);
+		label(g, f, b, BeyondNativeText.label(text), color, center);
+	}
+
+	static void label(GuiGraphicsExtractor g, Font f, Box b, Component line, int color, boolean center) {
 		int width = f.width(line);
 		float scale = Math.min(1f, b.w() / (float) Math.max(1, width));
 		float x = b.x() + (center ? Math.round((b.w() - width * scale) / 2) : 0);

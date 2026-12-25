@@ -24,9 +24,10 @@ public final class BeyondSettingsOrbLayout {
 			if (index < 0 || index >= PAGE_SIZE) {
 				throw new IllegalArgumentException("OR+ page slot out of range: " + index);
 			}
-			int x = ITEM_X + (index % COLUMNS) * (ITEM_WIDTH + ITEM_GAP_X);
+			int width = ITEM_WIDTH + (grid.english() ? BeyondSettingsLayout.EN_EXTRA / 2 : 0);
+			int x = ITEM_X + (index % COLUMNS) * (width + ITEM_GAP_X);
 			int y = ITEM_Y + (index / COLUMNS) * (ITEM_HEIGHT + ITEM_GAP_Y);
-			return grid.box(x, y, ITEM_WIDTH, ITEM_HEIGHT);
+			return grid.box(x, y, width, ITEM_HEIGHT);
 		}
 	}
 
@@ -40,12 +41,7 @@ public final class BeyondSettingsOrbLayout {
 		/** Only oversized strings move. Pause at both ends so the whole label can be read. */
 		public float scroll(int pixels, float textScale, long elapsedMs) {
 			float overflow = (pixels + 1) * textScale + 1 - textWidth;
-			if (overflow < 0.01f) return 0f;
-			long travel = Math.max(900L, Math.round(overflow * 55f / scale));
-			long half = 1100L + travel;
-			long phase = Math.floorMod(elapsedMs, 2 * half);
-			float progress = Math.clamp((Math.min(phase, 2 * half - phase) - 550f) / travel, 0f, 1f);
-			return overflow * progress * progress * (3f - 2f * progress);
+			return BeyondSettingsLayout.scroll(overflow, scale, elapsedMs);
 		}
 	}
 
@@ -62,10 +58,17 @@ public final class BeyondSettingsOrbLayout {
 	}
 
 	public static Layout compute(int width, int height) {
-		var g = BeyondSettingsLayout.grid(width, height);
-		return new Layout(g, g.box(251, 93, 280, 20),
-			g.box(251, 235, 16, 16), g.box(515, 235, 16, 16), g.box(303, 234, 176, 18),
-			g.box(251, 255, 130, 12), g.box(251, 269, 130, 16),
-			g.box(401, 255, 130, 12), g.box(401, 269, 130, 16));
+		return compute(width, height, false);
+	}
+
+	public static Layout compute(int width, int height, boolean english) {
+		var g = BeyondSettingsLayout.grid(width, height, english);
+		int extra = english ? BeyondSettingsLayout.EN_EXTRA : 0;
+		int colWidth = 130 + extra / 2;
+		int second = 401 + extra / 2;
+		return new Layout(g, g.box(251, 93, 280 + extra, 20),
+			g.box(251, 235, 16, 16), g.box(515 + extra, 235, 16, 16), g.box(303, 234, 176 + extra, 18),
+			g.box(251, 255, colWidth, 12), g.box(251, 269, colWidth, 16),
+			g.box(second, 255, colWidth, 12), g.box(second, 269, colWidth, 16));
 	}
 }

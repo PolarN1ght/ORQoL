@@ -1,6 +1,7 @@
 package com.orqol.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.orqol.client.InventorySnapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.dialog.DialogScreen;
@@ -21,6 +22,9 @@ public final class NavigatorReturn {
 		reset();
 		if (mc.player == null || mc.getConnection() == null) return;
 		if (mc.gui.screen() instanceof InventoryScreen inventory && inventory.getMenu() == mc.player.inventoryMenu) {
+			if (InventorySnapshot.live(mc) && (command.equals("ah") || command.startsWith("ah "))) {
+				InventorySnapshot.capture(mc.player.getInventory());
+			}
 			ROUTE.begin(inventory, command, System.nanoTime());
 		}
 		mc.getConnection().sendCommand(command);
@@ -33,8 +37,12 @@ public final class NavigatorReturn {
 
 	/** 在 setScreen 完成后观察实际显示的页面，跳过被别的弹窗拦截的切换。 */
 	public static void screenChanged() {
-		if (ROUTE.parent() == null) return;
 		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || mc.gui == null) return;
+		if (mc.gui.screen() instanceof AuctionListScreen listing && listing.fromInventory()) {
+			ROUTE.begin(listing.parent(), "auctionhouse", System.nanoTime());
+		}
+		if (ROUTE.parent() == null) return;
 		if (!valid(mc)) {
 			reset();
 			return;

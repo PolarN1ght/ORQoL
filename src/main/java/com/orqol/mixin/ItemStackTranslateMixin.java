@@ -2,6 +2,7 @@ package com.orqol.mixin;
 
 import com.linguafranca.Channel;
 import com.linguafranca.TextTranslator;
+import com.orqol.lang.EnchantLevelTooltip;
 import com.orqol.lang.Lang;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -267,46 +268,18 @@ public abstract class ItemStackTranslateMixin {
 			}
 		} catch (Throwable ignored) {
 		}
-		// LF 只在 ClientTooltipComponent 的 FCS 接缝翻译 tooltip；**没有**列表级翻译。
-		// 列表级翻译会改变行数与行宽、破坏世界面板排版，因此这里保持原样。
-		if (true) {
-			return;
-		}
+		ItemStack stack = (ItemStack) (Object) this;
 		List<Component> lines = cir.getReturnValue();
-		if (lines == null || lines.isEmpty()) {
-			return;
+		if (lines == null || lines.isEmpty() || orqol$isPlayerProfile(stack)) return;
+		List<Component> rewritten = lines;
+		String id = null;
+		// Resolve split descriptions first. The extra level line is also visible in English.
+		if (Lang.translationOn() && !TextTranslator.autoTranslationSuppressed()) {
+			id = com.orqol.client.CustomBlockItemPredictor.polymerId(stack);
+			if (id == null) id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+			rewritten = com.orqol.lang.PackText.contextual(lines, id);
 		}
-		// Per line translation alone would leave the sentences the server wrapped over several lines
-		// chopped up; translateLines joins them back into one sentence.
-		// 玩家档案这类「图标字体 + 单字符图标」的 tooltip：图标样式在绘制时注入，
-		// 翻译后图标会取错格子。整份 tooltip 保持英文，图标 100% 原样（A 方案）。
-		for (Component line : lines) {
-			String raw = line == null ? "" : line.getString();
-			if (raw.contains("Playtime") || raw.contains("游戏时长")
-				|| raw.contains("Join date") || raw.contains("加入日期")
-				|| raw.contains("Streak Highscore") || raw.contains("连胜最高")) {
-				return;
-			}
-		}
-		// LF 路径：tooltip 的文字在 ClientTooltipComponent.create 的序列接缝翻译（逐字符保留 Style），
-		// 上游不再重建组件——重建会把颜色/宽度信息压平，这是之前白色说明的根因。
-		// 先把服务端拆成相邻多行的描述拼回整句再翻（词典里有整句译文），
-		// 按原行数比例回填，行数与行宽观感不变。
-		// 乐谱：标题（乐谱）可以翻，下面的曲名/署名保持服务器原样——
-		// 曲名与作者是玩家数据，翻了反而认不出是哪张谱。
-		if (!lines.isEmpty()
-				&& lines.get(0).getString().trim().matches("(?i)^music sheet$")) {
-			for (int i = 1; i < lines.size(); i++) {
-				Lang.suppressDrawn(lines.get(i).getString(), 600_000L);
-			}
-		}
-		List<Component> translated = Lang.joinWrappedDescriptionLines(lines);
-		// Version independent of the dictionary: a tooltip line carrying one of the pack's 1500 px icon
-		// glyphs is 1500 px wide, and the tooltip's own background sprite is then stretched across the
-		// screen as a translucent band. Those glyphs only make sense inside a scaled pose.
-		List<Component> cleaned = Lang.sanitiseTooltipLines(translated);
-		if (cleaned != lines) {
-			cir.setReturnValue(cleaned);
-		}
+		rewritten = EnchantLevelTooltip.add(stack, id, rewritten);
+		if (rewritten != lines) cir.setReturnValue(rewritten);
 	}
 }

@@ -34,7 +34,7 @@ Uncommon	罕见	品质
 Rare	稀有	品质
 Epic	史诗	品质
 Legendary	传说	品质
-Mythic	神话	品质
+Mythic	Mythic	品质
 Divine	神圣	品质
 Special	特殊	品质
 Unique	独特	品质
@@ -168,14 +168,14 @@ Minion	仆从	玩法
 Pet	宠物	玩法
 Event	活动	玩法
 Season	赛季	玩法
-Rank	等级	玩法
+Rank	Rank	玩法
 Score	分数	玩法
 Wave	波次	玩法
 Kills	击杀	玩法
 Deaths	死亡	玩法
 Assists	助攻	玩法
 Victory	胜利	玩法
-Defeat	失败	玩法
+Defeat	击败	玩法
 Listings	拍卖列表	界面
 Seller	卖家	界面
 Price	价格	界面
@@ -220,7 +220,7 @@ archaeology	考古学	服务器
 all	全部	服务器
 discovered	已发现	服务器
 undiscovered	未发现	服务器
-complete	完整	服务器
+complete	完成	服务器
 general	通用	服务器
 illager	灾厄村民	服务器
 savanna	热带草原	服务器

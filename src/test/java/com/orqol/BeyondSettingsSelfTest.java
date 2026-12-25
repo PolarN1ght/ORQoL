@@ -10,6 +10,7 @@ import com.orqol.gui.BeyondSettingsLayout.Layout;
 import com.orqol.gui.BeyondSettingsLayout.Tab;
 import com.orqol.gui.BeyondSettingsLayout.TabBox;
 import com.orqol.gui.BeyondSettingsVideoLayout;
+import com.orqol.gui.VideoEffect;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -37,7 +38,55 @@ public final class BeyondSettingsSelfTest {
 		scaling();
 		resources();
 		cards();
+		effectsAndEnglish();
 		end();
+	}
+
+	private static void effectsAndEnglish() {
+		var effects = VideoEffect.values();
+		expect("no optional mods", VideoEffect.installed(id -> false).isEmpty());
+		expect("shader only", VideoEffect.installed("iris"::equals).equals(List.of(VideoEffect.SHADERS)));
+		expect("compact in menu order", VideoEffect.installed(java.util.Set.of("vframegen", "punchy_moves", "diorama")::contains)
+			.equals(List.of(VideoEffect.MOVES, VideoEffect.MAP, VideoEffect.FRAMES)));
+		expect("all integration IDs", effects.length == 12 && VideoEffect.installed(id -> true)
+			.stream().filter(VideoEffect::hasSwitch).count() == 11 && !VideoEffect.MOVES.hasSwitch());
+		for (boolean en : List.of(false, true)) for (int width : new int[]{320, 480, 640, 853, 1280, 1920}) {
+			int height = width * 9 / 16;
+			var panel = BeyondSettingsLayout.compute(width, height, en).rightPanel();
+			var shaders = BeyondSettingsVideoLayout.shortcut(width, height, true, en);
+			var extras = BeyondSettingsVideoLayout.shortcut(width, height, false, en);
+			expect("shortcut row " + width, shaders.right() <= extras.x() && extras.right() < panel.right()
+				&& shaders.bottom() <= BeyondSettingsVideoLayout.compute(width, height, en).resourcePacks().y());
+			boolean compact = true;
+			for (int mask = 0; mask < (1 << effects.length); mask++) {
+				int index = 0;
+				for (var effect : effects) {
+					if ((mask & (1 << effect.ordinal())) == 0) continue;
+					var row = BeyondSettingsVideoLayout.effectRow(width, height, index, effect.hasSwitch(), en);
+					var last = row.toggle() == null ? row.card() : row.toggle();
+					compact &= (row.toggle() != null) == effect.hasSwitch() && row.card().x() > panel.x()
+						&& row.card().bottom() < panel.bottom() && last.right() < panel.right()
+						&& (row.toggle() == null || row.card().right() < row.toggle().x())
+						&& (index % 2 != 0 || last.right() < BeyondSettingsVideoLayout.effectRow(width, height, index + 1, true, en).card().x());
+					index++;
+				}
+			}
+			expect("all subsets fit " + width, compact);
+		}
+		for (var effect : effects) {
+			var bounds = BeyondSettingsVideoLayout.effectRow(1280, 720, effect.ordinal(), effect.hasSwitch());
+			detail(effect.sprite(), bounds.card(),
+				BeyondSettingsVideoLayout.effectRow(1280, 720, effect.ordinal(), effect.hasSwitch(), true).card());
+		}
+		detail("shaders", BeyondSettingsVideoLayout.shortcut(1280, 720, true),
+			BeyondSettingsVideoLayout.shortcut(1280, 720, true, true));
+		detail("effects", BeyondSettingsVideoLayout.shortcut(1280, 720, false),
+			BeyondSettingsVideoLayout.shortcut(1280, 720, false, true));
+		checkHomeGrid(true);
+		checkHomeGrid(false);
+		for (String key : List.of("resume", "settings", "quit")) card("en/pause/" + key, 216, 48);
+		for (String key : List.of("multiplayer", "origin", "single")) card("en/title/" + key, 320, 92);
+		for (String key : List.of("mods", "settings", "community", "quit")) card("en/title/" + key, 74, 40);
 	}
 
 	private static void baseLayout() {
@@ -270,9 +319,71 @@ public final class BeyondSettingsSelfTest {
 			checkPage("OR+", panel, boxes);
 			expect("API label aligned", orb.apiKeyField().x() == orb.apiKeyLabel().x());
 			expect("address label aligned", orb.serverIpField().x() == orb.serverIpLabel().x());
+			englishTypography(w, h, base.scale());
 			expect("aligned sliders", video.maxFramerate().control().x() == controls.mouseSensitivity().control().x());
 			expect("aligned modes", controls.sneakMode().value().right() == controls.sprintMode().value().right());
 			expect("aligned controls", controls.discreteScrolling().control().x() == controls.sneakMode().control().x());
+		}
+	}
+
+	private static void englishTypography(int w, int h, float scale) {
+		var chat = BeyondSettingsLayout.compute(w, h, true);
+		var video = BeyondSettingsVideoLayout.compute(w, h, true);
+		var sound = BeyondSettingsAudioLayout.compute(w, h, true);
+		var controls = BeyondSettingsControlsLayout.compute(w, h, true);
+		var access = BeyondSettingsAccessibilityLayout.compute(w, h, true);
+		Box panel = chat.rightPanel();
+		checkFields("English chat", panel, chat, chat.headerPage(), chat.changeLanguage());
+		checkFields("English audio", panel, sound, chat.headerPage(), sound.moreSoundOptions());
+		checkFields("English controls", panel, controls, chat.headerPage(), controls.keyBinds());
+		checkFields("English accessibility", panel, access, chat.headerPage());
+		var shader = BeyondSettingsVideoLayout.shortcut(w, h, true, true);
+		var effects = BeyondSettingsVideoLayout.shortcut(w, h, false, true);
+		sameColumn(shader, video.skinCustomization());
+		sameColumn(effects, video.moreVideoOptions());
+		sameColumn(video.resourcePacks(), video.fast());
+		sameColumn(video.skinCustomization(), video.fancy());
+		sameColumn(video.moreVideoOptions(), video.fabulous());
+		expect("same card gap", Math.abs((effects.x() - shader.right()) - (video.resourcePacks().y() - shader.bottom())) <= 1);
+		for (int i = 0; i < VideoEffect.values().length; i++) {
+			var row = BeyondSettingsVideoLayout.effectRow(w, h, i, true, true);
+			var noSwitch = BeyondSettingsVideoLayout.effectRow(w, h, i, false, true);
+			expect("switch does not resize card", row.card().equals(noSwitch.card()) && noSwitch.toggle() == null);
+			sameColumn(row.card(), BeyondSettingsVideoLayout.effectRow(w, h, i % 2, true, true).card());
+			expect("aligned switch center", Math.abs(row.card().centerY() - row.toggle().centerY()) <= 1);
+		}
+		checkFields("English video", panel, video, video.resourcePacks(), video.skinCustomization(),
+			video.moreVideoOptions(), video.qualityLabel(), video.fast(), video.fancy(), video.fabulous(),
+			shader, effects);
+		var left = new ArrayList<>(List.of(chat.headerSettings(), chat.back()));
+		for (TabBox tab : chat.tabs()) left.add(tab.box());
+		checkPage("English sidebar", chat.leftPanel(), left);
+		expect("English menu centered", Math.abs(w - panel.right() - chat.leftPanel().x()) <= 1);
+		var orb = BeyondSettingsOrbLayout.compute(w, h, true);
+		var cells = new ArrayList<>(List.of(chat.headerPage(), orb.translation(), orb.prevPage(), orb.nextPage(),
+			orb.pageIndicator(), orb.serverIpLabel(), orb.serverIpField(), orb.apiKeyLabel(), orb.apiKeyField()));
+		for (int i = 0; i < BeyondSettingsOrbLayout.PAGE_SIZE; i++) cells.add(orb.itemBox(i));
+		checkPage("English OR+", panel, cells);
+		// 26.3 ASCII widths including shadow. Even a resource pack with wider glyphs keeps the same size.
+		expect("Simulation Distance", video.simulationDistance().label().width() >= 94 * scale);
+		expect("Quake Pro", video.fov().value().width() >= 52 * scale);
+		expect("Directional Audio", sound.directionalAudio().label().width() >= 84 * scale);
+		expect("Toggle", controls.sneakMode().value().width() >= 34 * scale);
+		expect("Use Item/Place Block", controls.useMode().label().width() >= 106 * scale);
+		expect("Command Suggestions", chat.commandList().label().width() >= 107 * scale);
+		expect("Text Background Opacity", chat.bgOpacity().label().width() >= 126 * scale);
+		expect("6.0 second(s)", chat.chatDelay().value().width() >= 69 * scale);
+		expect("Improved Transparency", video.improvedTransparency().label().width() >= 123 * scale);
+		expect("See-Through Leaves", video.seeThroughLeaves().label().width() >= 107 * scale);
+		expect("Jukebox/Note Blocks", sound.noteBlocks().label().width() >= 106 * scale);
+		for (Field field : List.of(chat.chatDelay(), video.simulationDistance(), sound.ui(),
+				controls.useMode(), access.glintStrength())) {
+			expect("same English page scale", field.scale() == scale);
+			for (int pixels : new int[] {10, 52, 94, 160}) {
+				expect("same English label scale", field.label().textScale(true, scale, pixels, 9) == scale);
+				expect("same English readout scale", field.value().textScale(true, scale, pixels, 9) == scale);
+			}
+			expect("Chinese still fits", field.label().textScale(false, scale, 160, 9) < scale);
 		}
 	}
 
@@ -318,6 +429,17 @@ public final class BeyondSettingsSelfTest {
 
 	private static void resources() {
 		String root = "/assets/orqol/textures/gui/realms/options/";
+		for (Tab tab : Tab.values()) {
+			for (String key : List.of(tab.icon(), tab.activeIcon())) {
+				try (InputStream in = BeyondSettingsSelfTest.class.getResourceAsStream(root + "en/" + key + ".png")) {
+					BufferedImage button = ImageIO.read(in);
+					expect("English sidebar " + key, button.getWidth() == 111 + BeyondSettingsLayout.EN_EXTRA
+						&& button.getHeight() == 17);
+				} catch (IOException e) {
+					throw new AssertionError("Cannot read English sidebar " + key, e);
+				}
+			}
+		}
 		for (String name : new String[] {
 			"option_background.png",
 			"option_back.png", "option_back_active.png",
@@ -345,18 +467,55 @@ public final class BeyondSettingsSelfTest {
 		}
 	}
 
+	private static void checkHomeGrid(boolean english) {
+		var home = BeyondSettingsLayout.home(english);
+		var cards = home.cards();
+		String prefix = english ? "en/home/" : "home/";
+		String path = "/assets/orqol/textures/gui/realms/" + (english ? "home_en.png" : "home.png");
+		try (InputStream in = BeyondSettingsSelfTest.class.getResourceAsStream(path)) {
+			BufferedImage panel = ImageIO.read(in);
+			expect("panel fits art", panel.getWidth() == home.panel().width() && panel.getHeight() == home.panel().height());
+		} catch (IOException e) {
+			throw new AssertionError("Cannot read " + path, e);
+		}
+		expect("centered home", home.panel().centerX() == 640 && home.panel().centerY() == 360);
+		expect("footer spans grid", cards.get(0).x() == home.done().x() && cards.get(5).right() == home.done().right());
+		var boxes = new ArrayList<>(List.of(home.back(), home.help(), home.done()));
+		for (int i = 0; i < cards.size(); i++) {
+			Box box = cards.get(i);
+			boxes.add(box);
+			card(prefix + BeyondSettingsLayout.HOME_TABS.get(i).homeSprite(), box.width(), box.height());
+			sameColumn(cards.get(i % 3), box);
+			expect("same row baseline", box.y() == cards.get(i / 3 * 3).y());
+			expect("same width", box.width() == cards.get(0).width());
+			if (i % 3 != 0) expect("column gap", box.x() - cards.get(i - 1).right() == 12);
+			if (i >= 3) expect("row gap", box.y() - cards.get(i - 3).bottom() == (english ? 12 : 10));
+		}
+		checkPage(prefix, home.panel(), boxes);
+		if (english) card(prefix + "done", home.done().width(), home.done().height());
+	}
+
+	private static void sameColumn(Box first, Box second) {
+		expect("shared column edges", first.x() == second.x() && first.right() == second.right());
+	}
+
 	private static void cards() {
 		var home = BeyondSettingsLayout.HOME_TABS;
 		expect("home order", home.equals(List.of(Tab.VIDEO, Tab.MUSIC, Tab.CONTROLS,
 			Tab.CHAT, Tab.ORB, Tab.MODS)));
 		expect("home sprites", home.stream().map(Tab::homeSprite).toList()
 			.equals(List.of("video", "music", "controls", "chat", "plus", "mods")));
-		for (Tab tab : home) card("home/" + tab.homeSprite(), 150, 78);
 		try (InputStream in = BeyondSettingsSelfTest.class.getResourceAsStream(
 				"/assets/orqol/textures/gui/realms/home.png")) {
 			BufferedImage panel = ImageIO.read(in);
 			expect("compact settings panel", panel.getWidth() == 502 && panel.getHeight() == 292);
 			BufferedImage done = sprite("home/done");
+			// 中文完成按钮悬停时整块提亮，保留原本的黑色外框。
+			BufferedImage hover = sprite("home/done_hover");
+			expect("Chinese footer hover bounds", hover.getWidth() == done.getWidth()
+				&& hover.getHeight() == done.getHeight());
+			expect("Chinese footer hover frame", hover.getRGB(0, 0) == 0xFF000000);
+			expect("Chinese footer hover fill", hover.getRGB(10, 10) != done.getRGB(10, 10));
 			expect("done fits compact footer", done.getWidth() == panel.getWidth() - 28
 				&& 238 + done.getHeight() + 16 == panel.getHeight());
 		} catch (IOException e) {
@@ -365,16 +524,21 @@ public final class BeyondSettingsSelfTest {
 
 		// 1280 × 720 下每个二级按钮刚好对应一张原尺寸 PNG。
 		var video = BeyondSettingsVideoLayout.compute(1280, 720);
-		detail("packs", video.resourcePacks());
-		detail("skin", video.skinCustomization());
-		detail("video_more", video.moreVideoOptions());
-		detail("fast", video.fast());
-		detail("fancy", video.fancy());
-		detail("fabulous", video.fabulous());
-		detail("audio_more", BeyondSettingsAudioLayout.compute(1280, 720).moreSoundOptions());
-		detail("bindings", BeyondSettingsControlsLayout.compute(1280, 720).keyBinds());
-		detail("language", BeyondSettingsLayout.compute(1280, 720).changeLanguage());
-		detail("translation", BeyondSettingsOrbLayout.compute(1280, 720).translation());
+		var en = BeyondSettingsVideoLayout.compute(1280, 720, true);
+		detail("packs", video.resourcePacks(), en.resourcePacks());
+		detail("skin", video.skinCustomization(), en.skinCustomization());
+		detail("video_more", video.moreVideoOptions(), en.moreVideoOptions());
+		detail("fast", video.fast(), en.fast());
+		detail("fancy", video.fancy(), en.fancy());
+		detail("fabulous", video.fabulous(), en.fabulous());
+		detail("audio_more", BeyondSettingsAudioLayout.compute(1280, 720).moreSoundOptions(),
+			BeyondSettingsAudioLayout.compute(1280, 720, true).moreSoundOptions());
+		detail("bindings", BeyondSettingsControlsLayout.compute(1280, 720).keyBinds(),
+			BeyondSettingsControlsLayout.compute(1280, 720, true).keyBinds());
+		detail("language", BeyondSettingsLayout.compute(1280, 720).changeLanguage(),
+			BeyondSettingsLayout.compute(1280, 720, true).changeLanguage());
+		detail("translation", BeyondSettingsOrbLayout.compute(1280, 720).translation(),
+			BeyondSettingsOrbLayout.compute(1280, 720, true).translation());
 		for (int width : new int[] {320, 427, 640, 854, 960, 1280, 1920, 3840}) {
 			var layout = BeyondSettingsVideoLayout.compute(width, width * 9 / 16);
 			expect("presets do not overlap " + width,
@@ -383,8 +547,9 @@ public final class BeyondSettingsSelfTest {
 		}
 	}
 
-	private static void detail(String sprite, Box bounds) {
+	private static void detail(String sprite, Box bounds, Box english) {
 		card("details/" + sprite, bounds.width(), bounds.height());
+		card("en/details/" + sprite, english.width(), english.height());
 	}
 
 	private static BufferedImage sprite(String name) throws IOException {

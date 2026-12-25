@@ -7,7 +7,8 @@ import java.util.regex.Pattern;
 public final class Normalizer {
     private static final Pattern FORMAT_CODE = Pattern.compile("§[0-9a-fk-orA-FK-ORxX]");
     private static final Pattern SPACES = Pattern.compile("[ \t\u00a0\u3000]+");
-    private static final Pattern NUMBERS = Pattern.compile("\\d+(?:[.,]\\d+)?");
+    // Keep grouped prices and decimal rates intact. Commas followed by spaces separate coordinates.
+    public static final Pattern NUMBERS = Pattern.compile("\\d+(?:,\\d{3}(?!\\d))*(?:\\.\\d+)?");
     /** 服务器用图形字编码颜色，剥掉图形后常留下孤立颜色码数字（如 "7Event"）。 */
     private static final Pattern ORPHAN_CODE = Pattern.compile("(?<![A-Za-z0-9])[0-9](?=[A-Z][a-z])");
 
@@ -135,7 +136,10 @@ public final class Normalizer {
 
     /** 把数字替换成 # 的模板键，"You earned 250 Coins" 与 "You earned 9 Coins" 共用一个条目。 */
     public static String templateKey(String cleaned) {
-        String key = cacheKey(cleaned);
+        return templateFromKey(cacheKey(cleaned));
+    }
+
+    static String templateFromKey(String key) {
         for (int i = 0; i < key.length(); i++) {
             char c = key.charAt(i);
             if (c >= '0' && c <= '9') {

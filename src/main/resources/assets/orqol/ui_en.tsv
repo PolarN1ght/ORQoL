@@ -1,0 +1,465 @@
+设置	Settings
+游戏设置	Options
+游戏菜单	Game Menu
+多人游戏	Multiplayer
+起源领域	Origin Realms
+直接加入起源领域	Join Origin Realms
+单人游戏	Singleplayer
+模组	Mods
+社群	Community
+点击复制群号	Copy QQ group number
+退出游戏	Quit Game
+加入 Origin Realms 官方 Discord	Join the official Origin Realms Discord
+制作人员与版权信息	Credits & Attribution
+无法连接 Origin Realms	Could not connect to Origin Realms
+仅限起源领域服务器	Only available on Origin Realms
+继续游戏	Resume
+断开连接	Disconnect
+保存并退出世界	Save and Quit
+个人档案	Profile
+好友	Friends
+服务器链接	Server Links
+当前服务器没有提供可用的链接。	This server has no links.
+无法打开模组列表	Could not open the mod list
+请检查是否安装了兼容的 ModMenu。	Install a compatible version of Mod Menu.
+返回	Back
+帮助	Help
+点击下方 OR+ 设置可修改全部功能和翻译接口	Open OR+ Settings to manage features and translation services.
+打开全部 OR+ 设置	Open all OR+ settings
+打开模组菜单（需要安装 ModMenu）	Open Mod Menu (requires Mod Menu)
+完成	Done
+视频页标题	Video Settings
+音乐页标题	Music & Sound Options
+控制页标题	Controls
+聊天延迟关闭	None
+聊天延迟秒数	%s second(s)
+最低灵敏度	*yawn*
+最高灵敏度	HYPERSPEED!!!
+聊天与语言	Chat Settings
+聊天设置	Chat Settings...
+视频设置	Video Settings...
+音乐与声音	Music & Sounds...
+控制	Controls...
+无障碍	Accessibility Settings
+无障碍设置	Accessibility Settings...
+OR+ 设置	OR+ Settings
+模组菜单	Mod Menu
+更改语言	Language...
+聊天可见性	Chat
+聊天颜色	Colors
+网页链接	Web Links
+链接提示	Prompt on Links
+命令提示	Command Suggestions
+简化调试信息	Reduced Debug Info
+聊天文字不透明度	Chat Text Opacity
+背景不透明度	Text Background Opacity
+聊天文字大小	Chat Text Size
+行间距	Line Spacing
+聊天延迟	Chat Delay
+聊天宽度	Width
+聚焦高度	Focused Height
+未聚焦高度	Unfocused Height
+光影设置	Shader Packs...
+模组特效	Mod Effects
+资源包	Resource Packs...
+皮肤自定义	Skin Customization...
+更多视频选项	More Video Options...
+画质	Preset
+流畅	Fast
+精致	Fancy
+极佳	Fabulous!
+渲染距离	Render Distance
+模拟距离	Simulation Distance
+视场角	FOV
+最大帧率	Max Framerate
+暂停遮罩强度	Pause Shade
+垂直同步	VSync
+可透视树叶	See-Through Leaves
+平滑光照	Smooth Lighting
+实体阴影	Entity Shadows
+改进透明显示	Improved Transparency
+无限制	Unlimited
+关闭	OFF
+正常	Normal
+雷神之锤	Quake Pro
+按键绑定	Key Binds...
+鼠标灵敏度	Sensitivity
+滚轮灵敏度	Scroll Sensitivity
+疾跑窗口	Sprint Window
+离散滚动	Discrete Scrolling
+反转鼠标 X	Invert Mouse X
+反转鼠标 Y	Invert Mouse Y
+光标变化	Allow Cursor Changes
+潜行模式	Sneak
+攻击模式	Attack/Destroy
+疾跑模式	Sprint
+使用物品模式	Use Item/Place Block
+自动跳跃	Auto-Jump
+切换	Toggle
+按住	Hold
+更多声音选项	More Sound Options...
+字幕	Closed Captions
+定向音频	Directional Audio
+主音量	Master Volume
+音乐	Music
+音符盒	Jukebox/Note Blocks
+天气	Weather
+方块	Blocks
+敌对生物	Hostile Mobs
+友好生物	Friendly Mobs
+玩家	Players
+环境	Ambient/Environment
+旁白	Narrator/Voice
+界面	UI
+视角摇晃	View Bobbing
+天空闪光	Hide Sky Flashes
+扭曲效果	Distortion Effects
+视场角效果	FOV Effects
+黑暗脉动	Darkness Pulsing
+受伤倾斜	Damage Tilt
+附魔光效强度	Glint Strength
+附魔光效速度	Glint Speed
+翻译接口	Translation API
+选择翻译服务商，填写密钥并测试	Choose a provider, enter your key and test it.
+上一页	Previous
+下一页	Next
+主菜单服务器连接地址	Main Menu's Server IP
+服务器 IP	Server IP
+配方按键	Recipe Keys
+连接失败	Connection Failed
+更改 IP	Change IP
+起源领域服务器地址	Origin Realms Address
+服务器地址	Server Address
+保存	Save
+取消	Cancel
+地址无效，请输入 host 或 host:port	Enter a valid host or host:port
+OR+ 主菜单 Origin Realms 按钮使用的地址（可带 :端口）	Address for the Origin Realms button (optional port)
+搜索物品图鉴	Item Catalog
+中文或英文名称	Chinese or English
+回车搜索 · ↑↓ 选词	Enter to search · ↑↓ to select
+搜索拍卖行	Auction Search
+输入物品名…	Item name…
+建议使用英文搜索	Try English item names
+搜索玩家	Find Player
+输入玩家名…	Player name…
+词库未命中，请在 O 键设置开启在线翻译	Enable online translation in settings
+正在翻译…	Translating…
+翻译失败，无法搜索该内容	Translation failed
+搜索	Find
+输入玩家名后按回车查看资料	Enter to view profile
+未匹配，请换词或用英文	No match. Try another name.
+快速上架	List Item
+上架中…	Listing…
+Shift + 左键选物品	Shift-click to select
+输入总价	Total price
+回车确认上架	Enter to list
+请先选择物品	Select an item
+请输入总价	Enter a total price
+价格最多 9 位	Up to 9 digits
+物品已变化，请重选	Item changed. Reselect.
+数量已变，请重新定价	New count. Set price.
+请先放下鼠标上的物品	Put the item back before listing.
+关闭拍卖行界面超时	Auctions timed out
+背包物品未恢复，未上架	Inventory unavailable
+上架中	Listing
+确认上架	List
+选择上架物品	Choose an item
+点击背包物品，再放入左格	Move an item into the left slot
+点击左格放入物品	Click the left slot
+上架价格	Price
+红宝石	Rubies
+输入价格	Enter price
+正在上架，请稍候…	Listing your item…
+正在返回拍卖行…	Returning to auctions…
+点击背包可取消拿取	Click inventory to put it back
+Shift + 左键可直接选中物品	Shift-click to select an item
+使用数字键输入，退格键修改	Enter digits. Backspace to edit.
+请核对数量和价格，回车上架	Check amount and price. Enter to list.
+价格须大于零	Price must be positive
+价格最多 9 位，请核对金额	Up to 9 digits
+请先把物品放入左上角物品格	Choose an item first
+请输入 1 至 999,999,999 之间的价格	Price range 1–999,999,999
+物品或数量已变化，请重新选择	Stack changed. Select it again.
+弹窗已收起，可在聊天栏查看	Dismissed. Check chat for details.
+玩家名见聊天栏	See chat for name
+忽略	Ignore
+接受	Accept
+传送请求	Teleport
+想传送到你身边	Wants to teleport to you
+传送到对方	Teleport
+邀请你传送到对方身边	Wants you to teleport to them
+交易请求	Trade
+想与你交易	Wants to trade with you
+好友请求	Friend Request
+想加你为好友	Wants to be friends
+领域邀请	Realm Invite
+邀请你加入对方的领域	Invites you to their realm
+组队邀请	Party Invite
+邀请你加入队伍	Invites you to a party
+私聊消息	Private Message
+有人 @ 你	Mention
+有人正在找你（点击聊天栏查看）	Check chat for details
+Origin Realms 导航栏（12 按钮）	Origin Realms navigation
+物品目录	Item Catalog
+日志	Journal
+主菜单	Main Menu
+衣橱	Wardrobe
+徽章	Badges
+社交	Social
+出生点	Spawn
+领域	Realms
+拍卖行	Auction House
+宠物	Pets
+每日连续任务	Daily Streaks
+左键：中英文搜索物品	Click to search in Chinese or English
+Shift+左键：打开图鉴 (/catalog)	Shift-click for the catalog (/catalog)
+右键：打开商店 (/store)	Right-click for the store (/store)
+左键：打开日志 (/journal)	Open journal (/journal)
+左键：打开主菜单 (/?)	Open the main menu (/?)
+右键：打开传送导航 (/navigator)	Right-click to travel (/navigator)
+左键：打开个人档案 (/profile)	Open profile (/profile)
+右键：打开衣橱 (/wardrobe)	Right-click for wardrobe (/wardrobe)
+左键：打开衣橱 (/wardrobe)	Open wardrobe (/wardrobe)
+左键：打开徽章 (/badges)	Show badges (/badges)
+左键：打开社交菜单 (/social)	Open social menu (/social)
+右键：搜索玩家	Right-click to find players
+左键：返回出生点 (/spawn)	Return to spawn (/spawn)
+Shift+左键：查看开放世界 (/navigator worlds)	Shift-click for worlds (/navigator worlds)
+右键：传送到自己的领域 (/realm tp)	Right-click to visit your realm (/realm tp)
+左键：打开领域列表 (/navigator realms)	Browse realms (/navigator realms)
+右键：管理领域成员 (/realm members)	Right-click for members (/realm members)
+左键：打开拍卖行 (/ah)	Open auctions (/ah)
+Shift+左键：查找手中的物品 (/ah find)	Shift-click to find held item (/ah find)
+右键：搜索物品	Right-click to search items
+潜行+右键：快速上架	Sneak + right-click to list
+左键：打开宠物菜单 (/pets)	Open pets (/pets)
+左键：查看每日连续任务 (/streaks)	View daily streaks (/streaks)
+汉化与聊天翻译	Translation
+翻译服务器界面、物品说明和聊天内容。聊天翻译还受翻译服务配置影响。	Translate server menus, item descriptions and chat. Chat also depends on the translation service.
+本地学习库	Local Cache
+在本机保存并复用译文，遇到相同内容时减少重复翻译。	Reuse translations saved on this device.
+大字形支持	Large Glyphs
+支持服务器资源包中的超大字形，避免菜单背景和图标缺失。切换后建议重载资源。	Support oversized menu graphics in the server pack. Reload resources after changing this.
+玩家名保护	Protect Names
+翻译时尽量保留玩家名，避免名字被当作普通单词翻译。	Keep player names intact during translation.
+火箭 HUD	Rocket HUD
+在屏幕上显示火箭靴的剩余燃料。	Show remaining rocket boot fuel.
+提交清单 HUD	Delivery HUD
+在屏幕上列出每日提交任务所需的材料和数量。	Show items and quantities needed for daily deliveries.
+提交清单自动请求	Refresh Tasks
+清单需要更新时自动向服务器发送 /streaks。关闭后可手动打开任务菜单刷新。	Send /streaks when the list needs updating. Otherwise open the menu manually.
+Jacko 收购提示	Jacko Crop HUD
+从 Twiggy 获得情报后，在右上角显示五天的收购顺序。隐藏或到期后恢复提交清单。	Show five days of Jacko's crops at the top right after getting intel from Twiggy. The delivery list returns when hidden or expired.
+命令宏	Command Macros
+允许通过绑定的快捷键执行你保存的命令。命令会发送给服务器。	Run saved server commands using key bindings.
+背包导航栏	Inventory Navigator
+在背包界面显示常用菜单的快捷入口。	Show menu shortcuts below your inventory.
+配方快捷查询	Recipe Lookup
+在容器内将鼠标移到物品上，默认按 R 查配方、按 U 查用途。	Hover over an item. By default R shows recipes and U shows uses.
+OR+ 主菜单	Custom Main Menu
+使用 OR+ 的游戏主菜单。关闭后恢复原有主菜单。	Use the custom OR+ title screen.
+OR+ 暂停菜单	Custom Pause Screen
+按 Esc 时显示 OR+ 暂停菜单及内置设置页。	Show the OR+ pause menu and settings when you press Esc.
+OR+ 加载画面	Custom Loading Screens
+使用 OR+ 的资源加载画面。	Use the OR+ resource loading screen.
+OR+ 连接/断开界面	OR+ Connection
+使用 OR+ 的连接进度和断开连接页面。	Use OR+ connection and disconnect screens.
+命令补全	Completions
+输入聊天内容时，用 @ 补全玩家名，用英文冒号补全表情。	Use @ for player names and a colon for emojis in chat.
+剔除优化	Culling
+跳过视野外的展示实体等不需要绘制的内容。发现模型异常消失时可关闭排查。	Skip hidden display entities. Turn off if models disappear.
+皮肤缓存修复	Skin Cache Fix
+翻页时刷新失效的皮肤缓存，减少头像显示错误或纹理丢失。	Refresh stale skins when changing pages.
+强制无边框全屏	Borderless
+全屏时使用覆盖桌面的无边框窗口，方便切换应用。	Use a borderless window in fullscreen mode.
+可疑方块保护	Protect Blocks
+降低误挖可疑方块的风险，方便使用刷子考古。	Prevent accidental mining of suspicious blocks.
+拍卖成交提示音	Auction Chime
+自己的拍卖物品成交时播放提示音。	Play a sound when your auction sells.
+快速上架窗口	Quick Listing
+潜行右键背包下方的拍卖行，或点击拍卖行的加号。确认后将整组物品换到主手，发送两次上架命令。	Hold Sneak and right-click Auctions below your inventory, or click + in auctions. Confirming moves the stack to your main hand and sends the listing command twice.
+自动钓鱼	Auto Reel
+手动抛竿后自动响应咬钩并收线，只处理这一竿，不会自动再次抛竿。	Reel in a bite after you cast manually. Does not cast again.
+炫彩兼容	Chroma Fix
+开启光影时重建服务器物品的特殊漆面，减少整件物品变成洋红色等异常。	Restore special item finishes when using shaders.
+雕像着色器修复	Statue Fix
+在光影下还原命名雕像各部件的位置和材质，减少雕像消失或错位。	Restore statue parts and materials when using shaders.
+社交菜单过滤	Social Filter
+在社交菜单中隐藏 NPC、表情等占用玩家列表的虚拟角色。	Hide NPCs and other virtual players in the social menu.
+过场动画增强	Cutscenes
+在以雕刻南瓜触发的过场中锁定鼠标并将视野固定为 70。	Lock the mouse and set FOV to 70 during carved pumpkin cutscenes.
+自定义物品 ID	Custom IDs
+开启高级物品提示（F3+H）后显示服务器物品的真实 ID，方便区分使用相同原版物品的不同道具。	Show server item IDs in advanced tooltips (F3+H).
+原版放置逻辑	Block Placement
+未潜行时，手持方块右键点不可交互的音符盒装饰方块，可尝试贴着它放置。手持其他物品时会尝试使用。关闭后装饰方块会拦下右键，仍不会调音。模拟潜行和快速放置由其他开关控制。	Allow normal placement against decorative note blocks when standing. Other held items can be used normally.
+自定义方块平滑破坏	Smooth Mining
+减少网络延迟导致的自定义方块破坏后短暂重现或闪烁。	Reduce flicker when mining custom blocks on slow connections.
+交互请求提醒	Request Alerts
+收到传送、交易、私聊或被人提及时，在右上角显示通知并播放提示音。	Show alerts for teleport and trade requests, private messages and mentions.
+聊天频道固定	Pin Chat
+记住选中的聊天频道或私聊对象，发言时自动补上对应的命令前缀。	Remember the selected channel or recipient and add the command prefix.
+邀请确认弹窗	Invites
+收到传送、交易、好友、领域或组队邀请时显示确认窗口。	Show a confirmation for teleport, trade, friend, realm and party requests.
+单价 Lore	Unit Prices
+在成组物品的价格下方显示每件的平均价格，方便比较。	Show the average price per item for stacks.
+手势拥有提示	Gesture Status
+在手势代币说明中标注是否已拥有，依据服务器返回的手势命令补全判断。	Check server command suggestions to show which gestures you own.
+饰品拥有提示	Cosmetic Status
+在饰品说明中标注是否已拥有，结果取决于已读取的饰品信息。	Use known cosmetic data to show which items you own.
+作物星级	Crop Stars
+在物品格左上角用星星显示作物品质。	Show crop quality in the top-left corner of the slot.
+特殊颜色 Lore	Special Colors
+在可染色物品的说明中标明是否为特殊颜色。	Mark special colors in dyeable item tooltips.
+表情选择器	Emoji Picker
+打开聊天时提供表情选择入口，点选即可插入表情。	Choose an emoji to insert in chat.
+快捷设家	Quick Home
+左键设家，Shift 加左键删除，右键查看列表。可用滚轮切换目标，操作会发送服务器命令。	Click to set a home, Shift-click to delete, right-click for a list. Scroll to change targets. This sends server commands.
+移除聊天指示条	Hide Chat Bars
+隐藏聊天消息旁的指示条，仅改变显示效果。	Hide the indicator bars beside chat messages.
+屏蔽 Genie 广告和提示音	Mute Genie
+隐藏 Genie 随机推送的商店广告，并屏蔽对应提示音。	Hide random Genie ads and mute their sounds.
+队伍消息提示音	Party Chime
+收到队伍聊天消息时播放提示音。	Play a sound on party messages.
+主播模式	Streamer Mode
+隐藏部分位置和领域信息，包括相关界面和 Discord 状态。不会遮挡所有聊天或个人信息。	Hide some location and realm details in menus and Discord. Chat and personal data may still be visible.
+刷子大图预览	Brush Preview
+刷可疑方块到第二阶段时，放大显示里面的物品。可用 /orqol brush 调整位置和大小。	Enlarge the item at the second brushing stage. Adjust it with /orqol brush.
+自定义方块中键选取	Pick Block
+对准自定义方块按选取键（默认鼠标中键），尝试选中背包里对应的物品。	Use Pick Block on a custom block to select its item from your inventory.
+服务器资源包顺序记忆	Pack Order
+记住服务器资源包与本地资源包的排列顺序，重新连接时尝试恢复。	Remember the order of server and local packs across connections.
+自动启用 OR 资源包	Auto OR Pack
+服务器资源包设为询问时，自动接受 Origin Realms 的资源包。明确禁用时仍不加载。	Accept the Origin Realms pack when set to Prompt. Disabled stays disabled.
+Discord 状态（需 App ID）	Discord Status
+向 Discord 提供游戏状态，好友可能看到你的活动。需要先设置应用 ID。	Share game activity with Discord friends. Requires an application ID.
+主城性能模式（展示物视距/阴影）	Hub Performance
+所有场景均缩短物品展示实体的视距并关闭其投影。仅需在主城减少投影时，请改用下一项。	Reduce item display range and shadows everywhere. For hub shadows only, use the next option.
+关闭主城展示物投影	Hub Shadows Off
+仅在起源群岛关闭物品展示实体的投影，保留视距。离开主城后恢复。若同时开启主城优化模式，将沿用该模式的全局设置。	Hide item display shadows only in Origin Isles. Hub Performance takes priority.
+仅本地	Local
+免费在线	Free Online
+个人 API	Personal API
+显示	Show
+隐藏	Hide
+服务与隐私条款	Terms & Privacy
+切换服务商会丢弃未保存的密钥，每家密钥单独保存。	Unsaved keys are cleared when switching. Saved keys are separate for each service.
+粘贴本平台 API Key	Paste the provider's API key
+保存后移除密钥，改用本地翻译	Save empty to remove this key and use local translation
+注册 / 获取密钥	Get API Key
+我使用 Free 套餐	I use the Free plan
+请先确认此密钥属于 Free 套餐	Confirm that this key is on the Free plan
+切换服务商会清空当前输入的密钥	Switching providers clears the current key
+收起高级设置	Hide Advanced
+高级设置	Advanced
+获取密钥	Get Key
+接口地址	Endpoint
+粘贴 Base URL 或完整对话接口地址	Base URL or chat endpoint
+地址已切换，请重新填写密钥	Endpoint changed. Enter the key again.
+模型 ID	Model ID
+填写控制台中的模型或接入点 ID	Model or endpoint ID from the console
+粘贴 API Key，留空仅用本地翻译	Paste a key or leave blank for local translation
+测试翻译	Test
+本地模式不联网	Local mode works offline
+仅发送 Diamond sword 测试，消耗额度，不保存设置。	Sends only “Diamond sword”. Uses quota. Does not save settings.
+安全模式下无法联网测试	Online tests are disabled in safe mode
+正在测试翻译…	Testing…
+测试失败，请检查网络	Test failed. Check your connection.
+未命中的聊天、私聊、界面和搜索词会发给第三方。	Unmatched chat, DMs, UI and searches go to a third party.
+文本可能被长期保存。额度用尽后保留原文。	Text may be stored long term. Originals show past quota.
+密钥保存在本机，聊天、私聊等待译文本会发给服务商。	Key stored locally. Chat and DMs go to the provider.
+额度以平台为准，不自动切换服务商。	Provider limits apply. No automatic switching.
+仅使用本地词库和缓存	Local dictionary and cache only
+不发送翻译请求，未命中时显示原文。	No network requests. Unknown text stays unchanged.
+已保存的密钥会保留。	Your saved keys are kept.
+接口地址 · 可换成百炼工作空间地址	Endpoint · Bailian workspace URL supported
+接口地址 · Base URL 或完整地址	Endpoint · Base or full URL
+模型 ID 或接入点 ID	Model or endpoint ID
+密钥保存在本机，待译文本会发给服务商，可能计费。	Key stored locally. Provider receives text and may charge.
+免注册 · 每天最多 5000 字符	No sign-up · Up to 5,000 characters daily
+需实名认证 · 请确认该模型仍为免费	ID required · Check that the model is still free
+注册后创建密钥 · 由平台分配免费模型	Create a key · The provider selects a free model
+仅限 Free 套餐 · 付费账户可能扣费	Free plan only · Paid plans may incur charges
+阿里云百炼	Alibaba Cloud
+火山方舟	Volcengine Ark
+智谱 AI	Zhipu AI
+硅基流动	SiliconFlow
+百度千帆	Baidu Qianfan
+自定义 · OpenAI 兼容	Custom · OpenAI compatible
+请填写 HTTPS 接口地址，不含查询参数	Use an HTTPS URL without query parameters
+请填写模型或接入点 ID	Enter a model or endpoint ID
+请填写 API Key	Enter an API key
+请仅粘贴密钥，不含 Bearer 或空格	Paste the key without spaces or Bearer
+连接失败，请检查地址与网络	Check your URL and connection
+已连接，译文不符合预期	Connected. Unexpected translation.
+账户余额不足	Insufficient balance
+模型不存在或未开通	Model unavailable
+连接失败，请检查网络	Connection failed. Check your network.
+未收到译文，请检查模型与协议	No translation. Check your model and protocol.
+API Key 无效	Invalid API key
+无访问权限，请检查密钥和模型授权	Access denied. Check key and model access.
+请检查接口地址和模型 ID	Check the endpoint and model ID
+请求受限，请检查频率和额度	Check rate limits and quota
+请检查模型 ID 和接口参数	Check model ID and request parameters
+恢复默认按键	Reset Keys
+请按字母键	Press a letter
+未设置	Unbound
+请选择单个字母键	Choose a single letter
+两个操作不能使用同一按键	Choose different keys for each action
+该键已用于背包操作，请换一个	This key is used by the inventory
+在背包或容器中悬停物品，按键查询	Hover an item in your inventory or a container
+仅限起源服务器 · 自动保存	Origin Realms only · Automatically saved
+按 Esc 取消改键	Press Esc to cancel
+欢迎来到 Origin Realms！	Welcome to Origin Realms!
+开放世界每天都会重置，别在那里建基地！	Resource worlds reset every day. Build your base in your realm!
+没穿盔甲就别去和剧毒孢子兽战斗……千万别……	Bring armor before fighting a Sporeling. Seriously.
+大胃怪掉落更多宝石的几率比时运 III 附魔还高	Gluttons can yield more gems than Fortune III.
+灰熊也会抓鱼！	Grizzlies go fishing too!
+螃蟹在向你挥手，快挥回去！:D	That crab is waving. Wave back!
+如果你害怕有东西在屏幕上爬，就别靠近圣甲虫……	If bugs on your screen scare you, stay away from scarabs.
+快去把战利品罐里的老鼠干掉，别让它带着你被偷走的物品跳进熔岩！！！	Stop the loot pot rat before it takes your stolen goods into lava!
+给哞花喂特定的花，它们就会把花传播到周围	Feed Mooblooms certain flowers and watch them spread.
+鱼影的大小会告诉你钓上它需要多长时间	The size of a fish shadow hints at how long the catch will take.
+凝灰岩傀儡……确实很硬核	Tuff Golems are pretty tough.
+对凝灰岩傀儡使用蜜脾，就能让它们停下来	Use honeycomb to make a Tuff Golem stand still.
+火鸡可以帮你收割作物，但收下来的只会是一星作物……	Turkeys harvest crops, but only at one-star quality.
+气球补给箱里有时会装着非常值钱的东西……	Balloon crates can hold valuable loot.
+蜗牛吃掉 8 个枯叶堆后会产出黏液球	Snails drop slimeballs after eating eight piles of dead leaves.
+考古神器一共有 270 多件	There are over 270 archaeological artifacts.
+在开放世界碰到 Brine，记得告诉他，他是真正的英雄！	If you meet Brine in the resource worlds, tell him he is a hero!
+不要在你的领域里把不认识的成员设成居民或受信任成员！	Only grant resident or trusted status to people you know.
+用拍卖历史来找出你物品的最佳价格	Check auction history to set your prices.
+获取红宝石的方法很多：挖矿、完成獾的连续任务、和掠夺者战斗、收获作物，以及在拍卖行出售物品	Earn rubies by mining, completing Badger's streaks, fighting pillagers, farming or selling at auction.
+在拍卖行里，促销与活动物品的年份越早，价格越高	Older promotional and event items tend to fetch more at auction.
+只有 ELITE 等级的玩家才能让自己的领域一直开放。	Only ELITE players can keep their realms open at all times.
+自动熔炼和时运附魔搭配起来效果很好！	Auto Smelt pairs well with Fortune!
+用织布机制作旗帜时，没有层数上限	Looms let you add as many layers to banners as you like.
+在 Origin Realms 无法跳过夜晚，不过幸运的是幻翼不会生成	You cannot skip the night here, but phantoms do not spawn.
+把种出来的植物和作物合成补给箱、收纳袋和篮子，就能轻松存放！	Craft your crops and plants into crates, bags and baskets for storage.
+传送方块里放一个水晶碎片还是一整块水晶块都没区别……都只算一次传送……	A crystal shard and a crystal block both give a teleport block one use.
+把卵石合成岩石，再把岩石合成圆石！反过来也可以！	Craft pebbles into rocks and rocks into cobblestone, or go in reverse.
+鸣禽只需要你丢下的 6 根树枝就能筑巢	Songbirds need just six sticks on the ground to build a nest.
+把同一种颜色的南庭荠花放在紫藤树苗周围，就能长出同色的紫藤树	Surround a wisteria sapling with matching alyssum flowers to choose its color.
+你可以和其他 4 名玩家一起骑乘嗅探兽！	Five players can ride one Sniffer together!
+如果你刚丢下的重力石物品不见了，大概得抬头找找……	Lost the gravity stone you just dropped? Look up.
+发射一打纸灯笼，来一场精彩的演出吧	Launch a dozen paper lanterns for a spectacular show.
+你可以在绘画台上给饰纹陶罐上色！	You can color decorated pots at the painting table.
+回响玻璃就是你的原版屏障方块，可以用回响碎片合成！	Craft Echo Glass from echo shards to make a barrier.
+紫晶就是你在天境里能找到的原版光源！	Amethyst is a light source in the Aether.
+试着在圆石生成器上加一个尖刺陷阱，看看效果有多好！	Try adding a spike trap to a cobblestone generator.
+用生物灵魂和刷怪笼碎片合成刷怪笼，在领域里轻松搭建刷怪场！	Use mob souls and spawner fragments to make a spawner for your realm.
+把包装好的礼物送给朋友！用线和纸合成礼物包装纸	Wrap a gift for a friend. Craft wrapping paper with string and paper.
+在雪橇上使用烟花火箭，就能滑得非常快！	Use a firework rocket while sledding for a burst of speed.
+传说工具无法破坏，给它们附耐久和经验修补没有意义	Legendary tools never break. Save your Unbreaking and Mending books.
+不需要把保留图腾放在副手来避免丢失物品	Totems of Keeping work even outside your off hand.
+保留图腾能保住你的物品，但保不住你的经验……	A Totem of Keeping saves your items, but not your XP.
+用炸药棒代替沙子来合成 TNT，可以节省 20% 的火药	Use dynamite instead of sand when making TNT to save 20% gunpowder.
+潜行时使用凛风法杖，就能在空中再跳一次！	Sneak while using the wind staff for a second jump in midair.
+大份烤鱼比闪烁胡萝卜更能填饱肚子，饱和度也更高！	A large cooked fish gives more hunger and saturation than a glistering carrot.
+向监守者、灰烬魔像或天境鲸泼洒巫术虚弱药水，再试试用捕捉网捕捉它们！	Try a weakness potion and a capture net on a Warden, Ash Golem or sky whale.
+每天只能向 Jacko 卖出 3 组作物	Jacko buys up to three stacks of crops a day.
+把用不到的附魔书放进熔炉烧成附魔灰烬，再用它酿造附魔之瓶！	Smelt spare enchanted books into ashes and brew bottles of enchanting.
+装备上没有特定的附魔等级？用力量符文来提高吧！	Use a power rune to increase an enchantment level on your gear.
+总有一天，我们要请鬣蜥们吃热带冰沙……	One day we will treat the iguanas to tropical smoothies.
+Origin Realms 不是让你选择起源，也不是在买 Minecraft Realms……	Origin Realms has nothing to do with choosing origins or buying Minecraft Realms.
+别把下界合金浪费在合成砖块上！下界结构里就能找到它们！	Find netherite bricks in Nether structures and save your ingots.
+Origin Realms 最初的名字是 Realm Origins	Origin Realms was originally called Realm Origins.

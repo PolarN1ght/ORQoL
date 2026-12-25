@@ -15,6 +15,7 @@ import java.util.Map;
  */
 public final class OrState {
 	private static volatile String location;
+	private static volatile boolean inOriginIsles;
 	private static final Map<Integer, List<Component>> NAME_LINES = new HashMap<>();
 	private static final Map<Integer, Double> NAME_OFFSETS = new HashMap<>();
 	private static final Map<Integer, ItemStack> BACK_ITEMS = new HashMap<>();
@@ -24,6 +25,19 @@ public final class OrState {
 
 	public static void setLocation(String value) {
 		location = value;
+		// The enhanced channel sends the local landmark instead of "Origin Isles" in town.
+		// Match only observed city names. Unknown locations and player realms retain shadows.
+		inOriginIsles = switch (value) {
+			case "Origin Isles", "Founders Fountain", "Air Balloon Platform", "Marketplace",
+				"Peanut's Pets", "Cosmo's Cosmetics", "Fabrick Furniture", "The Broken Record",
+				"Badger's Cabin", "Badger's Camp", "Ruby Exchange", "The Cemetery", "Greenhouse",
+				"Bundle Bazaar", "The Mines", "Museum of Artifacts", "Fracture Forge", "Auction House" -> true;
+			case null, default -> false;
+		};
+	}
+
+	public static boolean inOriginIsles() {
+		return inOriginIsles;
 	}
 
 	public static String location() {
@@ -126,7 +140,7 @@ public final class OrState {
 	}
 
 	public static void clear() {
-		location = null;
+		setLocation(null);
 		synchronized (NAME_LINES) {
 			NAME_LINES.clear();
 		}

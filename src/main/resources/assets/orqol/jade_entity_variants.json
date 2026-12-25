@@ -108,7 +108,7 @@
   "halloween_skeleton": {"en": "Halloween Skeleton", "zh": "万圣节骷髅", "models": ["entities/halloween/skeleton/"]},
   "halloween_spider": {"en": "Halloween Spider", "zh": "万圣节蜘蛛", "models": ["entities/halloween/spider/"]},
   "halloween_witch": {"en": "Halloween Witch", "zh": "万圣节女巫", "models": ["entities/halloween/witch/"]},
-  "halloween_wraith": {"en": "Halloween Wraith", "zh": "万圣节幽灵", "models": ["entities/halloween/wraith/"]},
+  "halloween_wraith": {"en": "Halloween Wraith", "zh": "万圣节幽魂", "models": ["entities/halloween/wraith/"]},
   "halloween_zombie": {"en": "Halloween Zombie", "zh": "万圣节僵尸", "models": ["entities/halloween/zombie/", "generated/halloween_zombie_baby/"]},
   "heavy_grim": {"en": "Heavy Grim", "zh": "重装死神", "models": []},
   "iguano": {"en": "Iguano", "zh": "鬣蜥", "models": []},

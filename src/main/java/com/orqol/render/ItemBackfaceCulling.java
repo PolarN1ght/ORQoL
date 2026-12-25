@@ -23,8 +23,7 @@ import org.joml.Vector3f;
  * 这一半面完全可以在 CPU 变换之前就跳过；不改变任何最终可见像素（背面本来就不可见）。
  *
  * <p>只在主 pass、FoilType.NONE 上启用。阴影 pass 的光照相机不是主相机，不能套用这个
- * 判断，直接跳过（仍由原逻辑完整渲染）。所有判断不通过（未开、cull=false、正值等）都
- * 回落原版 putBakedQuad。
+ * 判断。无需剔除的世界面也可以复用临时向量，但必须重新变换全部四个顶点。
  */
 public final class ItemBackfaceCulling {
 	private static final ThreadLocal<State> STATE = ThreadLocal.withInitial(State::new);
@@ -42,6 +41,7 @@ public final class ItemBackfaceCulling {
 	public static void begin(ItemFeatureRenderer.Submit submit) {
 		State state = STATE.get();
 		state.enabled = false;
+		state.reuse = false;
 		OrqolConfig config = OrqolConfig.get();
 		if (!config.mainCityLosslessOptimization || !config.losslessQuadCulling) {
 			return;
@@ -52,36 +52,31 @@ public final class ItemBackfaceCulling {
 		// 背包/快捷栏/HUD 的物品也走 ItemFeatureRenderer，但它们的顶点不是“相机相对
 		// 世界坐标”，套用主相机的背面判断会把方块正面错误剔除（实机：背包泥土/草方块
 		// 少两个面）。只对世界主 pass 的物品显示生效；开任何界面时直接关掉。
-		if (Minecraft.getInstance().gui.screen() != null
-			|| submit.displayContext() == ItemDisplayContext.GUI
+		if (submit.displayContext() == ItemDisplayContext.GUI
 			|| submit.displayContext().firstPerson()) {
 			return;
 		}
-		if (ExternalShaderPipeline.isShadowPass()) {
-			if (!config.losslessQuadCullingShadow) {
-				return;
-			}
-		}
-		state.enabled = true;
 		state.reuse = config.losslessReuseQuadPositions && !config.losslessGeometryCache;
+		state.enabled = Minecraft.getInstance().gui.screen() == null
+			&& (config.losslessQuadCullingShadow || !ExternalShaderPipeline.isShadowPass());
 	}
 
 	public static void submit(VertexConsumer consumer, PoseStack.Pose pose, BakedQuad quad, QuadInstance instance) {
 		State state = STATE.get();
-		if (state.enabled && quad.materialInfo().itemRenderType().pipeline().isCull()) {
-			if (shouldCull(state, pose, quad)) return;
-			if (state.reuse && consumer.getClass() == BufferBuilder.class) {
-				// Keep Sodium's putBakedQuad wrapper (including sprite tracking) intact.
-				state.pending = quad;
-				state.pose = pose;
-				try {
-					consumer.putBakedQuad(pose, quad, instance);
-				} finally {
-					state.pending = null;
-					state.pose = null;
-				}
-				return;
+		boolean tested = state.enabled && quad.materialInfo().itemRenderType().pipeline().isCull();
+		if (tested && shouldCull(state, pose, quad)) return;
+		if (state.reuse && consumer.getClass() == BufferBuilder.class) {
+			// Let Sodium track sprites or choose its native path before the default CPU transform.
+			state.pending = quad;
+			state.pose = pose;
+			state.tested = tested;
+			try {
+				consumer.putBakedQuad(pose, quad, instance);
+			} finally {
+				state.pending = null;
+				state.pose = null;
 			}
+			return;
 		}
 		StaticItemGeometryCache.putBakedQuad(consumer, pose, quad, instance);
 	}
@@ -118,16 +113,20 @@ public final class ItemBackfaceCulling {
 		State state = STATE.get();
 		if (state.pending != quad || state.pose != pose || consumer.getClass() != BufferBuilder.class) return false;
 		state.pending = null;
-		emit(state, consumer, pose, quad, instance);
+		emit(state, consumer, pose, quad, instance, state.tested);
 		return true;
 	}
 
 	// Same per-vertex inputs as 26.3 VertexConsumer.putBakedQuad. Iris still receives
 	// all four addVertex calls and computes its own extended attributes.
-	static void emit(State state, VertexConsumer consumer, PoseStack.Pose pose, BakedQuad quad, QuadInstance instance) {
+	static void emit(State state, VertexConsumer consumer, PoseStack.Pose pose, BakedQuad quad,
+			QuadInstance instance, boolean tested) {
 		Vector3f normal = pose.transformNormal(quad.direction().getUnitVec3f(), state.normal);
 		int emission = quad.materialInfo().lightEmission();
-		pose.pose().transformPosition(quad.position(3), state.pos3);
+		// shouldCull already computed positions 0..2, including for degenerate triangles.
+		for (int i = tested ? 3 : 0; i < 4; i++) {
+			pose.pose().transformPosition(quad.position(i), state.positions[i]);
+		}
 		for (int i = 0; i < 4; i++) {
 			Vector3f p = state.positions[i];
 			long uv = quad.packedUV(i);
@@ -139,6 +138,7 @@ public final class ItemBackfaceCulling {
 	static final class State {
 		boolean enabled;
 		boolean reuse;
+		boolean tested;
 		BakedQuad pending;
 		PoseStack.Pose pose;
 		final Vector3f pos0 = new Vector3f();

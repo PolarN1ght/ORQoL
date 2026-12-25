@@ -14,7 +14,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
@@ -92,9 +91,7 @@ public abstract class NoteBlockUseSneakMixin {
 		if (held.isEmpty()) {
 			return;
 		}
-		// Origin Realms 的钓鱼桶：拿着钓上鱼的钓竿右键「钓鱼桶」方块，由服务器处理存鱼；
-		// 拿着空桶右键则是把里面的鱼舀出来。这两个场景都必须让 useItemOn 原样发给服务器——
-		// 伪潜行会让 ServerPlayerGameMode 跳过方块交互，鱼就永远放不进去 / 舀不出来。
+		// 钓竿和鱼桶存鱼，空桶或水桶取鱼。模拟潜行会让服务器跳过钓鱼桶的方块交互。
 		// 凿子同理：右键家具方块由服务端处理（打开定制/改样式），伪潜行会让它落到手持物品上而失效。
 		if (orqol$needsRawServerInteraction(held)) {
 			return;
@@ -134,30 +131,23 @@ public abstract class NoteBlockUseSneakMixin {
 	}
 
 	/**
-	 * 必须原样交给服务器的方块交互：钓鱼桶（钓上鱼的竿 / 水桶）和凿子。
+	 * 必须原样交给服务器的方块交互：钓鱼桶（钓竿、鱼桶、空桶、水桶）和凿子。
 	 *
-	 * <p>识别依据是 Polymer 物品 id（{@code $polymer:stack.id}）：野外钓竿就是
-	 * {@code minecraft:fishing_rod} 的 Polymer 物品，舀鱼用的是水桶（原版水桶或 Polymer 水桶），
-	 * 凿子是服务器自定义物品（id 形如 {@code originrealms:chisel}，名字兜底「Chisel / 凿子」）。
+	 * <p>桶类检查底层物品和 Polymer 物品 id（{@code $polymer:stack.id}）。
+	 * 钓竿按 Polymer id 识别，凿子另以名称「Chisel / 凿子」兜底。
 	 * 只在第一次遇到某个 id 时打一行日志，方便服务器换了命名后还能从日志里看出来。
 	 */
 	@Unique
 	private static boolean orqol$needsRawServerInteraction(ItemStack stack) {
 		String polymer = CustomBlockItemPredictor.polymerId(stack);
-		if (polymer != null) {
-			String id = polymer.toLowerCase(Locale.ROOT);
-			boolean fishingRod = id.contains("fishing_rod");
-			boolean waterBucket = id.equals("minecraft:water_bucket") || id.endsWith(":water_bucket")
-				|| id.endsWith("/water_bucket");
-			boolean chisel = id.endsWith("chisel") || id.contains(":chisel") || orqol$namedChisel(stack);
-			if (fishingRod || waterBucket || chisel) {
-				if (orqol$loggedRawServerIds.add(id)) {
-					com.orqol.OrQol.LOGGER.info("[ORQoL] raw server interaction bypass enabled for {}", id);
-				}
-				return true;
-			}
+		String id = polymer == null ? null : polymer.toLowerCase(Locale.ROOT);
+		boolean bypass = CustomBlockRules.isFishingBarrelBucket(stack, id)
+			|| (id != null && (id.contains("fishing_rod") || id.endsWith("chisel")
+				|| id.contains(":chisel") || orqol$namedChisel(stack)));
+		if (bypass && id != null && orqol$loggedRawServerIds.add(id)) {
+			com.orqol.OrQol.LOGGER.info("[ORQoL] raw server interaction bypass enabled for {}", id);
 		}
-		return stack.is(Items.WATER_BUCKET);
+		return bypass;
 	}
 
 	@Unique

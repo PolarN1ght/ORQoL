@@ -1,10 +1,10 @@
-Fertilizer: #x Produce Multiplier Fertilizer	肥料：#x产量倍增肥料
-Fertilizer: # Produce Multiplier Fertilizer	肥料：#产量倍增肥料
-Fertilizer:#x Produce Multiplier Fertilizer	肥料：#x产量倍增肥料
-Fertilizer:# Produce Multiplier Fertilizer	肥料：#产量倍增肥料
-Fertilizer:15x Produce Multiplier Fertilizer	肥料：15x产量倍增肥料
-15x Produce Multiplier Fertilizer	15x产量倍增肥料
-15x produce multiplier fertilizer	15x产量倍增肥料
+Fertilizer: #x Produce Multiplier Fertilizer	肥料：# 倍增产肥料
+Fertilizer: # Produce Multiplier Fertilizer	肥料：# 倍增产肥料
+Fertilizer:#x Produce Multiplier Fertilizer	肥料：# 倍增产肥料
+Fertilizer:# Produce Multiplier Fertilizer	肥料：# 倍增产肥料
+Fertilizer:15x Produce Multiplier Fertilizer	肥料：15 倍增产肥料
+15x Produce Multiplier Fertilizer	15 倍增产肥料
+15x produce multiplier fertilizer	15 倍增产肥料
 Gar (# cm)	雀鳝（# 厘米）
 Gar(# cm)	雀鳝（# 厘米）
 Gar # cm	雀鳝 # 厘米
@@ -22,16 +22,16 @@ cm	厘米
 Regions:	区域：
 Catches: #	渔获：#
 Catches:#	渔获：#
-Arctic, Arid, Boreal, Lush, Polar, Tropical	极地、干旱、寒带森林、繁茂、极地、热带
+Arctic, Arid, Boreal, Lush, Polar, Tropical	极地、干旱、寒带森林、繁茂、冰原、热带
 20 cm | 40 cm | 60 cm	20 厘米 | 40 厘米 | 60 厘米
 80 cm | 100 cm | 200 cm	80 厘米 | 100 厘米 | 200 厘米
 Note Block	音符盒
 No Water	无水
 Waters a	浇灌
 Area	的范围
-Waters a 5x5 Area	浇灌 5x5 的范围
-Waters a #x# Area	浇灌 #x# 的范围
-Not Playing	未在播放中
+Waters a 5x5 Area	浇灌 5×5 范围
+Waters a #x# Area	浇灌 #×# 范围
+Not Playing	未在播放
 Loop: On	循环：开
 Loop:On	循环：开
 Loop: Off	循环：关

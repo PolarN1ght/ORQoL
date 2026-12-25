@@ -94,6 +94,7 @@ public final class Lang {
 		try {
 			DRAWN_CACHE.clear();
 			DRAWN_TOOLTIP_CACHE.clear();
+			com.linguafranca.TextTranslator.invalidateCaches();
 			// CI_INDEX 是「小写 → 词典键」的索引，清掉后不会自动重建，必须保留。
 			revision++;
 		} catch (Throwable ignored) {
@@ -121,7 +122,7 @@ public final class Lang {
 	}
 
 	/** Incremented whenever the translation rules change, so the log proves which build is running. */
-	private static final int LANG_BUILD = 24;
+	private static final int LANG_BUILD = 25;
 
 	/**
 	 * 词典「代次」：每次 {@link #reload()} 自增。渲染层的解析缓存（Boss 条、方块提示框等）
@@ -144,8 +145,7 @@ public final class Lang {
 	 * 这类串里绝大多数码位是私用区/韩文音节的贴图字形，一旦重建组件，字体就会回落到默认字体，
 	 * 那些码位渲染成白框或直接消失（实测现象：世界里的浮空文字只剩零星白方块）。
 	 */
-	private static boolean spriteDominated(Component input) {
-		String text = input.getString();
+	private static boolean spriteDominated(String text) {
 		if (text.isEmpty()) {
 			return false;
 		}
@@ -194,7 +194,7 @@ public final class Lang {
 	public static Component translateServerNotice(Component message) {
 		if (message == null || !translationOn() || rawMode()) return message;
 		String raw = message.getString();
-		if (raw.length() <= 4 || raw.length() > 280 || raw.indexOf('\n') >= 0
+		if (raw.length() <= 4 || raw.length() > 280 || raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0
 				|| !(raw.startsWith("\uf821\ua45f\uf801 ") || raw.startsWith("\uf821\ua45c\uf801 ") || raw.startsWith("\uf821\ua460\uf801 ")
 					|| raw.startsWith("\uf821\ua461\uf801 "))) return message;
 		String body = raw.substring(4);
@@ -216,14 +216,17 @@ public final class Lang {
 			Style style = styleAt(fragments, base).withClickEvent(null).withHoverEvent(null);
 			for (int i = 0; i < rule.parts().length; i++) {
 				if (i > 0) {
-					String mob = rule.pet() && i == 1 ? dictionaryExact("Mob: " + match.group(i)) : null;
 					int start = 4 + match.start(i);
-					if (rule.source().namedGroups().getOrDefault("item", -1) == i) {
-						String item = match.group(i);
+					boolean pet = rule.source().namedGroups().getOrDefault("pet", -1) == i;
+					if (pet || rule.source().namedGroups().getOrDefault("item", -1) == i) {
+						String span = match.group(i);
 						int cut = 0;
-						while (cut < item.length() && (isIconChar(item.charAt(cut)) || item.charAt(cut) == ' ')) cut++;
-						String title = dictionaryExact(item.substring(cut));
-						if (title == null) {
+						while (cut < span.length() && (isIconChar(span.charAt(cut)) || span.charAt(cut) == ' ')) cut++;
+						String name = span.substring(cut);
+						String title = null;
+						if (!containsCjk(name)) title = pet ? mobNameZh(name) : dictionaryExact(name);
+						if (title == null || title.equals(name)) {
+							// A translated component or a custom name can span multiple styles.
 							appendRange(out, fragments, start, 4 + match.end(i));
 						} else {
 							appendRange(out, fragments, start, start + cut);
@@ -231,8 +234,6 @@ public final class Lang {
 						}
 					} else if (match.group(i).equals("[ACCEPT]")) {
 						appendNoticeText(out, "[接受]", styleAt(fragments, start + 1));
-					} else if (mob != null && mob.startsWith("生物：")) {
-						appendNoticeText(out, mob.substring(3), styleAt(fragments, start));
 					} else {
 						appendRange(out, fragments, start, 4 + match.end(i));
 					}
@@ -242,7 +243,7 @@ public final class Lang {
 			return out;
 		}
 		// Only full dictionary sentences. Never spread a button's action across a whole sentence.
-		if (body.indexOf(':') >= 0 || body.indexOf('→') >= 0) return message;
+		if (body.indexOf(':') >= 0 || body.indexOf('：') >= 0 || body.indexOf('→') >= 0) return message;
 		String zh = dictionaryExact(body);
 		if (zh == null || fragments.stream().anyMatch(f -> f.style().getClickEvent() != null
 				|| f.style().getHoverEvent() != null)) return message;
@@ -254,15 +255,18 @@ public final class Lang {
 		if (!text.isEmpty()) out.append(Component.literal(text).withStyle(style.withFont(translationFont(style.getFont()))));
 	}
 
-	private record NoticeRule(java.util.regex.Pattern source, String[] parts, boolean pet) {
-		NoticeRule(String regex, String zh, boolean pet) {
-			this(java.util.regex.Pattern.compile(regex), zh.split("#", -1), pet);
+	private record NoticeRule(java.util.regex.Pattern source, String[] parts) {
+		NoticeRule(String regex, String zh) {
+			this(java.util.regex.Pattern.compile(regex), zh.split("#", -1));
+			if (parts.length != source.matcher("").groupCount() + 1) throw new IllegalArgumentException(regex);
 		}
-		NoticeRule(String regex, String zh) { this(regex, zh, false); }
 	}
 
 	// A server rank is a sprite component before the username. Preserve the entire span.
 	private static final String NOTICE_PLAYER = "((?:\uf821[\ua000-\uafff]\uf801 )?[~.]?[A-Za-z0-9_]{1,16})";
+	// Component.getString() may already have localized the entity, even in an English sentence.
+	private static final String PET_NAME = "[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_ .’'·-]{0,55}";
+	private static final String NOTICE_PET = "(?<pet>" + PET_NAME + ")";
 	private static final String NOTICE_ACCEPT = "(\\[ACCEPT\\])";
 	private static final List<NoticeRule> NOTICE_RULES = List.of(
 		new NoticeRule("(?i)(?:Your friend |Friend )" + NOTICE_PLAYER + " (?:has joined the server|joined the server|is (?:now )?online|has come online|(?:has )?logged in)[!.]?", "好友 # 已上线！"),
@@ -285,17 +289,21 @@ public final class Lang {
 		new NoticeRule("Purchased ([\\d,]+)x (?<item>.+) for ([\\d,]+) rubies!", "已购买 # 件#，花费 # 颗红宝石！"),
 		new NoticeRule("Congrats, " + NOTICE_PLAYER + " bought your ([\\d,]+)x (?<item>.+) for ([\\d,]+) rubies while you were offline!", "你离线期间，# 购买了你的 # 件#，成交价为 # 颗红宝石！"),
 		new NoticeRule(NOTICE_PLAYER + " bought your ([\\d,]+)x (?<item>.+) for ([\\d,]+) rubies!", "# 购买了你的 # 件#，成交价为 # 颗红宝石！"),
-		new NoticeRule("Your ([A-Za-z][A-Za-z '-]{0,55}) has returned to your inventory!", "你的#已回到背包！", true),
-		new NoticeRule("([A-Za-z][A-Za-z '-]{0,55}) is all better!", "#已恢复健康！", true),
-		new NoticeRule("([A-Za-z][A-Za-z '-]{0,55}) is now your pet! Find them in (/pets)\\.", "#已成为你的宠物！输入 # 查看。", true),
+		new NoticeRule("Your " + NOTICE_PET + " has returned to your inventory!", "你的#已回到背包！"),
+		new NoticeRule(NOTICE_PET + " is all better!", "#已恢复健康！"),
+		new NoticeRule(NOTICE_PET + " is now your pet! Find them in (/pets)\\.", "#已成为你的宠物！输入 # 查看。"),
+		new NoticeRule(NOTICE_PET + " is now your pet! Open (/pets) any time to look after them\\.", "#已成为你的宠物！随时输入 # 即可照料它。"),
+		new NoticeRule(NOTICE_PET + " has been released\\. Goodbye, friend!", "已放生#。再见了，朋友！"),
+		new NoticeRule("Stand within (\\d+) blocks? of a Pet Bed to set it!", "请站在距宠物床 # 格以内的地方进行设置！"),
 		new NoticeRule("You have created a new home, ([\\p{L}\\p{N}_-]{1,32})!", "已创建传送点 #！"),
+		new NoticeRule("You've deleted your home, ([\\p{L}\\p{N}_-]{1,32})!", "已删除传送点 #！"),
 		new NoticeRule("The minimum price allowed is ([0-9][0-9,]*) rubies!", "最低售价为 # 颗红宝石！"),
 		new NoticeRule("You must wait (\\d+) minutes? and (\\d+) seconds? before advertising again!", "还需等待 # 分钟 # 秒才能再次发布广告！"),
 		new NoticeRule("You must wait (\\d+) seconds? before advertising again!", "还需等待 # 秒才能再次发布广告！"),
-		new NoticeRule("Teleporting ([A-Za-z0-9_]{2,16}) to you!", "正在将 # 传送到你身边！"),
-		new NoticeRule("Teleporting to ([A-Za-z0-9_]{2,16})!", "正在传送至 #！"),
-		new NoticeRule("You are not friends with ([A-Za-z0-9_]{2,16})!", "你和 # 还不是好友！"),
-		new NoticeRule("You are now trading with ([A-Za-z0-9_]{2,16})!", "正在与 # 交易！")
+		new NoticeRule("Teleporting " + NOTICE_PLAYER + " to you!", "正在将 # 传送到你身边！"),
+		new NoticeRule("Teleporting to " + NOTICE_PLAYER + "!", "正在传送至 #！"),
+		new NoticeRule("You are not friends with " + NOTICE_PLAYER + "!", "你和 # 还不是好友！"),
+		new NoticeRule("You are now trading with " + NOTICE_PLAYER + "!", "正在与 # 交易！")
 	);
 
 	public static Component translateHologramCached(Component input) {
@@ -311,23 +319,14 @@ public final class Lang {
 		if (cached != null) {
 			return cached == NO_TRANSLATION ? input : cached;
 		}
-		if (spriteDominated(input)) {
-			COMPONENT_CACHE.put(input, NO_TRANSLATION);
-			return input;
-		}
-		Component out = translateHologram(input);
-		if (out == null || out == input || out.getString().equals(input.getString())) {
-			if (COMPONENT_CACHE.size() >= COMPONENT_CACHE_LIMIT) {
-				COMPONENT_CACHE.clear();
-			}
-			COMPONENT_CACHE.put(input, NO_TRANSLATION);
-			return input;
-		}
+		String text = input.getString();
+		Component out = spriteDominated(text) ? input : translateHologram(input);
+		boolean unchanged = out == null || out == input || out.getString().equals(text);
 		if (COMPONENT_CACHE.size() >= COMPONENT_CACHE_LIMIT) {
 			COMPONENT_CACHE.clear();
 		}
-		COMPONENT_CACHE.put(input, out);
-		return out;
+		COMPONENT_CACHE.put(input, unchanged ? NO_TRANSLATION : out);
+		return unchanged ? input : out;
 	}
 
 	private static final java.util.Map<Component, Component> COMPONENT_CACHE =
@@ -398,6 +397,7 @@ public final class Lang {
 		revision++;
 		DRAWN_CACHE.clear();
 		DRAWN_TOOLTIP_CACHE.clear();
+		com.linguafranca.TextTranslator.invalidateCaches();
 		DICTIONARY.clear();
 		TOOLTIP_ONLY.clear();
 		// 缓存增量是最低优先级的补充：先垫底，用户词典与内置定稿都能覆盖它。
@@ -765,7 +765,8 @@ public final class Lang {
 			+ "|(?<![A-Za-z0-9])[-_][\\s_.-]*(?:BIT|一位|位)(?![A-Za-z0-9])");
 
 	public static boolean hasOrBitVariant(String text) {
-		return text != null && OR_BIT_VARIANT.matcher(text).find();
+		return text != null && (text.indexOf('B') >= 0 || text.indexOf('b') >= 0 || text.indexOf('位') >= 0)
+			&& OR_BIT_VARIANT.matcher(text).find();
 	}
 
 	/**
@@ -832,13 +833,14 @@ public final class Lang {
 			+ "(VIP|PRO|MVP|ELITE|ULTRA|MYTHIC) rank\\.$");
 
 	private static String canonicalRankLine(String key) {
+		if (OriginalLabels.keep(key)) return key;
 		if (key == null) {
 			return null;
 		}
 		java.util.regex.Matcher spend = RANK_SPEND.matcher(key);
 		if (spend.matches()) {
-			String rank = spend.group(2).toUpperCase(java.util.Locale.ROOT);
-			return "在我们的网店消费满 " + spend.group(1) + " 即可获得 " + rank + " 等级。";
+			String rank = spend.group(2);
+			return "在网页商店消费超过 " + spend.group(1) + " 即可获得 " + rank + " 等级。";
 		}
 		for (String rank : RANK_NAMES) {
 			if (key.equalsIgnoreCase("webstore to earn the " + rank + " rank.")) {
@@ -849,10 +851,10 @@ public final class Lang {
 				return "获得 " + rank + " 等级。";
 			}
 			if (key.equalsIgnoreCase(rank + " Rank") || key.equalsIgnoreCase(rank + " rank")) {
-				return rank + " 等级";
+				return key;
 			}
 			if (key.equalsIgnoreCase("Rank: " + rank) || key.equalsIgnoreCase("Rank " + rank)) {
-				return "等级：" + rank;
+				return key;
 			}
 			if (key.equalsIgnoreCase("Your rank: " + rank)
 					|| key.equalsIgnoreCase("Your rank is " + rank + ".")) {
@@ -1002,6 +1004,7 @@ public final class Lang {
 	/** Rewrites a component (and its siblings) through the dictionary; harvests what it saw. */
 	/** 所有组件翻译的统一出口：结果再清一遍中英混杂残留（to/the/of…）。 */
 	public static Component translate(Component input) {
+		if (input != null && (PackText.menuLabel(input) || OriginalLabels.keep(input.getString()))) return input;
 		Component out = translate0(input);
 		if (out == null || out == input) {
 			return out;
@@ -1053,32 +1056,31 @@ public final class Lang {
 	}
 
 	private static Component translate0(Component input) {
-		if (input != null && isNamespaceId(input.getString())) {
+		if (input == null) return null;
+		String whole = input.getString();
+		if (isNamespaceId(whole)) {
 			return input;
 		}
 		// The 0R-Bit NPC's own name is an OR-Bit variant. Its avatar dialogue blocks are
 		// ordinary text and must reach translateDialogBlock; only non-dialogue text with
 		// OR-Bit goes through the leaf-wise guard.
-		boolean npcDialog = input != null && isNpcDialogueBlock(input.getString());
-		boolean stockLine = input != null && containsStockLine(input.getString())
-			|| input != null && isEditionLine(input.getString())
-			|| input != null && isPetUseLine(input.getString())
-			|| input != null && otherFormulaTranslation(input.getString()) != null;
-		if (input != null && !npcDialog && hasOrBitVariant(input.getString())) {
+		boolean npcDialog = isNpcDialogueBlock(whole);
+		boolean stockLine = containsStockLine(whole)
+			|| isEditionLine(whole)
+			|| isPetUseLine(whole)
+			|| otherFormulaTranslation(whole) != null;
+		if (!npcDialog && hasOrBitVariant(whole)) {
 			return translateOrBitLeaves(input);
 		}
 		// 服务端自绘界面/页签/按钮是一整串贴图字形，靠负步进字形排版。
 		// 任何组件级翻译（包括 LF）都不能碰这类串，否则字形 advance/ascent 改变，
 		// 后面的按钮和滚动条会整体漂移。必须先于 LF 组件翻译拦截。
-		if (input != null) {
-			String rawArt = input.getString();
-			// NPC dialogue blocks are built from avatar/speech-bubble sprites on every row.
-			// They are text conversations, not a bitmap-drawn panel: the generic sprite guard
-			// must not drop them on the floor (tooMuchSpriteArt sees a 5-glyph avatar run).
-			if (hasGlyphCode(rawArt) || (!npcDialog && tooMuchSpriteArt(rawArt))
-					|| spriteDominated(input)) {
-				return input;
-			}
+		// NPC dialogue blocks are built from avatar/speech-bubble sprites on every row.
+		// They are text conversations, not a bitmap-drawn panel: the generic sprite guard
+		// must not drop them on the floor (tooMuchSpriteArt sees a 5-glyph avatar run).
+		if (hasGlyphCode(whole) || (!npcDialog && tooMuchSpriteArt(whole))
+				|| spriteDominated(whole)) {
+			return input;
 		}
 		// Avatar dialogue blocks are owned by translateDialogBlock: it must preserve the
 		// avatar/name rows and may use a dedicated LF fallback for the body. Letting the
@@ -1089,19 +1091,18 @@ public final class Lang {
 				return lfComponent;
 			}
 		}
-		if (input != null && hasKeyHintGlyphs(input.getString())) {
-			String rawHint = input.getString();
-			String translatedHint = translateText(rawHint);
-			if (translatedHint != null && !translatedHint.equals(rawHint) && containsCjk(translatedHint)) {
+		if (hasKeyHintGlyphs(whole)) {
+			String translatedHint = translateText(whole);
+			if (translatedHint != null && !translatedHint.equals(whole) && containsCjk(translatedHint)) {
 				return keyHintLine(input, translatedHint);
 			}
 			return input;
 		}
 		// tooltip 这类走组件级翻译的文本：整串没有词典译文时，再试整行句式
 		// （"Buy X for Y"、"- Left-Click to Buy" 等），命中则保留原样式替换。
-		if (input != null && !safeMode() && !rawMode()) {
+		if (!safeMode() && !rawMode()) {
 			try {
-				String raw = input.getString();
+				String raw = whole;
 				// 含服务端私有区字形（金币/键位图标）的行不要整行重建：那会把图标字换成别的字形
 				// （实测 OR 币图标变成企鹅）。这类行交给逐段词典翻译，图标段原样保留。
 				// 含私有区图标（金币/键位）或控制字符的整串不重建：重建会把图标画成别的字形（企鹅）。
@@ -1126,10 +1127,7 @@ public final class Lang {
 			}
 			harvest = false;
 		}
-		if (input == null) {
-			return null;
-		}
-		if (looksLikePlayerName(input.getString()) || PROTECTED.get().contains(input.getString())) {
+		if (looksLikePlayerName(whole) || PROTECTED.get().contains(whole)) {
 			return input;
 		}
 		if (rawMode() || safeMode()) {
@@ -1143,7 +1141,6 @@ public final class Lang {
 			// OR 的 NPC 对话块：整串带着每行行首的头像字形与服务端硬换行一起下发。逐行翻译
 			// 会把一句话切成三段（每段后面还跟着一个头像字形），所以整块替换成"头像行 + 名字行
 			// + 整段中文"，让客户端自己按聊天框宽度折行。
-			String whole = input.getString();
 			if (startsWithSpriteGlyph(whole) && (whole.indexOf('\n') >= 0 || hasSpriteRun(whole))) {
 				Component translated = translateDialogBlock(input);
 				if (translated != null) {
@@ -2700,15 +2697,36 @@ public final class Lang {
 	/** tooltip 序列的统一出口：先翻译，再清掉中英混杂里残留的孤立英文虚词。 */
 	public static net.minecraft.util.FormattedCharSequence translateSequence(
 			net.minecraft.util.FormattedCharSequence sequence) {
-		if (sequence == null || !translationOn()) return sequence;
+		if (sequence == null || !translationOn() || PackText.menuLabel(sequence)) return sequence;
 		// LF's sequence path splits this into 308 / of / 400 / left and can hit the
 		// vanilla option label Left -> 左手.  Resolve the full stock line first.
-		String stockText = sequenceText(sequence).trim();
-		if (isSongLine(stockText)) return sequence;
+		String rawText = sequenceText(sequence);
+		String stockText = rawText.trim();
+		if (OriginalLabels.keep(stockText)) return sequence;
+		if (isSongLine(stockText) || isSuppressedDrawn(stockText)) return sequence;
+		if (hasOrBitVariant(stockText) && !hasGlyphCode(stockText) && !hasIconGlyph(stockText)) {
+			String translated = translateTextPreservingOrBit(stockText);
+			if (!translated.equals(stockText)) return PackText.styled(sequence, translated);
+		}
+		String formula = PackText.formula(stockText);
+		if (formula != null) return PackText.styled(sequence, formula);
 		// 提示里的品质和怪物名可能被误判成称号或罗马数字。只信任完整词条。
 		if (com.linguafranca.TextTranslator.channel() == com.linguafranca.Channel.TOOLTIP
 				&& !PlayerNames.isKnown(stockText)) {
+			// The rarity sprite and its following space are separate from the item name.
+			if (rawText.length() > 2 && rawText.charAt(0) >= '\ua470' && rawText.charAt(0) <= '\ua47f'
+					&& rawText.charAt(1) == ' ') {
+				String name = rawText.substring(2);
+				if (!PlayerNames.isKnown(name) && !isSuppressedDrawn(name) && !containsCjk(name)) {
+					String translated = dictionaryExact(name);
+					if (translated != null) return PackText.styled(sequence, rawText.substring(0, 2) + translated);
+				}
+			}
 			String exact = DICTIONARY.get(stockText);
+			if (exact != null && (stockText.equals("to Buy OR-Bucks") || stockText.equals("No")
+					|| stockText.equals("Yes") || stockText.equals("or dresses up a pet in /pets"))) {
+				return PackText.styled(sequence, exact);
+			}
 			if (exact != null && containsCjk(exact)) {
 				var brand = OR_BIT_VARIANT.matcher(stockText);
 				if (brand.lookingAt() && !hasOrBitVariant(exact)) {
@@ -2719,36 +2737,23 @@ public final class Lang {
 				if (exact != null) return replaceSequenceWithStyle(sequence, exact);
 			}
 		}
-		String otherFormula = otherFormulaTranslation(stockText);
-		if (isStockLine(stockText) || isEditionLine(stockText) || isPetUseLine(stockText)
-				|| otherFormula != null) {
-			String stockZh = isStockLine(stockText)
-				? patternTranslate(stockText)
-				: isEditionLine(stockText) ? editionLineTranslation(stockText)
-				: isPetUseLine(stockText) ? petUseTranslation(stockText) : otherFormula;
-			if (stockZh != null) {
-				net.minecraft.util.FormattedCharSequence replaced =
-					replaceSequenceWithStyle(sequence, stockZh);
-				if (replaced != null) {
-					return replaced;
-				}
-			}
-		}
+		// Pet prompts were already handled above. Avoid repeated matcher construction
+		// for ordinary item names and return the number-bearing sequence with its styles.
+		String fixed = isStockLine(stockText) ? patternTranslate(stockText)
+			: isEditionLine(stockText) ? editionLineTranslation(stockText) : otherFormulaTranslation(stockText);
+		if (fixed != null) return PackText.styled(sequence, fixed);
 
-		net.minecraft.util.FormattedCharSequence out = scrubSequence(translateSequenceRaw(sequence));
-		// 兜底：任何带“拒译/解释”话术的译文都不是译文，直接丢弃（旧缓存也可能含这类脏数据）。
-		if (out != null && out != sequence) {
-			StringBuilder probe = new StringBuilder();
-			out.accept((i, st, cp) -> {
-				probe.appendCodePoint(cp);
-				return true;
-			});
-			String zh = probe.toString();
-			if ((zh.contains("抱歉") || zh.contains("无法翻译") || zh.contains("请提供需要翻译"))
-					&& !zh.equals(DICTIONARY.get(stockText))) {
-				return null;
-			}
+		var out = translateSequenceRaw(sequence, rawText);
+		if (out == null) return null;
+		String visible = out == sequence ? rawText : sequenceText(out);
+		// Removing leftover English connective words requires a mixed-language line.
+		if (containsAsciiLetter(visible) && containsCjk(visible)) {
+			var cleaned = scrubSequence(out);
+			if (cleaned != out) visible = sequenceText(cleaned);
+			out = cleaned;
 		}
+		if (out != sequence && (visible.contains("抱歉") || visible.contains("无法翻译")
+				|| visible.contains("请提供需要翻译")) && !visible.equals(DICTIONARY.get(stockText))) return null;
 		return out;
 	}
 
@@ -3015,9 +3020,9 @@ public final class Lang {
 		}
 	}
 	private static net.minecraft.util.FormattedCharSequence translateSequenceRaw(
-			net.minecraft.util.FormattedCharSequence sequence) {
+			net.minecraft.util.FormattedCharSequence sequence, String rawText) {
 		net.minecraft.util.FormattedCharSequence lf =
-			com.orqol.lingua.LinguaPort.translateSequence(sequence);
+			com.orqol.lingua.LinguaPort.translateSequence(sequence, rawText);
 		if (lf != null) {
 			return lf;
 		}
@@ -3515,7 +3520,7 @@ public final class Lang {
 	 * 带数字的固定句式（等级面板的权益列表）：数字可变，词典整行匹配不到，这里按句式翻译。
 	 *
 	 * <p>例：{@code "- 350x350 Size" → "- 350x350 尺寸"}、{@code "- 16 Members" → "- 16 成员"}、
-	 * {@code "PRO Rank" → "PRO 等级"}。只匹配**整行**的固定后缀，不做句中子串替换。
+	 * {@code "PRO Rank" 原样显示}。只匹配**整行**的固定后缀，不做句中子串替换。
 	 */
 	private static final java.util.regex.Pattern RANK_BULLET = java.util.regex.Pattern.compile(
 		"^- (\\d+(?:x\\d+)?) (Size|Members|Homes|Auctions|Hours|Outfits|Realms)$");
@@ -3541,7 +3546,10 @@ public final class Lang {
 			return false;
 		}
 		String key = text.trim();
-		return STOCK_LEFT.matcher(key).matches() || REMAINING_LINE.matcher(key).matches();
+		if (key.isEmpty()) return false;
+		char first = key.charAt(0);
+		return first == 'r' || first == 'R' ? REMAINING_LINE.matcher(key).matches()
+			: (first == 'o' || first == 'O' || first >= '0' && first <= '9') && STOCK_LEFT.matcher(key).matches();
 	}
 
 	/** 限量版次：{@code "Edition #028 / 400"}；字面量 # 不能走 # 模板。 */
@@ -3552,7 +3560,8 @@ public final class Lang {
 		if (text == null) {
 			return false;
 		}
-		return EDITION_LINE.matcher(text.trim()).matches();
+		String value = text.trim();
+		return value.regionMatches(true, 0, "Edition", 0, 7) && EDITION_LINE.matcher(value).matches();
 	}
 
 	public static String editionLineTranslation(String text) {
@@ -3560,18 +3569,34 @@ public final class Lang {
 			return null;
 		}
 		java.util.regex.Matcher matcher = EDITION_LINE.matcher(text.trim());
-		return matcher.matches() ? "版本 #" + matcher.group(1) + " / " + matcher.group(2) : null;
+		return matcher.matches() ? "限量编号 " + matcher.group(1) + " / " + matcher.group(2) : null;
 	}
 
 	/** 宠物皮肤描述定式；缓存中 horse/wolf/cat/baby ghast + skin/finish 的同类句都走这里。 */
 	private static final java.util.regex.Pattern PET_USE_FULL = java.util.regex.Pattern.compile(
-		"(?i)^use this on your (.+?) pet, or click its (skin|finish) slot in (\\S+) with it\\.?(?: edition #(\\d+) / (\\d+))?$");
+		"(?i)^use this on your (" + PET_NAME + ") pet, or click its (skin|finish) slot in (\\S+) with it\\.?(?: edition #(\\d+) / (\\d+))?$");
 
 	private static final java.util.regex.Pattern PET_USE_FIRST = java.util.regex.Pattern.compile(
-		"(?i)^use this on your (.+?) pet, or click$");
+		"(?i)^use this on your (" + PET_NAME + ") pet, or click$");
 
 	private static final java.util.regex.Pattern PET_USE_SECOND = java.util.regex.Pattern.compile(
 		"(?i)^its (skin|finish) slot in (\\S+) with it\\.?(?: edition #(\\d+) / (\\d+))?$");
+
+	static String petUseName(String key) {
+		var full = PET_USE_FULL.matcher(key);
+		if (full.matches()) return full.group(1);
+		var first = PET_USE_FIRST.matcher(key);
+		return first.matches() ? first.group(1) : null;
+	}
+
+	// Never use a general word translation for a nickname or an already localized entity.
+	private static String mobNameZh(String name) {
+		if (name.isBlank() || containsCjk(name) || OriginalLabels.keep(name)) return null;
+		String key = "Mob: " + name;
+		String mob = dictionaryExact(key);
+		if (mob == null) mob = lookupLooseCase(key);
+		return mob != null && mob.startsWith("生物：") && mob.length() > 3 ? mob.substring(3) : null;
+	}
 
 	private static String petNameZh(String pet) {
 		return switch (pet.trim().toLowerCase(java.util.Locale.ROOT)) {
@@ -3579,7 +3604,11 @@ public final class Lang {
 			case "wolf" -> "狼";
 			case "cat" -> "猫";
 			case "baby ghast" -> "幼年恶魂";
-			default -> null;
+			case "frozen pegasus" -> "冰霜飞马";
+			default -> {
+				String name = mobNameZh(pet);
+				yield name != null ? name : pet;
+			}
 		};
 	}
 
@@ -3591,7 +3620,7 @@ public final class Lang {
 		};
 	}
 
-	/** 输出定式；未知宠物/槽位返回 null，让上层继续走别的路径。 */
+	/** 只翻译已识别的说明句式，保留已本地化或自定义的宠物名。 */
 	public static String petUseTranslation(String text) {
 		if (text == null) {
 			return null;
@@ -3605,18 +3634,18 @@ public final class Lang {
 		if (full.matches()) {
 			String petZh = petNameZh(full.group(1));
 			String slotZh = petSlotZh(full.group(2));
-			if (petZh == null || slotZh == null) {
+			if (slotZh == null) {
 				return null;
 			}
-			String zh = "将此物品用于你的" + petZh + "宠物，或在 " + full.group(3)
-				+ " 中点击其" + slotZh + "槽位。";
+			String zh = "将它用于" + petZh + "宠物，或手持它在 " + full.group(3)
+				+ " 中点击该宠物的" + slotZh + "槽。";
 			return full.group(4) == null ? zh
-				: zh + "版本 #" + full.group(4) + " / " + full.group(5);
+				: zh + "限量编号 " + full.group(4) + " / " + full.group(5);
 		}
 		java.util.regex.Matcher first = PET_USE_FIRST.matcher(key);
 		if (first.matches()) {
 			String petZh = petNameZh(first.group(1));
-			return petZh == null ? null : "将此物品用于你的" + petZh + "宠物，或点击";
+			return "将它用于" + petZh + "宠物，或手持它";
 		}
 		java.util.regex.Matcher second = PET_USE_SECOND.matcher(key);
 		if (second.matches()) {
@@ -3624,9 +3653,9 @@ public final class Lang {
 			if (slotZh == null) {
 				return null;
 			}
-			String zh = "它在 " + second.group(2) + " 中的" + slotZh + "槽位。";
+			String zh = "在 " + second.group(2) + " 中点击该宠物的" + slotZh + "槽。";
 			return second.group(3) == null ? zh
-				: zh + "版本 #" + second.group(3) + " / " + second.group(4);
+				: zh + "限量编号 " + second.group(3) + " / " + second.group(4);
 		}
 		return null;
 	}
@@ -3877,7 +3906,7 @@ public final class Lang {
 				&& !key.regionMatches(true, 0, "- Join date:", 0, "- Join date:".length())
 				&& !key.regionMatches(true, 0, "Buy ", 0, "Buy ".length())
 				&& !key.regionMatches(true, 0, "Vol ", 0, "Vol ".length())
-				&& !key.toUpperCase(java.util.Locale.ROOT).endsWith(" BPM")) {
+				&& !key.regionMatches(true, key.length() - 4, " BPM", 0, 4)) {
 			return null;
 		}
 		if (hasGlyphCode(text) || hasIconGlyph(text)) {
@@ -3914,7 +3943,7 @@ public final class Lang {
 		if (key.regionMatches(true, 0, "Buy ", 0, "Buy ".length())) {
 			java.util.regex.Matcher matcher = FORMULA_BUY_FOR_LINE.matcher(key);
 			if (matcher.matches()) {
-				return "以 " + matcher.group(2) + " 购买 " + matcher.group(1) + " 个";
+				return "购买 " + matcher.group(1) + " 个，花费 " + matcher.group(2);
 			}
 		}
 		java.util.regex.Matcher volume = FORMULA_VOLUME_LINE.matcher(key);
@@ -3936,12 +3965,26 @@ public final class Lang {
 		return patternTranslate(text.trim());
 	}
 
+	private static final java.util.regex.Pattern STOCK_BREAK = java.util.regex.Pattern.compile("\\R");
+
 	/** True when any line of a multi-line hologram is a stock-count line. */
 	public static boolean containsStockLine(String text) {
 		if (text == null || text.isEmpty()) {
 			return false;
 		}
-		for (String line : text.split("\\R", -1)) {
+		// Both stock formats require a number. Avoid compiling or splitting the
+		// common single-line holograms, including icon-only labels.
+		boolean digit = false;
+		boolean multiline = false;
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
+			if (c >= '0' && c <= '9') digit = true;
+			if ((c >= '\n' && c <= '\r') || c == '\u0085' || c == '\u2028' || c == '\u2029') multiline = true;
+			if (digit && multiline) break;
+		}
+		if (!digit) return false;
+		if (!multiline) return isStockLine(text);
+		for (String line : STOCK_BREAK.split(text, -1)) {
 			if (isStockLine(line)) {
 				return true;
 			}
@@ -4619,10 +4662,8 @@ public final class Lang {
 			String line = dictionaryTemplate(text);
 			if (line != null) return line;
 		}
-		String petUse = petUseTranslation(text);
-		if (petUse != null) {
-			return petUse;
-		}
+		String formula = PackText.formula(text);
+		if (formula != null) return formula;
 		String otherFormula = otherFormulaTranslation(text);
 		if (otherFormula != null) {
 			return otherFormula;
@@ -4644,7 +4685,7 @@ public final class Lang {
 		}
 		java.util.regex.Matcher title = RANK_TITLE.matcher(text);
 		if (title.matches() && isRankName(title.group(1))) {
-			return title.group(1).toUpperCase(java.util.Locale.ROOT) + " 等级";
+			return text;
 		}
 		java.util.regex.Matcher discount = OUTFIT_DISCOUNT.matcher(text);
 		if (discount.matches()) {
@@ -4673,7 +4714,7 @@ public final class Lang {
 		}
 		java.util.regex.Matcher edition = EDITION_LINE.matcher(text.trim());
 		if (edition.matches()) {
-			return "版本 #" + edition.group(1) + " / " + edition.group(2);
+			return "限量编号 " + edition.group(1) + " / " + edition.group(2);
 		}
 		java.util.regex.Matcher remaining = REMAINING_LINE.matcher(text.trim());
 		if (remaining.matches()) {
@@ -4920,9 +4961,18 @@ public final class Lang {
 		return text != null && PlayerNames.isCommandOrUrl(text);
 	}
 
+	private static final java.util.regex.Pattern HUD_COUNTER =
+		java.util.regex.Pattern.compile("(?:Queue|Fish):[0-9]+/[0-9]+");
+	private static final java.util.regex.Pattern NAMESPACE_ID =
+		java.util.regex.Pattern.compile("(?i)^[a-z0-9_.-]+:[a-z0-9_./-]+$");
+
 	/** 命名空间 ID（minecraft:paper）是技术标识，任何通道都不翻译。 */
 	public static boolean isNamespaceId(String text) {
-		return text != null && text.trim().matches("(?i)^[a-z0-9_.-]+:[a-z0-9_./-]+$");
+		if (text == null || text.indexOf(':') <= 0) return false;
+		// Compact HUD counters can look like identifiers. Only these exact display labels
+		// with a numeric fraction are counters. Keep lowercase ids and all other paths intact.
+		if ((text.startsWith("Queue:") || text.startsWith("Fish:")) && HUD_COUNTER.matcher(text).matches()) return false;
+		return NAMESPACE_ID.matcher(text.trim()).matches();
 	}
 
 	/** 本体词典精确命中（供 {@link Translator} 分层使用）。 */
@@ -4950,7 +5000,7 @@ public final class Lang {
 		return null;
 	}
 	public static String dictionaryExact(String key) {
-		if (isRankName(key) || hasOrBitVariant(key)) {
+		if (OriginalLabels.keep(key) || hasOrBitVariant(key)) {
 			return null;
 		}
 		ensureLoaded();
@@ -4980,7 +5030,7 @@ public final class Lang {
 
 	/** 本体词典大小写不敏感命中。 */
 	public static String dictionaryLoose(String key) {
-		if (isRankName(key) || hasOrBitVariant(key)) {
+		if (OriginalLabels.keep(key) || hasOrBitVariant(key)) {
 			return null;
 		}
 		ensureLoaded();
@@ -5014,6 +5064,7 @@ public final class Lang {
 	}
 
 	public static String translateDrawnString(String text) {
+		if (OriginalLabels.keep(text)) return text;
 		String lfText = com.orqol.lingua.LinguaPort.translateString(text);
 		if (lfText != null) {
 			return lfText;
@@ -5937,16 +5988,7 @@ public final class Lang {
 		}
 		net.minecraft.world.item.component.ItemLore lore =
 			stack.get(net.minecraft.core.component.DataComponents.LORE);
-		if (lore == null) {
-			return false;
-		}
-		int hidden = 0;
-		for (Component line : lore.lines()) {
-			if (line != null && "???".equals(line.getString().trim())) {
-				hidden++;
-			}
-		}
-		return hidden >= 2;
+		return lore != null && isEnchantCandidate(lore.lines());
 	}
 
 	/**
@@ -5957,16 +5999,12 @@ public final class Lang {
 	 * tooltip 里其余行（花费、经验）照常翻译。
 	 */
 	private static boolean isEnchantCandidate(List<Component> lines) {
-		if (lines == null || lines.isEmpty()) {
-			return false;
-		}
+		if (lines == null || lines.size() < 2) return false;
 		int hidden = 0;
 		for (Component line : lines) {
-			if (line != null && "???".equals(line.getString().trim())) {
-				hidden++;
-			}
+			if (line != null && "???".equals(line.getString().trim()) && ++hidden == 2) return true;
 		}
-		return hidden >= 2;
+		return false;
 	}
 
 	/**
@@ -5998,7 +6036,7 @@ public final class Lang {
 		RAW_MODE.set(raw);
 	}
 
-	private static boolean rawMode() {
+	static boolean rawMode() {
 		return RAW_MODE.get();
 	}
 
@@ -7786,8 +7824,14 @@ public final class Lang {
 		int[] sourceOffsets = new int[whole.length()];
 		String bodyGlyphs = "";
 		int bodyLine = -1;
+		int cropLine = -1;
 		int lastText = -1;
 		for (int i = nameIndex + 1; i < lines.length; i++) {
+			// Twiggy's last row is data. Translate the prose once for every combination.
+			if (name.equals("Twiggy") && com.orqol.client.JackoForecast.cropRow(lines[i]) != null) {
+				cropLine = i;
+				continue;
+			}
 			String glyphs = leadingSpriteGlyphs(lines[i]);
 			String body = lines[i].substring(glyphs.length()).trim();
 			if (body.isEmpty()) {
@@ -7843,6 +7887,10 @@ public final class Lang {
 			hit = dict(name + " " + prose);
 			if (hit == null) hit = dict(prose);
 		}
+		// Only the auctioneer's approved prose templates. Rebuild the clickable confirmation separately.
+		if (hit == null && name.equalsIgnoreCase("Auctioneer") && prose.endsWith(" ruby listing fee!")) {
+			hit = dictionaryTemplate("Auctioneer " + prose);
+		}
 		// Production keeps the approved dictionary path only. The probe/development jars
 		// may collect missing NPC lines through LF; the result is rebuilt into the same
 		// avatar block and stays in the LF cache for later promotion.
@@ -7895,7 +7943,30 @@ public final class Lang {
 		appendRange(out, fragments, 0, prefixEnd);
 		// 每行都自己带一遍头像串：聊天框在 x=0 处折行，不带头像串的续行会整段压在头像上。
 		// 折行点按聊天框实际宽度自己算，保证客户端不会再二次折行。
-		int rowCount = appendDialogRows(out, prefix, paragraph, styles, action);
+		// Auction confirmations reserve a separate button row below the tall portrait.
+		// Preserve the server's spacer and button indent even when the translation is shorter.
+		int rowCount;
+		if (action != null && name.equalsIgnoreCase("Auctioneer") && lastText > bodyLine + 1
+				&& prose.endsWith(" ruby listing fee!") && lines[lastText].contains("→")
+				&& lines[lastText - 1].substring(leadingSpriteGlyphs(lines[lastText - 1]).length()).isBlank()) {
+			rowCount = appendDialogRows(out, prefix, paragraph, styles, null);
+			while (nameIndex + rowCount < lastText - 2) {
+				out.append("\n").append(prefix);
+				rowCount++;
+			}
+			out.append("\n");
+			appendRange(out, fragments, starts[lastText - 1], starts[lastText]);
+			appendRange(out, fragments, starts[lastText], starts[lastText] + lines[lastText].indexOf('→'));
+			out.append(action);
+			rowCount += 2;
+		} else {
+			rowCount = appendDialogRows(out, prefix, paragraph, styles, action);
+		}
+		if (cropLine >= 0) {
+			out.append("\n");
+			appendRange(out, fragments, starts[cropLine], starts[cropLine] + lines[cropLine].length());
+			rowCount++;
+		}
 		// 头像框（"名字牌"那张图）比一行文字高，短台词只有两三行时会被下一条消息压掉一截。
 		// 所以整块至少补到 4 行（名字行 + 正文行 + 余下的空行）。
 		int blockRows = 1 + rowCount;
@@ -7960,7 +8031,7 @@ public final class Lang {
 
 	// 只为译文中原样保留的数字、图标和链接恢复各自的样式，不按中英文长度猜测着色区间。
 	private static final java.util.regex.Pattern DIALOG_TOKEN = java.util.regex.Pattern.compile(
-		"(?:www\\.)?originrealms\\.com(?:/[a-zA-Z0-9_/-]*)?|/store|[0-9]+(?:[,.][0-9]+)*|[\ue000\ue001]");
+		"(?:www\\.)?originrealms\\.com(?:/[a-zA-Z0-9_/-]*)?|/store|/discord|[0-9]+(?:[,.][0-9]+)*|[\ue000\ue001]");
 
 	private static Style[] dialogStyles(String source, String text, int[] sourceOffsets, List<Fragment> fragments,
 			Style base) {
@@ -8004,10 +8075,20 @@ public final class Lang {
 		int rows = 1;
 		out.append("\n").append(prefix);
 		int run = 0;
+		var token = DIALOG_TOKEN.matcher(text);
+		int nextToken = token.find() ? token.start() : -1;
 		for (int i = 0; i < text.length();) {
 			int end = i + Character.charCount(text.codePointAt(i));
 			float advance = measureDialogRow(Component.literal(text.substring(i, end)).withStyle(styles[i]));
 			boolean wrap = width > 0 && width + advance > limit;
+			// Keep commands, links and amounts on one row when they fit. Long URLs may still wrap.
+			if (i == nextToken) {
+				if (!wrap && width > 0 && token.end() > end) {
+					float size = measureDialogRow(Component.literal(token.group()).withStyle(styles[i]));
+					wrap = size <= limit && width + size > limit;
+				}
+				nextToken = token.find() ? token.start() : -1;
+			}
 			if (i > run && (wrap || styles[i] != styles[run])) {
 				out.append(Component.literal(text.substring(run, i)).withStyle(styles[run]));
 				run = i;
@@ -8424,6 +8505,7 @@ public final class Lang {
 		return null;
 	}
 	public static String translateText(String text) {
+		if (OriginalLabels.keep(text)) return text;
 		if (text == null || text.isEmpty() || DICTIONARY.isEmpty()) {
 			return text;
 		}
@@ -8432,6 +8514,10 @@ public final class Lang {
 		}
 		if (hasOrBitVariant(text)) {
 			return translateTextPreservingOrBit(text);
+		}
+		if (!PROTECTED.get().contains(text)) {
+			String formula = PackText.formula(text);
+			if (formula != null) return formula;
 		}
 		// 这里只拦真正的控制字符拼画；带 1~2 个图标前缀的普通动作行仍要能翻译。
 		// 完整的贴图画面由 translate0 / translateHologramLine 在组件层拦截。

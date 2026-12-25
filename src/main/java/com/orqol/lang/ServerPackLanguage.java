@@ -4,6 +4,8 @@ import com.google.gson.JsonParser;
 import com.orqol.OrQol;
 import com.orqol.blocks.OrqolGate;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +17,29 @@ public final class ServerPackLanguage {
 	private static final Map<String, String> STRINGS = load();
 
 	private ServerPackLanguage() {}
+
+	public static boolean isUiPack(String id) {
+		return id.contains("lingua-originrealms-ui-zh");
+	}
+
+	/** Snapshot only enabled resources when Minecraft builds a language. No pack I/O during drawing. */
+	public static Map<String, String> uiTranslations(ResourceManager manager) {
+		var result = new HashMap<String, String>();
+		for (var file : manager.getResourceStack(Identifier.withDefaultNamespace("lang/zh_cn.json"))) {
+			if (!isUiPack(file.sourcePackId())) continue;
+			try (var reader = file.openAsReader()) {
+				JsonParser.parseReader(reader).getAsJsonObject().entrySet().forEach(e -> {
+					if (STRINGS.containsKey(e.getKey()) && e.getValue().isJsonPrimitive()) {
+						String value = e.getValue().getAsString();
+						if (!value.isBlank()) result.put(e.getKey(), value);
+					}
+				});
+			} catch (Exception e) {
+				OrQol.LOGGER.warn("[ORQoL] Cannot read enabled UI translations", e);
+			}
+		}
+		return Map.copyOf(result);
+	}
 
 	private static Map<String, String> load() {
 		try (var in = ServerPackLanguage.class.getResourceAsStream("/assets/orqol/originrealms_zh.json");

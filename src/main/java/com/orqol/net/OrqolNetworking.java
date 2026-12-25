@@ -88,6 +88,10 @@ public final class OrqolNetworking {
 		// 新实体在收到自己的名牌包前会先顶着旧玩家的名字和聊天行。
 		ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> OrState.removeEntity(entity.getId()));
 
+		// A transfer can replace the level without disconnecting from the proxy.
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE
+			.register((client, level) -> OrState.setLocation(null));
+
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			handshakeComplete = false;
 			PENDING.clear();

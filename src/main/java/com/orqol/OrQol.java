@@ -91,6 +91,13 @@ public class OrQol implements ClientModInitializer {
 			.register((handler, client) -> com.orqol.client.StreakTasks.disconnect());
 		com.orqol.keys.StreakHotkey.register();
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.keys.StreakHotkey::tick);
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN
+			.register((handler, sender, client) -> com.orqol.client.JackoTrades.join(client));
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
+			.register((handler, client) -> com.orqol.client.JackoTrades.disconnect());
+		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.client.JackoTrades::tick);
+		com.orqol.keys.JackoHotkey.register();
+		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.keys.JackoHotkey::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.gui.RequestConfirmScreen.tick());
 		// 快速上架：点拍卖行「+」后的开窗与确认步骤（换手 → 两次 /auction 价格）。
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.client.AuctionQuickList::tick);

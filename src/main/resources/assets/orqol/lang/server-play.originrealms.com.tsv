@@ -14,14 +14,14 @@ Cosmetic Finish	饰品炫彩	服务器
 Random Finish	随机炫彩	服务器
 Next Finish	下一个炫彩	服务器
 Previous Finish	上一个炫彩	服务器
-Rank	等级	服务器
-Ranks	会员等级	服务器
-VIP Rank	VIP 等级	服务器
-PRO Rank	PRO 等级	服务器
-MVP Rank	MVP 等级	服务器
-ELITE Rank	ELITE 等级	服务器
-ULTRA Rank	ULTRA 等级	服务器
-MYTHIC Rank	MYTHIC 等级	服务器
+Rank	Rank	服务器
+Ranks	Ranks	服务器
+VIP Rank	VIP Rank	服务器
+PRO Rank	PRO Rank	服务器
+MVP Rank	MVP Rank	服务器
+ELITE Rank	ELITE Rank	服务器
+ULTRA Rank	ULTRA Rank	服务器
+MYTHIC Rank	MYTHIC Rank	服务器
 {{0}} Rank	{{0}} 等级	服务器
 Must be {{0}}	必须是 {{0}}	服务器
 Must be VIP	必须是 VIP	服务器
@@ -60,7 +60,7 @@ Music Sheet	乐谱	服务器
 Blank Music Sheet	空白乐谱	服务器
 #% off the full outfit	整套购买减免#%	服务器
 #% off full outfit	整套购买减免#%	服务器
-% off the full outfit	% 整套购买减免	服务器
+% off the full outfit	%（整套购买折扣）	服务器
 Sneak to exit the wardrobe	按 Shift 退出衣橱	服务器
 Sneak to leave the wardrobe	按 Shift 退出衣橱	服务器
 Punch to open catalogue	左键点击打开目录	服务器

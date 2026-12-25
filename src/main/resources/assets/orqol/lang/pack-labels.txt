@@ -1,0 +1,51 @@
+# file	CRC32(ARGB)	w	h	x	y	width	height	background	foreground	zh_CN	[align]
+minecraft:custom_ui/quest_descriptions/damage_control.png	1383564301	128	128	0	0	128	14	00000000	ff826a4c	修理装备
+minecraft:custom_ui/quest_descriptions/damage_control.png	1383564301	128	128	0	14	128	13	00000000	ffbea27e	向 Arthur 学习
+minecraft:custom_ui/quest_descriptions/damage_control.png	1383564301	128	128	0	27	128	13	00000000	ffbea27e	修复工具和盔甲
+minecraft:custom_ui/quest_descriptions/economy_101.png	2390230663	128	128	0	0	128	14	00000000	ff826a4c	经济入门
+minecraft:custom_ui/quest_descriptions/economy_101.png	2390230663	128	128	0	14	128	13	00000000	ffbea27e	了解起源领域经济，
+minecraft:custom_ui/quest_descriptions/economy_101.png	2390230663	128	128	0	27	128	13	00000000	ffbea27e	学会使用红宝石
+minecraft:custom_ui/quest_descriptions/enchanting_101.png	3726152255	128	128	0	0	128	14	00000000	ff826a4c	附魔入门
+minecraft:custom_ui/quest_descriptions/enchanting_101.png	3726152255	128	128	0	14	128	13	00000000	ffbea27e	向 Arthur 学习
+minecraft:custom_ui/quest_descriptions/enchanting_101.png	3726152255	128	128	0	27	128	13	00000000	ffbea27e	使用附魔台附魔
+minecraft:custom_ui/quest_descriptions/farming_101.png	3539924668	128	128	0	0	128	14	00000000	ff826a4c	耕种入门
+minecraft:custom_ui/quest_descriptions/farming_101.png	3539924668	128	128	0	14	128	13	00000000	ffbea27e	向 Jacko 学习
+minecraft:custom_ui/quest_descriptions/farming_101.png	3539924668	128	128	0	27	128	13	00000000	ffbea27e	使用新式种植箱
+minecraft:custom_ui/quest_descriptions/painting_101.png	3464396291	128	128	0	0	128	14	00000000	ff826a4c	绘画入门
+minecraft:custom_ui/quest_descriptions/painting_101.png	3464396291	128	128	0	14	128	13	00000000	ffbea27e	用 Rick 的新绘画台
+minecraft:custom_ui/quest_descriptions/painting_101.png	3464396291	128	128	0	27	128	13	00000000	ffbea27e	给家具换色
+minecraft:custom_ui/quest_descriptions/pickaxe_problems.png	497951590	128	128	0	0	128	14	00000000	ff826a4c	矿镐难题
+minecraft:custom_ui/quest_descriptions/pickaxe_problems.png	497951590	128	128	0	14	128	13	00000000	ffbea27e	制作一把铂金镐，
+minecraft:custom_ui/quest_descriptions/pickaxe_problems.png	497951590	128	128	0	27	128	13	00000000	ffbea27e	帮矿工继续挖矿
+minecraft:custom_ui/quest_descriptions/profitable_produce.png	3154638133	128	128	0	0	128	14	00000000	ff826a4c	作物生财
+minecraft:custom_ui/quest_descriptions/profitable_produce.png	3154638133	128	128	0	14	128	13	00000000	ffbea27e	向 Jacko 学习
+minecraft:custom_ui/quest_descriptions/profitable_produce.png	3154638133	128	128	0	27	128	13	00000000	ffbea27e	出售农产品赚取红宝石
+minecraft:custom_ui/quest_descriptions/realms_101.png	2172869476	128	128	0	0	128	14	00000000	ff826a4c	领域入门
+minecraft:custom_ui/quest_descriptions/realms_101.png	2172869476	128	128	0	14	128	13	00000000	ffbea27e	向 OR-Bit 学习
+minecraft:custom_ui/quest_descriptions/realms_101.png	2172869476	128	128	0	27	128	13	00000000	ffbea27e	开启自己的起源故事
+minecraft:custom_ui/quest_descriptions/room_for_enchantment.png	1996825818	128	128	0	0	128	14	00000000	ff826a4c	附魔扩容
+minecraft:custom_ui/quest_descriptions/room_for_enchantment.png	1996825818	128	128	0	14	128	13	00000000	ffbea27e	向 Arthur 学习
+minecraft:custom_ui/quest_descriptions/room_for_enchantment.png	1996825818	128	128	0	27	128	13	00000000	ffbea27e	增加工具的附魔槽
+minecraft:custom_ui/quest_descriptions/take_out_the_trash.png	3336283129	128	128	0	0	128	14	00000000	ff826a4c	清理垃圾
+minecraft:custom_ui/quest_descriptions/take_out_the_trash.png	3336283129	128	128	0	14	128	13	00000000	ffbea27e	清空十个垃圾桶，
+minecraft:custom_ui/quest_descriptions/take_out_the_trash.png	3336283129	128	128	0	27	128	13	00000000	ffbea27e	帮 Douglas 市长清洁小镇
+# Only the selected help screens below. The right mouse action continues in the second font cell.
+minecraft:custom_ui/hints/hint_bg.png	1048336128	180	88	61	2	34	14	b3000000	ffffffff	提示	center
+minecraft:custom_ui/boss_bar/photo_booth_keys_1.png	3651655175	164	74	24	0	102	16	80000000	ffffffff	切换饰品	center
+minecraft:custom_ui/boss_bar/photo_booth_keys_1.png	3651655175	164	74	151	0	13	16	80000000	ffffffff		center
+minecraft:custom_ui/boss_bar/photo_booth_keys_1.png	3651655175	164	74	94	21	70	16	80000000	ffffffff	拍照	center
+minecraft:custom_ui/boss_bar/photo_booth_keys_1.png	3651655175	164	74	0	37	69	16	80000000	ffffffff	切换姿势	left
+minecraft:custom_ui/boss_bar/photo_booth_keys_1.png	3651655175	164	74	94	37	70	16	80000000	ffffffff	旋转角色	center
+minecraft:custom_ui/boss_bar/photo_booth_keys_1.png	3651655175	164	74	50	58	33	16	80000000	ffffffff	退出	center
+minecraft:custom_ui/boss_bar/photo_booth_keys_2.png	3636982482	164	74	88	0	74	16	80000000	ffffffff	提交照片	center
+minecraft:custom_ui/boss_bar/photo_booth_keys_2.png	3636982482	164	74	15	21	149	16	80000000	ffff5348	照片一旦提交，	right
+minecraft:custom_ui/boss_bar/photo_booth_keys_2.png	3636982482	164	74	47	37	60	16	80000000	ffffffff	重拍	center
+minecraft:custom_ui/boss_bar/photo_booth_keys_2.png	3636982482	164	74	0	58	164	16	80000000	ffff5348	就无法再次拍照！	left
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_1.png	850597236	86	86	0	0	86	20	00000000	ffffffff	指	right
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_1.png	850597236	86	86	0	29	86	18	00000000	ffa2a4a9	搭配不同群系，	right
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_1.png	850597236	86	86	0	56	86	15	00000000	ffa2a4a9	滚动预览，找到	right
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_1.png	850597236	86	86	0	71	86	15	00000000	ffa2a4a9	长按 F 键	right
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_2.png	1345572827	86	86	0	0	86	20	00000000	ffffffff	南	left
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_2.png	1345572827	86	86	0	29	86	18	00000000	ffa2a4a9	创建你的领域。	left
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_2.png	1345572827	86	86	0	56	86	15	00000000	ffa2a4a9	喜欢的组合后，	left
+minecraft:custom_ui/realm_preset_select_hud/realm_guide_2.png	1345572827	86	86	0	71	86	15	00000000	ffa2a4a9	领取领域！	left

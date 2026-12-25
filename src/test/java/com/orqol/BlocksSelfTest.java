@@ -3,8 +3,14 @@ package com.orqol;
 import com.orqol.blocks.CustomBlockRules;
 import com.orqol.blocks.OrqolBlockRegistry;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.sounds.SoundEvents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -44,6 +50,8 @@ public final class BlocksSelfTest {
 			CustomBlockRules.isVanillaDefaultState(plantBox)));
 		expectTrue("known decorative block swallowed", CustomBlockRules.shouldSwallowInteraction(true, false,
 			CustomBlockRules.isVanillaDefaultState(plantBox)));
+
+		checkFishingBarrelBuckets();
 
 		// A click that opens a menu must not predict a placement: that ghost block next to a chest or
 		// a workstation was the visible symptom of predicting there.
@@ -91,6 +99,30 @@ public final class BlocksSelfTest {
 			System.exit(1);
 		}
 		System.out.println("all block matching checks passed");
+	}
+
+	private static void checkFishingBarrelBuckets() {
+		// No client data packs in this test JVM. Bind only the items we use.
+		for (Item bucket : new Item[]{Items.BUCKET, Items.WATER_BUCKET, Items.COD_BUCKET, Items.SALMON_BUCKET,
+				Items.PUFFERFISH_BUCKET, Items.TROPICAL_FISH_BUCKET}) {
+			bucket.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
+			expectTrue("barrel accepts " + bucket, CustomBlockRules.isFishingBarrelBucket(new ItemStack(bucket), null));
+		}
+		for (Item other : new Item[]{Items.LAVA_BUCKET, Items.MILK_BUCKET,
+				Items.POWDER_SNOW_BUCKET, Items.AXOLOTL_BUCKET, Items.TADPOLE_BUCKET, Items.SULFUR_CUBE_BUCKET}) {
+			other.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
+			expectTrue("no barrel bypass for " + other, !CustomBlockRules.isFishingBarrelBucket(new ItemStack(other), null));
+		}
+		ItemStack empty = new ItemStack(Items.BUCKET);
+		expectTrue("wrapped empty bucket", CustomBlockRules.isFishingBarrelBucket(empty, "minecraft:bucket"));
+		expectTrue("custom bucket stays protected", !CustomBlockRules.isFishingBarrelBucket(empty, "originrealms:paint_bucket"));
+		ItemStack bass = new ItemStack(Items.COD_BUCKET);
+		CompoundTag data = new CompoundTag(), polymer = new CompoundTag();
+		polymer.putString("id", "originrealms:bass_bucket");
+		data.put("$polymer:stack", polymer);
+		bass.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+		expectTrue("OR bass uses the cod bucket carrier", CustomBlockRules.isFishingBarrelBucket(bass,
+			com.orqol.client.CustomBlockItemPredictor.polymerId(bass)));
 	}
 
 	/**

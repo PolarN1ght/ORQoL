@@ -27,6 +27,27 @@ public final class ProtocolSelfTest {
 		expectTrue("name tag lines cleared on unload", OrState.nameLines(7) == null);
 		expectEquals("name tag offset cleared on unload", OrState.nameOffset(7, -1.0), -1.0);
 
+		var cfg = new com.orqol.config.OrqolConfig();
+		OrState.setLocation("Origin Isles");
+		expectTrue("opt-in only", !cfg.skipDisplayShadows());
+		cfg.skipCityDisplayShadows = true;
+		for (String landmark : new String[]{"Origin Isles", "Founders Fountain", "Marketplace",
+				"Air Balloon Platform", "Cosmo's Cosmetics", "Fabrick Furniture", "Badger's Cabin"}) {
+			OrState.setLocation(landmark);
+			expectTrue("skip shadows in " + landmark, cfg.skipDisplayShadows() && !cfg.mainCityPerformanceMode);
+		}
+		for (String other : new String[]{"Alex's Realm", "Origin Isles's Realm", "Open World Red",
+				"Krampus Trap", "", null}) {
+			OrState.setLocation("Origin Isles");
+			OrState.setLocation(other);
+			expectTrue("restore shadows in " + other, !cfg.skipDisplayShadows());
+		}
+		OrState.setLocation("Founders Fountain");
+		OrState.clear();
+		expectTrue("disconnect resets city", !cfg.skipDisplayShadows() && OrState.location() == null);
+		cfg.mainCityPerformanceMode = true;
+		expectTrue("original performance mode independent", cfg.skipDisplayShadows());
+
 		if (failures > 0) {
 			System.out.println("FAILED: " + failures + " check(s)");
 			System.exit(1);

@@ -46,7 +46,7 @@
   "vframegen.config.maxCameraJumpBlocks.tooltip": "镜头跳变超过该值时（例如传送）不生成帧。",
   "vframegen.config.maxCameraTurnDegrees": "最大转动角度（度）",
   "vframegen.config.maxCameraTurnDegrees.tooltip": "两个真实帧之间镜头转动超过该角度时不生成帧。0 = 不限制。",
-  "vframegen.config.maxRealFrameAgeMs": "最慢真实帧（毫秒）",
+  "vframegen.config.maxRealFrameAgeMs": "实际帧耗时上限（毫秒）",
   "vframegen.config.maxRealFrameAgeMs.tooltip": "真实帧耗时超过该值时暂停生成。100 ms = 低于 10 FPS。",
   "vframegen.config.sharpness": "锐化",
   "vframegen.config.sharpness.tooltip": "对生成帧进行 USM 锐化。0 = 关闭。",

@@ -1,7 +1,6 @@
 package com.orqol.keys;
 
 import com.orqol.config.OrqolConfig;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -21,9 +20,7 @@ public final class ProtectHotkey {
 	}
 
 	public static void register() {
-		KeyMapping.Category category = KeyCategories.main();
-		toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.orqol.protect",
-			InputConstants.Type.KEYBOARD, -1, category));
+		toggle = KeyMappingHelper.registerKeyMapping(new UnboundKeyMapping("key.orqol.protect"));
 	}
 
 	public static void tick(Minecraft client) {

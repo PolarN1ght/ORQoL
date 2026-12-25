@@ -39,7 +39,7 @@ import java.util.function.DoubleSupplier;
 import java.util.function.DoubleFunction;
 
 /** 分类设置页。保留键位、滑块、分页与服务器地址等原有设置逻辑。 */
-public final class BeyondSettingsScreen extends Screen {
+public final class BeyondSettingsScreen extends RealmsScreen {
 	private static final String TEXTURE_ROOT = "textures/gui/realms/options/";
 
 	private static final Texture BACK = new Texture(OrQol.id(TEXTURE_ROOT + "option_back.png"), 88, 19);
@@ -84,6 +84,7 @@ public final class BeyondSettingsScreen extends Screen {
 	private int orbConfigPage;
 	private int orbConfigPages = 1;
 	private boolean pauseShadeChanged;
+	private boolean effectsOpen;
 	private BeyondSettingsLayout.Tab currentTab;
 
 	public BeyondSettingsScreen(Screen parent) {
@@ -98,12 +99,13 @@ public final class BeyondSettingsScreen extends Screen {
 
 	@Override
 	protected void init() {
-		this.layout = BeyondSettingsLayout.compute(this.width, this.height);
-		this.videoLayout = BeyondSettingsVideoLayout.compute(this.width, this.height);
-		this.audioLayout = BeyondSettingsAudioLayout.compute(this.width, this.height);
-		this.accessibilityLayout = BeyondSettingsAccessibilityLayout.compute(this.width, this.height);
-		this.controlsLayout = BeyondSettingsControlsLayout.compute(this.width, this.height);
-		this.orbLayout = BeyondSettingsOrbLayout.compute(this.width, this.height);
+		boolean english = MenuText.english();
+		this.layout = BeyondSettingsLayout.compute(this.width, this.height, english);
+		this.videoLayout = BeyondSettingsVideoLayout.compute(this.width, this.height, english);
+		this.audioLayout = BeyondSettingsAudioLayout.compute(this.width, this.height, english);
+		this.accessibilityLayout = BeyondSettingsAccessibilityLayout.compute(this.width, this.height, english);
+		this.controlsLayout = BeyondSettingsControlsLayout.compute(this.width, this.height, english);
+		this.orbLayout = BeyondSettingsOrbLayout.compute(this.width, this.height, english);
 		this.orbServerIpInput = null;
 		this.orbApiKeyInput = null;
 
@@ -112,7 +114,7 @@ public final class BeyondSettingsScreen extends Screen {
 				tabTexture(tab.tab(), tab.tab() == this.currentTab), tabTexture(tab.tab(), true),
 				() -> selectTab(tab.tab()), tab.tab().narration());
 			if (tab.tab() == BeyondSettingsLayout.Tab.MODS) {
-				button.setTooltip(Tooltip.create(Component.literal("打开模组菜单（需要安装 ModMenu）")));
+				button.setTooltip(Tooltip.create(Component.literal(MenuText.tr("打开模组菜单（需要安装 ModMenu）"))));
 			}
 			addRenderableWidget(button);
 		}
@@ -121,7 +123,10 @@ public final class BeyondSettingsScreen extends Screen {
 			this::goBack, "返回"));
 
 		switch (this.currentTab) {
-			case VIDEO -> addVideoPage();
+			case VIDEO -> {
+				if (effectsOpen) addEffectsPage();
+				else addVideoPage();
+			}
 			case MUSIC -> addAudioPage();
 			case CONTROLS -> addControlsPage();
 			case ACCESSIBILITY -> addAccessibilityPage();
@@ -136,7 +141,7 @@ public final class BeyondSettingsScreen extends Screen {
 			|| tab == BeyondSettingsLayout.Tab.ACCESSIBILITY || tab == BeyondSettingsLayout.Tab.ORB;
 	}
 
-	/** 中文标题和图案已合在同一张贴图，名称只用于旁白。 */
+	/** 双语标题和图案已合在同一张贴图，名称只用于旁白。 */
 	private AbstractWidget addCard(Box box,
 			String sprite, String name, Runnable action) {
 		var bounds = new RealmsCanvas.Box(box.x(), box.y(), box.width(), box.height());
@@ -174,7 +179,9 @@ public final class BeyondSettingsScreen extends Screen {
 			BeyondSettingsScreen::percentage);
 		addSlider(this.layout.chatDelay(), 0.0D, 1.0D,
 			() -> options.chatDelay().get(), value -> options.chatDelay().set(value), "聊天延迟",
-			v -> round2(v) + " 秒");
+			v -> MenuText.english()
+				? (v == 0 ? MenuText.tr("聊天延迟关闭") : MenuText.tr("聊天延迟秒数").formatted(String.format(java.util.Locale.ROOT, "%.1f", v)))
+				: round2(v) + " 秒");
 		addSlider(this.layout.chatWidth(), 0.0D, 1.0D,
 			() -> options.chatWidth().get(), value -> options.chatWidth().set(value), "聊天宽度",
 			v -> Math.round(40 + v * 280) + " 像素");
@@ -188,7 +195,55 @@ public final class BeyondSettingsScreen extends Screen {
 			v -> Math.round(20 + v * 160) + " 像素");
 	}
 
+	private void showEffects(boolean open) {
+		effectsOpen = open;
+		minecraft.execute(() -> {
+			if (minecraft.gui.screen() == this) rebuildWidgets();
+		});
+	}
+
+	private void openEffect(VideoEffect effect) {
+		minecraft.options.save();
+		VideoEffects.open(effect, this, this::openMoreVideoOptions);
+	}
+
+	private void addEffectsPage() {
+		boolean en = MenuText.english();
+		int index = 0;
+		for (VideoEffect effect : VideoEffects.installed()) {
+			var row = BeyondSettingsVideoLayout.effectRow(width, height, index++, effect.hasSwitch(), en);
+			String name = effect.label(en);
+			String settings = effect == VideoEffect.ANIMATED
+				? MenuText.pick("在视频设置中管理动态纹理", "Manage animated textures in Video Settings")
+				: MenuText.pick("打开原模组设置", "Open mod settings");
+			addCard(row.card(), effect.sprite(), name, () -> openEffect(effect))
+				.setTooltip(Tooltip.create(Component.literal(name + " · " + settings)));
+			if (!effect.hasSwitch()) continue;
+			Boolean on = VideoEffects.read(effect);
+			Texture texture = Boolean.TRUE.equals(on) ? ORB_SWITCH_ON : ORB_SWITCH_OFF;
+			String hint = on == null ? MenuText.pick("快捷开关不可用，请点击左侧插画", "Use the settings card on the left")
+				: MenuText.pick(on ? "关闭" : "开启", on ? "Disable " : "Enable ") + name;
+			ImageButton toggle = new ImageButton(row.toggle(), texture, texture, () -> {
+				VideoEffects.set(effect, !Boolean.TRUE.equals(on));
+				showEffects(true);
+			}, hint);
+			toggle.active = on != null;
+			String note = VideoEffects.hint(effect);
+			toggle.setTooltip(Tooltip.create(Component.literal(on == null || note.equals(name) ? hint : hint + "\n" + note)));
+			addRenderableWidget(toggle);
+		}
+	}
+
 	private void addVideoPage() {
+		List<VideoEffect> effects = VideoEffects.installed();
+		if (effects.contains(VideoEffect.SHADERS)) {
+			addCard(BeyondSettingsVideoLayout.shortcut(width, height, true, MenuText.english()), "shaders", "光影设置",
+				() -> openEffect(VideoEffect.SHADERS));
+		}
+		if (!effects.isEmpty()) {
+			addCard(BeyondSettingsVideoLayout.shortcut(width, height, false, MenuText.english()), "effects", "模组特效",
+				() -> showEffects(true));
+		}
 		var options = this.minecraft.options;
 		BeyondSettingsVideoLayout.Layout page = this.videoLayout;
 		addCard(page.resourcePacks(), "packs", "资源包", this::openResourcePacks);
@@ -241,7 +296,11 @@ public final class BeyondSettingsScreen extends Screen {
 		addSlider(page.mouseSensitivity(), 0.0D, 1.0D,
 			() -> options.sensitivity().get(),
 			value -> options.sensitivity().set(value), "鼠标灵敏度",
-			BeyondSettingsControlsLayout::mouseSensitivityText);
+			v -> {
+				if (MenuText.english() && v == 0) return MenuText.tr("最低灵敏度");
+				if (MenuText.english() && v == 1) return MenuText.tr("最高灵敏度");
+				return BeyondSettingsControlsLayout.mouseSensitivityText(v);
+			});
 		addSlider(page.scrollSensitivity(), 0.01D, 10.0D,
 			() -> options.mouseWheelSensitivity().get(),
 			value -> options.mouseWheelSensitivity().set(value), "滚轮灵敏度",
@@ -316,7 +375,7 @@ public final class BeyondSettingsScreen extends Screen {
 	private void addOrbPage() {
 		BeyondSettingsOrbLayout.Layout page = this.orbLayout;
 		addCard(page.translation(), "translation", "翻译接口", () -> openScreen(new ChatAiScreen(this)))
-			.setTooltip(Tooltip.create(Component.literal("选择翻译服务商，填写密钥并测试")));
+			.setTooltip(Tooltip.create(Component.literal(MenuText.tr("选择翻译服务商，填写密钥并测试"))));
 		List<OrqolConfigScreen.Toggle> toggles = OrqolConfigScreen.toggleCatalog();
 		int total = toggles.size();
 		this.orbConfigPages = Math.max(1,
@@ -332,7 +391,7 @@ public final class BeyondSettingsScreen extends Screen {
 		for (int index = start; index < end; index++) {
 			Box box = page.itemBox(index - start);
 			OrqolConfigScreen.Toggle toggle = toggles.get(index);
-			OrbToggleRow row = new OrbToggleRow(box, toggle, () -> {
+			OrbToggleRow row = new OrbToggleRow(box, toggle, this.layout.scale(), () -> {
 				toggle.flip().run();
 				this.rebuildWidgets();
 			});
@@ -348,7 +407,7 @@ public final class BeyondSettingsScreen extends Screen {
 					}
 				}, "上一页");
 			previous.active = this.orbConfigPage > 0;
-			previous.setTooltip(Tooltip.create(Component.literal("上一页")));
+			previous.setTooltip(Tooltip.create(Component.literal(MenuText.tr("上一页"))));
 			addRenderableWidget(previous);
 
 			OrbPageArrow next = new OrbPageArrow(page.nextPage(), ORB_PAGE_NEXT,
@@ -359,14 +418,14 @@ public final class BeyondSettingsScreen extends Screen {
 					}
 				}, "下一页");
 			next.active = this.orbConfigPage + 1 < this.orbConfigPages;
-			next.setTooltip(Tooltip.create(Component.literal("下一页")));
+			next.setTooltip(Tooltip.create(Component.literal(MenuText.tr("下一页"))));
 			addRenderableWidget(next);
 		}
 
 		OrqolConfig config = OrqolConfig.get();
 		Box box = page.serverIpField();
 		this.orbServerIpInput = new EditBox(this.font, box.x(), box.y(), box.width(), box.height(),
-			Component.literal("主菜单服务器连接地址"));
+			Component.literal(MenuText.tr("主菜单服务器连接地址")));
 		this.orbServerIpInput.setMaxLength(256);
 		this.orbServerIpInput.setValue(config.beyondServerIp == null ? "" : config.beyondServerIp);
 		this.orbServerIpInput.setResponder(value -> {
@@ -390,11 +449,11 @@ public final class BeyondSettingsScreen extends Screen {
 		this.orbApiKeyInput.setEditable(personal);
 		this.orbApiKeyInput.setValue(!personal || config.chatAiApiKey == null ? "" : config.chatAiApiKey);
 		if (!personal) this.orbApiKeyInput.setHint(Component.literal(
-				config.selectedMode() == OrqolConfig.TranslationMode.FREE ? "免费在线" : "仅本地"));
+				config.selectedMode() == OrqolConfig.TranslationMode.FREE ? MenuText.pick("免费在线", "Free online") : MenuText.pick("仅本地", "Local only")));
 		this.orbApiKeyInput.setResponder(value -> saveOrbApiKey(value.trim()));
 		this.orbApiKeyInput.setTooltip(Tooltip.create(
-			Component.literal(personal ? com.orqol.lang.TranslationApi.Provider.of(config.chatAiEndpoint).title + " · 密钥即时保存，留空仅用本地翻译" : config.selectedMode() == OrqolConfig.TranslationMode.FREE && config.freeService != null
-				? config.freeService.title + " · 请在「翻译接口 → 免费在线」管理" : "在「翻译接口」选择在线服务")));
+			Component.literal(personal ? MenuText.tr(com.orqol.lang.TranslationApi.Provider.of(config.chatAiEndpoint).title) + MenuText.pick(" · 密钥即时保存，留空仅用本地翻译", " · Saved immediately. Leave blank for local translation.") : config.selectedMode() == OrqolConfig.TranslationMode.FREE && config.freeService != null
+				? MenuText.tr(config.freeService.title) + MenuText.pick(" · 请在「翻译接口 → 免费在线」管理", " · Manage under Translation API → Free online") : MenuText.pick("在「翻译接口」选择在线服务", "Select a service in Translation API"))));
 		addRenderableWidget(this.orbApiKeyInput);
 		updateOrbFieldVisibility();
 	}
@@ -444,9 +503,10 @@ public final class BeyondSettingsScreen extends Screen {
 			return;
 		}
 		if (isNativeTab(tab)) {
-			if (tab == this.currentTab) {
+			if (tab == this.currentTab && !effectsOpen) {
 				return;
 			}
+			effectsOpen = false;
 			this.currentTab = tab;
 			// 页签点击发生在 Screen 遍历子控件的过程中，延后到本 tick 末尾重建，避免边遍历边清空。
 			minecraft.execute(() -> {
@@ -508,6 +568,10 @@ public final class BeyondSettingsScreen extends Screen {
 	}
 
 	private void goBack() {
+		if (effectsOpen) {
+			showEffects(false);
+			return;
+		}
 		this.minecraft.options.save();
 		this.minecraft.gui.setScreen(this.parent == null ? new TitleScreen() : this.parent);
 	}
@@ -529,6 +593,7 @@ public final class BeyondSettingsScreen extends Screen {
 
 	private static Texture tabTexture(BeyondSettingsLayout.Tab tab, boolean active) {
 		String name = active ? tab.activeIcon() : tab.icon();
+		if (MenuText.english()) return new Texture(OrQol.id(TEXTURE_ROOT + "en/" + name + ".png"), 111 + BeyondSettingsLayout.EN_EXTRA, 17);
 		return new Texture(OrQol.id(TEXTURE_ROOT + name + ".png"), 111, 17);
 	}
 
@@ -569,18 +634,26 @@ public final class BeyondSettingsScreen extends Screen {
 		drawPanel(graphics, this.layout.leftPanel());
 		drawPanel(graphics, this.layout.rightPanel());
 		float scale = this.layout.scale();
+		boolean english = MenuText.english();
+		float headerScale = english ? scale : 1.25F * scale;
 		String title = switch (this.currentTab) {
-			case VIDEO -> BeyondNativeLabels.HEADER_VIDEO;
-			case MUSIC -> BeyondNativeLabels.HEADER_MUSIC;
+			case VIDEO -> effectsOpen ? "模组特效" : (english ? "视频页标题" : BeyondNativeLabels.HEADER_VIDEO);
+			case MUSIC -> english ? "音乐页标题" : BeyondNativeLabels.HEADER_MUSIC;
 			case ACCESSIBILITY -> BeyondNativeLabels.HEADER_ACCESSIBILITY;
-			case CONTROLS -> BeyondNativeLabels.HEADER_CONTROLS;
+			case CONTROLS -> english ? "控制页标题" : BeyondNativeLabels.HEADER_CONTROLS;
 			case ORB -> BeyondNativeLabels.HEADER_ORB;
 			default -> BeyondNativeLabels.HEADER_CHAT;
 		};
-		BeyondNativeText.left(graphics, this.font, BeyondNativeLabels.HEADER_SETTINGS,
-			this.layout.headerSettings(), 1.25F * scale);
-		BeyondNativeText.left(graphics, this.font, title, this.layout.headerPage(), 1.25F * scale);
-		if (this.currentTab == BeyondSettingsLayout.Tab.VIDEO) {
+		BeyondNativeText.left(graphics, this.font, english ? "游戏设置" : BeyondNativeLabels.HEADER_SETTINGS,
+			this.layout.headerSettings(), headerScale);
+		var grid = BeyondSettingsLayout.grid(width, height);
+		boolean video = this.currentTab == BeyondSettingsLayout.Tab.VIDEO;
+		BeyondNativeText.left(graphics, this.font, title,
+			video ? grid.box(251, 75, 88, 13) : this.layout.headerPage(), headerScale);
+		if (effectsOpen) {
+			BeyondNativeText.centered(graphics, this.font, MenuText.pick("点击插画打开原设置", "Select a card for settings"),
+				grid.box(349, 75, english ? 238 : 182, 13), scale);
+		} else if (video) {
 			BeyondNativeText.left(graphics, this.font, "画质", this.videoLayout.qualityLabel(), scale);
 		} else if (this.currentTab == BeyondSettingsLayout.Tab.ORB) {
 			drawOrbPageState(graphics);
@@ -623,7 +696,7 @@ public final class BeyondSettingsScreen extends Screen {
 
 		private ImageButton(Box box, Texture normal, Texture hover,
 				Runnable action, String narration) {
-			super(box.x(), box.y(), box.width(), box.height(), Component.literal(narration));
+			super(box.x(), box.y(), box.width(), box.height(), Component.literal(MenuText.tr(narration)));
 			this.normal = normal;
 			this.hover = hover;
 			this.action = action;
@@ -633,9 +706,20 @@ public final class BeyondSettingsScreen extends Screen {
 		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
 				float partialTick) {
 			Texture texture = isHoveredOrFocused() ? this.hover : this.normal;
+			if (normal == hover && active && isHoveredOrFocused()) {
+				graphics.fill(getX() - 1, getY() - 1, getRight() + 1, getBottom() + 1, 0xffffffff);
+			}
 			graphics.blit(RenderPipelines.GUI_TEXTURED, texture.id(), getX(), getY(), 0.0F, 0.0F,
 				getWidth(), getHeight(), texture.width(), texture.height(),
 				texture.width(), texture.height());
+		}
+
+		@Override
+		public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+			if (!active || !visible || !event.isSelection()) return false;
+			playDownSound(Minecraft.getInstance().getSoundManager());
+			this.action.run();
+			return true;
 		}
 
 		@Override
@@ -655,15 +739,17 @@ public final class BeyondSettingsScreen extends Screen {
 		private final Component display;
 		private final BooleanSupplier checked;
 		private final BeyondSettingsOrbLayout.Row row;
+		private final float pageScale;
 		private final long created = net.minecraft.util.Util.getMillis();
 
-		OrbToggleRow(Box box, OrqolConfigScreen.Toggle toggle, Runnable action) {
+		OrbToggleRow(Box box, OrqolConfigScreen.Toggle toggle, float pageScale, Runnable action) {
 			super(box.x(), box.y(), box.width(), box.height(),
-				Component.literal(toggle.label() + (toggle.get().getAsBoolean() ? "：开" : "：关")));
+				Component.literal(MenuText.tr(toggle.label()) + (toggle.get().getAsBoolean() ? MenuText.pick("：开", " On") : MenuText.pick("：关", " Off"))));
 			this.action = action;
 			this.checked = toggle.get();
 			this.display = Lang.cjkComponent(toggle.compactLabel(), net.minecraft.network.chat.Style.EMPTY);
 			this.row = BeyondSettingsOrbLayout.row(box);
+			this.pageScale = pageScale;
 		}
 
 		@Override
@@ -675,7 +761,7 @@ public final class BeyondSettingsScreen extends Screen {
 				texture.width(), texture.height());
 			Font font = Minecraft.getInstance().font;
 			int width = font.width(display);
-			float scale = row.textScale(width, font.lineHeight);
+			float scale = MenuText.english() ? pageScale : row.textScale(width, font.lineHeight);
 			float offset = row.scroll(width, scale, net.minecraft.util.Util.getMillis() - created);
 			int x = getX() + row.textX();
 			float y = getY() + (getHeight() - font.lineHeight * scale) / 2f;
@@ -712,7 +798,7 @@ public final class BeyondSettingsScreen extends Screen {
 
 		private OrbPageArrow(Box box, Texture normal, Texture dim,
 				Runnable action, String narration) {
-			super(box.x(), box.y(), box.width(), box.height(), Component.literal(narration));
+			super(box.x(), box.y(), box.width(), box.height(), Component.literal(MenuText.tr(narration)));
 			this.normal = normal;
 			this.dim = dim;
 			this.action = action;
@@ -749,7 +835,7 @@ public final class BeyondSettingsScreen extends Screen {
 
 		OptionField(Field field, String name) {
 			super(field.control().x(), field.control().y(), field.control().width(), field.control().height(),
-				Component.literal(name));
+				Component.literal(MenuText.tr(name)));
 			this.field = field;
 			this.label = BeyondNativeText.label(name);
 		}

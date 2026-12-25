@@ -34,7 +34,7 @@ public class StreakHud implements HudElement {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-		if (disabledByError) {
+		if (JackoHud.drawIfVisible(graphics) || disabledByError) {
 			return;
 		}
 		try {
@@ -62,29 +62,7 @@ public class StreakHud implements HudElement {
 			}
 			return;
 		}
-		Font font = minecraft.font;
-		int rowHeight = ICON + ROW_GAP;
-
-		int textWidth = 0;
-		for (StreakTasks.Entry entry : entries) {
-			textWidth = Math.max(textWidth, font.width(progressText(entry)));
-		}
-		int width = PADDING * 2 + ICON + TEXT_GAP + textWidth;
-		int height = PADDING * 2 + entries.size() * rowHeight - ROW_GAP;
-
-		int x = config.streakHudX;
-		int y = config.streakHudY;
-		if (x < 0) {
-			x = graphics.guiWidth() - width - 6;
-		}
-		y = Math.max(2, Math.min(y, graphics.guiHeight() - height - 2));
-
-		if (entries != lastDrawn) {
-			lastDrawn = entries;
-			OrQol.LOGGER.info("[ORQoL] 提交清单 HUD 绘制：{} 项 于 ({},{}) 尺寸 {}x{}",
-				entries.size(), x, y, width, height);
-		}
-		drawList(graphics, font, entries, x, y);
+		drawList(graphics, minecraft.font, entries, config.streakHudX, config.streakHudY, true, true);
 	}
 
 	/** 在给定左上角画一份清单（HUD 和「界面里叠一份」共用）。 */
@@ -102,45 +80,51 @@ public class StreakHud implements HudElement {
 	 */
 	public static void drawList(GuiGraphicsExtractor graphics, Font font,
 			List<StreakTasks.Entry> entries, int x, int y, boolean withIcons) {
-		if (entries == null || entries.isEmpty()) {
-			return;
-		}
+		drawList(graphics, font, entries, x, y, withIcons, false);
+	}
+
+	private static void drawList(GuiGraphicsExtractor graphics, Font font,
+			List<StreakTasks.Entry> entries, int x, int y, boolean withIcons, boolean hud) {
+		if (entries == null || entries.isEmpty()) return;
+		// 每次绘制只数一次背包。测宽、进度和颜色共用本次结果，下一帧重新统计。
+		String[] rows = new String[entries.size()];
+		boolean[] enough = new boolean[entries.size()];
 		int textWidth = 0;
-		for (StreakTasks.Entry entry : entries) {
-			textWidth = Math.max(textWidth, font.width(rowText(entry, withIcons)));
+		for (int i = 0; i < entries.size(); i++) {
+			StreakTasks.Entry entry = entries.get(i);
+			int have = StreakTasks.currentHave(entry.stack());
+			enough[i] = have >= entry.need();
+			String progress = have + "/" + entry.need();
+			rows[i] = withIcons ? progress : entry.stack().getHoverName().getString() + " " + progress;
+			textWidth = Math.max(textWidth, font.width(rows[i]));
 		}
 		int iconWidth = withIcons ? ICON + TEXT_GAP : 0;
 		int width = PADDING * 2 + iconWidth + textWidth;
 		int height = PADDING * 2 + entries.size() * (ICON + ROW_GAP) - ROW_GAP;
+		if (hud) {
+			if (x < 0) x = graphics.guiWidth() - width - 6;
+			y = Math.max(2, Math.min(y, graphics.guiHeight() - height - 2));
+			if (entries != lastDrawn) {
+				lastDrawn = entries;
+				OrQol.LOGGER.info("[ORQoL] 提交清单 HUD 绘制：{} 项 于 ({},{}) 尺寸 {}x{}",
+					entries.size(), x, y, width, height);
+			}
+		}
 		graphics.fill(x, y, x + width, y + height, 0x90000000);
 		graphics.fill(x, y, x + width, y + 1, 0xFF6E6E6E);
 		graphics.fill(x, y + height - 1, x + width, y + height, 0xFF6E6E6E);
 		int rowY = y + PADDING;
-		for (StreakTasks.Entry entry : entries) {
+		for (int i = 0; i < entries.size(); i++) {
+			StreakTasks.Entry entry = entries.get(i);
 			if (withIcons) {
 				graphics.item(entry.stack(), x + PADDING, rowY);
 				graphics.itemDecorations(font, entry.stack(), x + PADDING, rowY);
 			}
-			boolean enough = StreakTasks.currentHave(entry.stack()) >= entry.need();
-			graphics.text(font, Component.literal(rowText(entry, withIcons)),
+			graphics.text(font, Component.literal(rows[i]),
 				x + PADDING + iconWidth, rowY + 4,
-				enough ? 0xFF55FF55 : 0xFFFFFFFF, true);
+				enough[i] ? 0xFF55FF55 : 0xFFFFFFFF, true);
 			rowY += ICON + ROW_GAP;
 		}
 	}
 
-	/**
-	 * 「已交/需要」。已交数量**每帧现算**（数背包），不是采集那一刻的快照：捡到材料以后
-	 * HUD 上的数字要立刻跟着变，否则看起来就像「没更新」。
-	 */
-	private static String rowText(StreakTasks.Entry entry, boolean withIcons) {
-		if (withIcons) {
-			return progressText(entry);
-		}
-		return entry.stack().getHoverName().getString() + " " + progressText(entry);
-	}
-
-	private static String progressText(StreakTasks.Entry entry) {
-		return StreakTasks.currentHave(entry.stack()) + "/" + entry.need();
-	}
 }

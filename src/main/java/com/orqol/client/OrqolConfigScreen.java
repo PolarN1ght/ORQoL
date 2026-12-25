@@ -1,5 +1,8 @@
 package com.orqol.client;
 
+import com.orqol.gui.MenuText;
+import com.orqol.gui.RealmsScreen;
+
 import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
 import com.linguafranca.LinguaConfig;
@@ -19,15 +22,16 @@ import java.util.List;
  * <p>打开方式：{@code /orqol config}。所有开关即时生效并写回 config/orqol.json，
  * 汉化与聊天翻译共用 P 键和命令使用的总开关。
  */
-public final class OrqolConfigScreen extends Screen {
+public final class OrqolConfigScreen extends RealmsScreen {
 	/** 单个 OR+ 开关条目；供本界面和 ESC 设置里的 OR+ 页共用同一份目录。 */
 	public record Toggle(String label, String description, java.util.function.BooleanSupplier get, Runnable flip) {
         public Component tooltip() {
+            if (MenuText.english()) return Component.literal(MenuText.tr(label) + (get.getAsBoolean() ? " (On)" : " (Off)") + "\n" + MenuText.tr(description));
             return Component.literal(label + (get.getAsBoolean() ? "（已开启）" : "（已关闭）") + "\n" + description);
         }
 
 		public String compactLabel() {
-			return ConfigPageLayout.shortName(label);
+			return MenuText.english() ? MenuText.tr(label) : ConfigPageLayout.shortName(label);
 		}
 	}
 
@@ -66,6 +70,7 @@ public final class OrqolConfigScreen extends Screen {
 			}
 		}));
 		list.add(new Toggle("提交清单自动请求", "清单需要更新时自动向服务器发送 /streaks。关闭后可手动打开任务菜单刷新。", () -> OrqolConfig.get().streakAutoRequest, () -> flip(cfg -> cfg.streakAutoRequest = !cfg.streakAutoRequest)));
+		list.add(new Toggle("Jacko 收购提示", "从 Twiggy 获得情报后，在右上角显示五天的收购顺序。隐藏或到期后恢复提交清单。", () -> OrqolConfig.get().jackoHudEnabled, () -> flip(cfg -> cfg.jackoHudEnabled = !cfg.jackoHudEnabled)));
 		list.add(new Toggle("命令宏", "允许通过绑定的快捷键执行你保存的命令。命令会发送给服务器。", () -> OrqolConfig.get().commandMacrosEnabled, () -> flip(cfg -> cfg.commandMacrosEnabled = !cfg.commandMacrosEnabled)));
 		list.add(new Toggle("背包导航栏", "在背包界面显示常用菜单的快捷入口。", () -> OrqolConfig.get().inventoryNavigator, () -> flip(cfg -> cfg.inventoryNavigator = !cfg.inventoryNavigator)));
 		list.add(new Toggle("配方快捷查询", "在容器内将鼠标移到物品上，默认按 R 查配方、按 U 查用途。", () -> OrqolConfig.get().recipeLookup, () -> flip(cfg -> cfg.recipeLookup = !cfg.recipeLookup)));
@@ -79,7 +84,7 @@ public final class OrqolConfigScreen extends Screen {
 		list.add(new Toggle("强制无边框全屏", "全屏时使用覆盖桌面的无边框窗口，方便切换应用。", () -> OrqolConfig.get().forceBorderlessFullscreen, () -> flip(cfg -> cfg.forceBorderlessFullscreen = !cfg.forceBorderlessFullscreen)));
 		list.add(new Toggle("可疑方块保护", "降低误挖可疑方块的风险，方便使用刷子考古。", () -> OrqolConfig.get().protectSuspiciousBlocks, () -> flip(cfg -> cfg.protectSuspiciousBlocks = !cfg.protectSuspiciousBlocks)));
 		list.add(new Toggle("拍卖成交提示音", "自己的拍卖物品成交时播放提示音。", () -> OrqolConfig.get().auctionPing, () -> flip(cfg -> cfg.auctionPing = !cfg.auctionPing)));
-		list.add(new Toggle("快速上架窗口", "点击拍卖界面的加号选择物品并定价。确认后会换到主手并发送两次上架命令，第二次完成上架。", () -> OrqolConfig.get().auctionQuickList, () -> flip(cfg -> cfg.auctionQuickList = !cfg.auctionQuickList)));
+		list.add(new Toggle("快速上架窗口", "潜行右键背包下方的拍卖行，或点击拍卖行的加号。确认后将整组物品换到主手，发送两次上架命令。", () -> OrqolConfig.get().auctionQuickList, () -> flip(cfg -> cfg.auctionQuickList = !cfg.auctionQuickList)));
 		list.add(new Toggle("炫彩兼容", "开启光影时重建服务器物品的特殊漆面，减少整件物品变成洋红色等异常。", () -> OrqolConfig.get().finishCompatibility, () -> flip(cfg -> cfg.finishCompatibility = !cfg.finishCompatibility)));
 		list.add(new Toggle("雕像着色器修复", "在光影下还原命名雕像各部件的位置和材质，减少雕像消失或错位。", () -> OrqolConfig.get().statueShaderFix, () -> flip(cfg -> cfg.statueShaderFix = !cfg.statueShaderFix)));
 		list.add(new Toggle("社交菜单过滤", "在社交菜单中隐藏 NPC、表情等占用玩家列表的虚拟角色。", () -> OrqolConfig.get().socialMenuFilter, () -> flip(cfg -> cfg.socialMenuFilter = !cfg.socialMenuFilter)));
@@ -107,7 +112,8 @@ public final class OrqolConfigScreen extends Screen {
 		list.add(new Toggle("服务器资源包顺序记忆", "记住服务器资源包与本地资源包的排列顺序，重新连接时尝试恢复。", () -> OrqolConfig.get().resourcePackOrder, () -> flip(cfg -> cfg.resourcePackOrder = !cfg.resourcePackOrder)));
 		list.add(new Toggle("自动启用 OR 资源包", "服务器资源包设为询问时，自动接受 Origin Realms 的资源包。明确禁用时仍不加载。", () -> OrqolConfig.get().autoAcceptOriginServerPacks, () -> flip(cfg -> cfg.autoAcceptOriginServerPacks = !cfg.autoAcceptOriginServerPacks)));
 		list.add(new Toggle("Discord 状态（需 App ID）", "向 Discord 提供游戏状态，好友可能看到你的活动。需要先设置应用 ID。", () -> OrqolConfig.get().discordRichPresence, () -> flip(cfg -> cfg.discordRichPresence = !cfg.discordRichPresence)));
-		list.add(new Toggle("主城性能模式（展示物视距/阴影）", "在主城缩短展示实体的可见距离并减少阴影开销。远处装饰可能稍晚出现。", () -> OrqolConfig.get().mainCityPerformanceMode, () -> flip(cfg -> cfg.mainCityPerformanceMode = !cfg.mainCityPerformanceMode)));
+		list.add(new Toggle("主城性能模式（展示物视距/阴影）", "所有场景均缩短物品展示实体的视距并关闭其投影。仅需在主城减少投影时，请改用下一项。", () -> OrqolConfig.get().mainCityPerformanceMode, () -> flip(cfg -> cfg.mainCityPerformanceMode = !cfg.mainCityPerformanceMode)));
+		list.add(new Toggle("关闭主城展示物投影", "仅在起源群岛关闭物品展示实体的投影，保留视距。离开主城后恢复。若同时开启主城优化模式，将沿用该模式的全局设置。", () -> OrqolConfig.get().skipCityDisplayShadows, () -> flip(cfg -> cfg.skipCityDisplayShadows = !cfg.skipCityDisplayShadows)));
 		return list;
 	}
 
@@ -135,7 +141,7 @@ public final class OrqolConfigScreen extends Screen {
 			int row = index % perColumn;
 			int x = left + column * (buttonWidth + ConfigPageLayout.GAP);
 			int y = layout.top() + row * ConfigPageLayout.STEP;
-			String state = toggle.get().getAsBoolean() ? "：开" : "：关";
+			String state = toggle.get().getAsBoolean() ? MenuText.pick("：开", " On") : MenuText.pick("：关", " Off");
 			String label = toggle.compactLabel() + state;
 			Button.Builder builder = Button.builder(Component.literal(label), button -> {
 				toggle.flip().run();
@@ -147,30 +153,30 @@ public final class OrqolConfigScreen extends Screen {
 
 		int bottom = this.height - 32;
 		if (page > 0) {
-			addRenderableWidget(Button.builder(Component.literal("上一页"), b -> {
+			addRenderableWidget(Button.builder(Component.literal(MenuText.tr("上一页")), b -> {
 				page--;
 				rebuildWidgets();
 			}).bounds(left, bottom, 70, 20).build());
 		}
 		if (end < toggles.size()) {
-			addRenderableWidget(Button.builder(Component.literal("下一页"), b -> {
+			addRenderableWidget(Button.builder(Component.literal(MenuText.tr("下一页")), b -> {
 				page++;
 				rebuildWidgets();
 			}).bounds(left + totalWidth - 70, bottom, 70, 20).build());
 		}
-		addRenderableWidget(Button.builder(Component.literal("完成"), b -> onClose())
+		addRenderableWidget(Button.builder(Component.literal(MenuText.tr("完成")), b -> onClose())
 			.bounds(left + totalWidth / 2 - 50, bottom, 100, 20).build());
 		int third = Math.min(110, (totalWidth - 8) / 3);
-		addRenderableWidget(Button.builder(Component.literal("翻译接口"), b -> {
+		addRenderableWidget(Button.builder(Component.literal(MenuText.tr("翻译接口")), b -> {
 			Minecraft client = Minecraft.getInstance();
 			if (client != null && client.gui != null) {
 				client.gui.setScreen(new ChatAiScreen(this));
 			}
 		}).bounds(left, bottom - 24, third, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("配方按键"), b ->
+		addRenderableWidget(Button.builder(Component.literal(MenuText.tr("配方按键")), b ->
 			Minecraft.getInstance().gui.setScreen(new RecipeKeysScreen(this)))
 			.bounds(left + (totalWidth - third) / 2, bottom - 24, third, 20).build());
-		addRenderableWidget(Button.builder(Component.literal("服务器 IP"), b -> {
+		addRenderableWidget(Button.builder(Component.literal(MenuText.tr("服务器 IP")), b -> {
 			Minecraft client = Minecraft.getInstance();
 			if (client != null && client.gui != null) {
 				client.gui.setScreen(new com.orqol.gui.BeyondServerIpScreen(this));
@@ -181,7 +187,7 @@ public final class OrqolConfigScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-		graphics.centeredText(this.font, this.title, this.width / 2, 16, 0xFFFFFFFF);
+		graphics.centeredText(this.font, getTitle(), this.width / 2, 16, 0xFFFFFFFF);
 	}
 
 	@Override

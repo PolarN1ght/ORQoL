@@ -16,13 +16,11 @@ import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 
 import java.net.URI;
 
 /** 主菜单。保留配置键，旧版本升级后仍可关闭自定义界面。 */
-public final class BeyondTitleScreen extends Screen {
-	private static final Identifier BACKGROUND = RealmsUi.texture("title_background");
+public final class BeyondTitleScreen extends RealmsScreen {
 	private static final String DISCORD_URL = "https://discord.gg/originrealms";
 	private static final String QQ_GROUP_NUMBER = "721332884";
 	private static final SystemToast.SystemToastId TOAST_ID = new SystemToast.SystemToastId(6000L);
@@ -55,13 +53,13 @@ public final class BeyondTitleScreen extends Screen {
 		if (labelWidth + 10 >= l.mods().x()) y = l.multiplayer().y() - 14;
 		PlainTextButton credits = new PlainTextButton(6, y, labelWidth, 10, version,
 			button -> this.minecraft.gui.setScreen(new CreditsAndAttributionScreen(this)), this.font);
-		credits.setTooltip(Tooltip.create(Component.literal("制作人员与版权信息")));
+		credits.setTooltip(Tooltip.create(Component.literal(MenuText.tr("制作人员与版权信息"))));
 		addRenderableWidget(credits);
 	}
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		RealmsUi.draw(graphics, BACKGROUND, RealmsCanvas.cover(this.width, this.height));
+		RealmsUi.background(graphics, this.width, this.height, 0);
 	}
 
 	@Override
@@ -109,6 +107,6 @@ public final class BeyondTitleScreen extends Screen {
 			return;
 		}
 		SystemToast.add(this.minecraft.gui.toastManager(), TOAST_ID,
-			Component.literal(title), Component.literal(message));
+			Component.literal(MenuText.tr(title)), Component.literal(MenuText.tr(message)));
 	}
 }

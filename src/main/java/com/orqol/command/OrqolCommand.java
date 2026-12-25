@@ -312,7 +312,7 @@ public final class OrqolCommand {
 			"skins on|off — 玩家头像皮肤缓存修复",
 			"statue on|off — 光影下命名雕像修复（位置 + 石灰材质）",
 			"tint on|off — 主城展示方块免染色",
-			"finish on|off — 漆面（炫彩）相关显示兼容",
+			"finish on|off — 炫彩相关显示兼容",
 			"gesture offset|scale|reset — 手势渲染的位置与缩放微调",
 		};
 		for (String line : lines) {
@@ -499,7 +499,7 @@ public final class OrqolCommand {
 	/** 漆面兼容的状态与开关：光影下的 finish 靠自建烘焙图集实现，A/B 对照时要能一键关掉。 */
 	private static int finishStatus(CommandContext<FabricClientCommandSource> context) {
 		OrqolConfig config = OrqolConfig.get();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 漆面兼容（光影下 finish）: "
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 炫彩兼容（光影下 finish）: "
 			+ (config.finishCompatibility ? "开启（自建烘焙图集）" : "关闭（用服务端原生贴图）")));
 		return 1;
 	}
@@ -508,7 +508,7 @@ public final class OrqolCommand {
 		OrqolConfig config = OrqolConfig.get();
 		config.finishCompatibility = enabled;
 		config.save();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 漆面兼容已"
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 炫彩兼容已"
 			+ (enabled ? "开启" : "关闭") + "（下一帧生效；开光影时对比同一件物品即可看出差异）"));
 		return 1;
 	}

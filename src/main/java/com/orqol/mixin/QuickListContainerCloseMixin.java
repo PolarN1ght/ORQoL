@@ -26,7 +26,7 @@ public abstract class QuickListContainerCloseMixin {
 
 	@Inject(method = "clientSideCloseContainer", at = @At("HEAD"), cancellable = true, require = 0)
 	private void orqol$keepQuickListWindow(CallbackInfo ci) {
-		if (!com.orqol.gui.AuctionListScreen.isVisible()) {
+		if (!com.orqol.gui.AuctionListScreen.blocksContainerScreens()) {
 			return;
 		}
 		Minecraft minecraft = Minecraft.getInstance();

@@ -17,7 +17,9 @@ public final class Glossary {
     }
 
     private final Map<String, String> map = new ConcurrentHashMap<>();
-    private volatile int maxLen = 2;
+    // For each leading word, only the lengths of phrases actually present are candidates.
+    // Values are immutable, longest last. No player input is retained in this index.
+    private final Map<String, int[]> phraseLengths = new ConcurrentHashMap<>();
 
     public static Glossary create() {
         return new Glossary();
@@ -65,17 +67,40 @@ public final class Glossary {
             zh = net.minecraft.ChatFormatting.stripFormatting(zh);
         }
         String key = en.toLowerCase(Locale.ROOT);
+        if (key.length() >= 2 && Character.isLetterOrDigit(key.charAt(0))) {
+            String first = key.substring(0, wordEnd(key, 0));
+            phraseLengths.compute(first, (word, lengths) -> {
+                int size = key.length();
+                if (lengths == null) return new int[] {size};
+                int pos = java.util.Arrays.binarySearch(lengths, size);
+                if (pos >= 0) return lengths;
+                pos = -pos - 1;
+                int[] next = java.util.Arrays.copyOf(lengths, lengths.length + 1);
+                System.arraycopy(lengths, pos, next, pos + 1, lengths.length - pos);
+                next[pos] = size;
+                return next;
+            });
+        }
         map.put(key, zh);
-        maxLen = Math.max(maxLen, key.length());
     }
 
     public void clear() {
         map.clear();
-        maxLen = 2;
+        phraseLengths.clear();
     }
 
     public String exact(String cleaned) {
         return map.get(cleaned.toLowerCase(Locale.ROOT));
+    }
+
+    String exactKey(String lower) {
+        return map.get(lower);
+    }
+
+    private static int wordEnd(String text, int from) {
+        int end = from + 1;
+        while (end < text.length() && Character.isLetterOrDigit(text.charAt(end))) end++;
+        return end;
     }
 
     public int size() {
@@ -92,7 +117,6 @@ public final class Glossary {
             return new Composition(s, 0.0);
         }
         String lower = s.toLowerCase(Locale.ROOT);
-        int limit = this.maxLen;
         int lenTotal = s.length();
         StringBuilder out = new StringBuilder(lenTotal + 16);
         int i = 0;
@@ -104,13 +128,14 @@ public final class Glossary {
             String best = null;
             int bestLen = 0;
             if (canStart) {
-                int max = Math.min(limit, lenTotal - i);
-                for (int len = max; len >= 2; len--) {
+                int wordEnd = wordEnd(lower, i);
+                String first = lower.substring(i, wordEnd);
+                int[] lengths = phraseLengths.get(first);
+                for (int j = lengths == null ? -1 : lengths.length - 1; j >= 0; j--) {
+                    int len = lengths[j];
                     int end = i + len;
-                    if (end < lenTotal && Character.isLetterOrDigit(s.charAt(end))) {
-                        continue;
-                    }
-                    String zh = map.get(lower.substring(i, end));
+                    if (end > lenTotal || end < lenTotal && Character.isLetterOrDigit(s.charAt(end))) continue;
+                    String zh = map.get(end == wordEnd ? first : lower.substring(i, end));
                     if (zh != null) {
                         best = zh;
                         bestLen = len;
@@ -120,7 +145,7 @@ public final class Glossary {
             }
             if (best != null) {
                 out.append(best);
-                matched += Normalizer.letterCount(s.substring(i, i + bestLen));
+                for (int k = i; k < i + bestLen; k++) if (Character.isLetter(s.charAt(k))) matched++;
                 i += bestLen;
             } else {
                 out.append(start);

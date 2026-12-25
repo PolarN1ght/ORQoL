@@ -150,6 +150,7 @@ public final class FinishTextureCache {
 		}
 		atlasResetPending = false;
 		slots.clear();
+		FinishRenderHelper.clearRemappedQuads();
 		pendingBakes.clear();
 		failed.clear();
 		cursorX = 0;
@@ -393,6 +394,7 @@ public final class FinishTextureCache {
 		cursorY = 0;
 		rowHeight = 0;
 		slots.clear();
+		FinishRenderHelper.clearRemappedQuads();
 		failed.clear();
 		atlasResetPending = false;
 	}
@@ -400,6 +402,7 @@ public final class FinishTextureCache {
 	public void clear() {
 		Minecraft.getInstance().getTextureManager().release(ATLAS_ID);
 		slots.clear();
+		FinishRenderHelper.clearRemappedQuads();
 		pendingBakes.clear();
 		failed.clear();
 		for (CopyTexture copy : spriteCopies.values()) {

@@ -29,6 +29,7 @@ public final class LfGlossary {
 
 	/** 精确命中；没加载或没命中返回 {@code null}。 */
 	public static String exact(String text) {
+		if (OriginalLabels.keep(text)) return text;
 		if (text == null || text.isEmpty()) {
 			return null;
 		}

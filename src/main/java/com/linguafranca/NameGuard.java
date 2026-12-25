@@ -279,6 +279,11 @@ public final class NameGuard {
         }
         Set<String> out = null;
         Matcher m1 = RANK_TIER_AFTER_CUE.matcher(line);
+        Matcher badge = SERVER_BADGE.matcher(line);
+        while (badge.find()) {
+            if (out == null) out = new java.util.HashSet<>();
+            out.add(badge.group(1) + (badge.group(2) == null ? "" : badge.group(2)));
+        }
         while (m1.find()) {
             if (out == null) {
                 out = new java.util.HashSet<>();
@@ -335,6 +340,8 @@ public final class NameGuard {
     private static final Pattern RANK_TIER_ALL_CAPS = Pattern.compile(
             "(?<![A-Za-z0-9_{])(VIP|PRO|MVP|ELITE|ULTRA|MYTHIC)(\\+)?(?![A-Za-z0-9_}])");
     private static final Pattern PRO_TIP_AHEAD = Pattern.compile("(?i)^\\s+TIP\\b");
+    private static final Pattern SERVER_BADGE = Pattern.compile(
+            "(?i)(?:\\[|【|•\\s*|(?:current |your )?rank:\\s*)(VIP|PRO|MVP|ELITE|ULTRA|MYTHIC|MEDIA|CREATOR|OWNER|PLAYER|GUIDE|STAFF|TEAM|ADMIN|MOD|SR\\.?\\s*MOD)(\\+)?(?=]|】|\\s|$)");
     private static final Pattern RANK_TIER_AFTER_CUE = Pattern.compile(
             "(?i)\\b(?:must\\s+be|requires?|needs?|unlock(?:ed)?\\s+(?:at|with|by)|earn\\s+(?:the\\s+)?|upgrade\\s+to|only\\s+for|at\\s+least|exclusive\\s+to)\\s+(VIP|PRO|MVP|ELITE|ULTRA|MYTHIC)(\\+)?(?![A-Za-z0-9_}])");
     private static final Pattern RANK_TIER_BEFORE_RANK = Pattern.compile(
@@ -541,6 +548,7 @@ public final class NameGuard {
             return s;
         }
         List<int[]> spans = null;
+        spans = collectRankSpans(s, SERVER_BADGE, spans, false);
         spans = collectRankSpans(s, RANK_TIER_AFTER_CUE, spans, false);
         spans = collectRankSpans(s, RANK_TIER_BEFORE_RANK, spans, false);
         spans = collectRankSpans(s, RANK_TIER_ALL_CAPS, spans, true);
@@ -561,7 +569,7 @@ public final class NameGuard {
             }
             sb.append(s, last, start);
             sb.append("{{").append(tokens.size()).append("}}");
-            tokens.add(s.substring(start, end).toUpperCase(Locale.ROOT));
+            tokens.add(s.substring(start, end));
             last = end;
         }
         if (last == 0) {

@@ -32,6 +32,12 @@ public final class LangSelfTest {
 		require("乙".equals(duplicate.get("A")), "duplicate key handling broke: " + duplicate);
 
 		Lang.useDictionary(dictionary);
+		require(Lang.isNamespaceId("  OR:items/foo-a.2_3  ") && !Lang.isNamespaceId("a:")
+			&& !Lang.isNamespaceId("a:b:c") && !Lang.isNamespaceId("提示: 物品")
+			&& !Lang.isNamespaceId(null), "namespace guard");
+		require(Lang.hasOrBitVariant("0R-biT") && Lang.hasOrBitVariant("OR.一位")
+			&& Lang.hasOrBitVariant("_位") && !Lang.hasOrBitVariant("OR-bitten")
+			&& !Lang.hasOrBitVariant(null), "OR-Bit guard");
 
 		// 原版物品不翻译：游戏本身就有官方中文，词典里不该有这些名字。
 		require(dictionary.get("Cobblestone") == null && dictionary.get("Acacia Slab") == null
@@ -46,25 +52,25 @@ public final class LangSelfTest {
 			"Punch reroll two must be left click");
 		require("再次左键以确认重掷".equals(Lang.translateText("Punch again to confirm re-roll")),
 			"Punch reroll confirmation must be left click");
-		require("左键打开图鉴".equals(Lang.translateText("Punch to open Catalogue")),
+		require("左键打开目录".equals(Lang.translateText("Punch to open Catalogue")),
 			"Punch catalogue must be left click");
 		require("音乐宝箱".equals(Lang.translateText("Music Crate")), "crate title should translate");
 		// 容器标题的掩码重绘先查纯词库（translateExactWhole → exactLine → dict），
 		// 词条一丢标题就只剩英文，所以在这里把宝箱界面这三条锁死。
 		require("音乐宝箱".equals(Lang.dictionaryExact("Music Crate")), "crate title dictionary entry");
 		require("炫彩几率".equals(Lang.dictionaryExact("Finish Chance")), "finish chance dictionary entry");
-		require("此宝箱的每件饰品都有 0.55% 概率自带炫彩！".equals(Lang.dictionaryExact(
+		require("此宝箱中的每件饰品都有 0.55% 的概率自带炫彩！".equals(Lang.dictionaryExact(
 			"Each cosmetic from this crate has a 0.55% chance to come with a finish!")),
 			"finish chance sentence dictionary entry");
 		// 家具（汤锅等）界面用的是另一句措辞，词条缺了就会退回半句中文，所以单独锁一条。
-		require("每次购买都有 0.55% 概率自带炫彩！".equals(Lang.dictionaryExact(
+		require("每次购买都有 0.55% 的概率自带炫彩！".equals(Lang.dictionaryExact(
 			"Each purchase has a 0.55% chance to come with a finish!")),
 			"purchase finish sentence dictionary entry");
 		// 概率会随宝箱/家具变化（0.55% / 1.25%…），# 数字模板必须能泛化命中。
-		require("每次购买都有 1.25% 概率自带炫彩！".equals(Lang.dictionaryTemplate(
+		require("每次购买都有 1.25% 的概率自带炫彩！".equals(Lang.dictionaryTemplate(
 			"Each purchase has a 1.25% chance to come with a finish!")),
 			"purchase finish sentence template");
-		require("此宝箱的每件饰品都有 2.5% 概率自带炫彩！".equals(Lang.dictionaryTemplate(
+		require("此宝箱中的每件饰品都有 2.5% 的概率自带炫彩！".equals(Lang.dictionaryTemplate(
 			"Each cosmetic from this crate has a 2.5% chance to come with a finish!")),
 			"crate finish sentence template");
 		// 礼包（bundle）是第三套措辞：概率档位随购买数量变化，另有「买够 3 份提升几率」的说明。
@@ -74,10 +80,10 @@ public final class LangSelfTest {
 		require("此礼包中的每件饰品都有 6% 概率自带炫彩！".equals(Lang.dictionaryTemplate(
 			"Each cosmetic in this bundle has a 6% chance to come with a finish!")),
 			"bundle finish sentence template");
-		require("购买 3x 或更多可将此礼包的炫彩几率从 2% 提升到 4%".equals(Lang.dictionaryExact(
+		require("一次购买至少 3 份此礼包，获得炫彩的几率从 2% 提升至 4%。".equals(Lang.dictionaryExact(
 			"Buy 3x or more of this bundle to increase your finish chance from 2% to 4%")),
 			"bundle upgrade sentence dictionary entry");
-		require("购买 5x 或更多可将此礼包的炫彩几率从 4% 提升到 8%".equals(Lang.dictionaryTemplate(
+		require("一次购买至少 5 份此礼包，获得炫彩的几率从 4% 提升至 8%。".equals(Lang.dictionaryTemplate(
 			"Buy 5x or more of this bundle to increase your finish chance from 4% to 8%")),
 			"bundle upgrade sentence template");
 		require("采矿宝箱".equals(Lang.translateText("Mining Crate")), "exact crate name");
@@ -1363,8 +1369,8 @@ public final class LangSelfTest {
 			editionText.appendCodePoint(codePoint);
 			return true;
 		});
-		require("版本 #028 / 400".equals(editionText.toString()),
-			"edition line must keep its literal # and digits: " + editionText);
+		require("限量编号 028 / 400".equals(editionText.toString()),
+			"edition line must keep both numbers and leading zeroes: " + editionText);
 		FormattedCharSequence petSeq = FormattedCharSequence.forward(
 			"Use this on your Baby Ghast pet, or click its finish slot in /pets with it. Edition #123 / 400",
 			Style.EMPTY.withColor(0xFFFFFF));
@@ -1373,7 +1379,7 @@ public final class LangSelfTest {
 			petText.appendCodePoint(codePoint);
 			return true;
 		});
-		require("将此物品用于你的幼年恶魂宠物，或在 /pets 中点击其炫彩槽位。版本 #123 / 400".equals(
+		require("将它用于幼年恶魂宠物，或手持它在 /pets 中点击该宠物的炫彩槽。限量编号 123 / 400".equals(
 			petText.toString()), "pet formula should cover species/slot/edition: " + petText);
 		FormattedCharSequence petFirst = FormattedCharSequence.forward(
 			"Use this on your Wolf pet, or click", Style.EMPTY.withColor(0xFFFFFF));
@@ -1382,7 +1388,7 @@ public final class LangSelfTest {
 			petFirstText.appendCodePoint(codePoint);
 			return true;
 		});
-		require("将此物品用于你的狼宠物，或点击".equals(petFirstText.toString()),
+		require("将它用于狼宠物，或手持它".equals(petFirstText.toString()),
 			"pet formula first fragment: " + petFirstText);
 		require("卖家：AcidicPlate".equals(Lang.patternTranslate("Seller: AcidicPlate")),
 			"seller label must preserve player name");
@@ -1392,7 +1398,7 @@ public final class LangSelfTest {
 		require("加入日期：2023年6月13日（下午12:31）".equals(
 			Lang.patternTranslate("Join date: June 13, 2023 (12:31 pm)")),
 			"join date formula missing");
-		require("以 800 购买 1 个".equals(Lang.patternTranslate("Buy 1x for 800")),
+		require("购买 1 个，花费 800".equals(Lang.patternTranslate("Buy 1x for 800")),
 			"buy count/price order formula missing");
 		require("你的宠物".equals(Lang.translateHoverTextCached(
 			net.minecraft.network.chat.Component.literal("Your Pets")).getString()),
@@ -1407,7 +1413,7 @@ public final class LangSelfTest {
 		require(dialogZh.getSiblings().size() == 1
 				&& dialogZh.getSiblings().get(0).getStyle().getClickEvent() == petClick,
 			"clickable dialog label must keep its ClickEvent");
-		requireWholeSequence("Grand Piano", "大钢琴");
+		requireWholeSequence("Grand Piano", "三角钢琴");
 		requireWholeSequence("Vol 100", "音量 100");
 		requireWholeSequence("100 BPM", "100 拍/分");
 		requireWholeSequence("Summon", "召唤");
@@ -1424,7 +1430,7 @@ public final class LangSelfTest {
 		require("播放".equals(glyphPlayZh.getString()),
 			"composer glyph label Play missing; raw=" + escape(glyphPlay.getString())
 				+ " out=" + escape(glyphPlayZh.getString()) + " font=" + composerFont);
-		require("大钢琴".equals(Lang.translateDialogComponent(
+		require("三角钢琴".equals(Lang.translateDialogComponent(
 			net.minecraft.network.chat.Component.literal(glyphLabel(0xE300, "Grand Piano"))
 				.withStyle(net.minecraft.network.chat.Style.EMPTY.withFont(composerFont))).getString()),
 			"composer glyph label Grand Piano missing");
@@ -1457,10 +1463,10 @@ public final class LangSelfTest {
 		require("收起".equals(glyphPetZh.getString()), "pet glyph label Put Away missing");
 		require(glyphPetZh.getStyle().getClickEvent() == petClick,
 			"pet glyph label must keep its ClickEvent");
-		require("将此物品用于你的马宠物，或在 /pets 中点击其皮肤槽位。".equals(
+		require("将它用于马宠物，或手持它在 /pets 中点击该宠物的皮肤槽。".equals(
 			Lang.dictionaryExact("Use this on your Horse pet, or click its skin slot in /pets with it.")),
 			"horse pet description full sentence missing");
-		require("它在 /pets 中的皮肤槽位。".equals(
+		require("在 /pets 中点击该宠物的皮肤槽。".equals(
 			Lang.dictionaryExact("its skin slot in /pets with it.")),
 			"horse pet description fragment missing");
 	}

@@ -6,14 +6,18 @@ import com.orqol.api.OrqolEntity;
 import com.orqol.config.OrqolConfig;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Entity.class)
 public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
@@ -22,6 +26,9 @@ public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
 
 	@Shadow
 	protected abstract boolean getSharedFlag(int flag);
+
+	@Shadow @Final protected static EntityDataAccessor<Byte> DATA_SHARED_FLAGS_ID;
+	@Shadow @Final private static EntityDataAccessor<Boolean> DATA_CUSTOM_NAME_VISIBLE;
 
 	@Unique
 	private ItemStack orqol$backItem;
@@ -74,9 +81,23 @@ public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
 		this.orqol$modelBoxCache = cache;
 	}
 
-	/**
-	 * 主城性能模式与主城无损优化的 B 共用：值为 true 时按 tick 缓存这几个每帧重复读取的同步数据。
-	 */
+	// 原版物品展示实体的两个标记只来自同步数据。其它实体可能覆盖 getSharedFlag，
+	// 继续按 tick 刷新。即使暂时关掉缓存，也要接收失效通知。
+	@Unique
+	private int orqol$visibilityEpoch() {
+		return ((Object) this).getClass() == Display.ItemDisplay.class ? 0 : this.tickCount;
+	}
+
+	@Inject(method = "onSyncedDataUpdated(Lnet/minecraft/network/syncher/EntityDataAccessor;)V",
+		at = @At("HEAD"), require = 1)
+	private void orqol$invalidateVisibility(EntityDataAccessor<?> key, CallbackInfo ci) {
+		if (DATA_SHARED_FLAGS_ID.equals(key)) {
+			this.orqol$glowCacheTick = Integer.MIN_VALUE;
+		} else if (DATA_CUSTOM_NAME_VISIBLE.equals(key)) {
+			this.orqol$nameCacheTick = Integer.MIN_VALUE;
+		}
+	}
+
 	@Unique
 	private static boolean orqol$losslessCacheEnabled() {
 		OrqolConfig config = OrqolConfig.get();
@@ -84,17 +105,13 @@ public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
 			|| (config.mainCityLosslessOptimization && config.losslessEntityCache);
 	}
 
-	/**
-	 * 主城性能模式 / 主城无损优化：Sodium 可见性检查每帧对每个实体读取 glowing 标记。标记在一
-	 * tick 内不会变化，按 tickCount 缓存可以避开每帧的 SynchedEntityData 查找。
-	 */
 	@Redirect(method = "isCurrentlyGlowing", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/world/entity/Entity;getSharedFlag(I)Z"), require = 0)
 	private boolean orqol$cachedGlowing(Entity self, int flag) {
 		if (!orqol$losslessCacheEnabled()) {
 			return this.getSharedFlag(flag);
 		}
-		int tick = this.tickCount;
+		int tick = orqol$visibilityEpoch();
 		if (this.orqol$glowCacheTick == tick) {
 			return this.orqol$glowCacheValue;
 		}
@@ -104,7 +121,6 @@ public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
 		return value;
 	}
 
-	/** 同上：每帧的 isCustomNameVisible 检查按 tickCount 缓存。 */
 	@Redirect(method = "isCustomNameVisible", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/network/syncher/SynchedEntityData;get(Lnet/minecraft/network/syncher/EntityDataAccessor;)Ljava/lang/Object;"),
 		require = 0)
@@ -112,7 +128,7 @@ public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
 		if (!orqol$losslessCacheEnabled()) {
 			return data.get(accessor);
 		}
-		int tick = this.tickCount;
+		int tick = orqol$visibilityEpoch();
 		if (this.orqol$nameCacheTick == tick) {
 			return Boolean.valueOf(this.orqol$nameCacheValue);
 		}

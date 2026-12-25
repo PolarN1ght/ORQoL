@@ -231,6 +231,10 @@ public final class LinguaPort {
 	}
 
 	public static FormattedCharSequence translateSequence(FormattedCharSequence seq) {
+		return seq == null ? null : translateSequence(seq, com.orqol.lang.Lang.sequenceText(seq));
+	}
+
+	public static FormattedCharSequence translateSequence(FormattedCharSequence seq, String raw) {
 		if (translationDisabled()) {
 			return seq;
 		}
@@ -238,23 +242,11 @@ public final class LinguaPort {
 			return null;
 		}
 		// 被显式要求跳过的行（乐谱署名、聊天原文等）原样放行。
-		StringBuilder text = new StringBuilder();
-		seq.accept((index, style, codePoint) -> {
-			text.appendCodePoint(codePoint);
-			return true;
-		});
-		if (com.orqol.lang.Lang.isNamespaceId(text.toString().trim())) {
-			return seq;
-		}
-		if (com.orqol.lang.Lang.hasOrBitVariant(text.toString())) {
-			// 交给 Lang 的序列层做词内保护：OR-Bit 原样，前后文字照常翻译。
-			return null;
-		}
-		if (com.orqol.lang.Lang.isSuppressedDrawn(text.toString())
-				|| (!isStructuralLine(text.toString()) && com.orqol.lang.Lang.containsPlayerName(text.toString()))) {
-			return seq;
-		}
-		return TextTranslator.translateSequence(seq);
+		if (com.orqol.lang.Lang.isNamespaceId(raw.trim())) return seq;
+		if (com.orqol.lang.Lang.hasOrBitVariant(raw)) return null;
+		if (com.orqol.lang.Lang.isSuppressedDrawn(raw)
+				|| (!isStructuralLine(raw) && com.orqol.lang.Lang.containsPlayerName(raw))) return seq;
+		return TextTranslator.translateCheckedSequence(seq);
 	}
 
 	public static List<Component> translateLines(List<Component> lines) {
@@ -264,7 +256,8 @@ public final class LinguaPort {
 		if (!ready) {
 			return null;
 		}
-		return lines.stream().map(TextTranslator::translate).toList();
+		return com.orqol.lang.PackText.contextual(lines, "").stream()
+			.map(TextTranslator::translate).toList();
 	}
 
 	/** LF 的聊天模型：原文保留、译文以 `[译]` 追加一行。 */

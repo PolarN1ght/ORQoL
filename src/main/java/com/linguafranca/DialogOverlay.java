@@ -67,7 +67,7 @@ public final class DialogOverlay {
     /** 仅作用于 DialogScreen / 作曲台语境的专用译名，避免污染原版物品/画质术语。 */
     private static final Map<String, String> DIALOG_TERMS = Map.ofEntries(
             // 21 种 Origin Realms 乐器
-            Map.entry("grand piano", "大钢琴"),
+            Map.entry("grand piano", "三角钢琴"),
             Map.entry("electric bass", "电音贝斯"),
             Map.entry("upright bass", "立式贝斯"),
             Map.entry("cello", "大提琴"),
@@ -590,7 +590,7 @@ public final class DialogOverlay {
             String zhUnit = unit == null ? "" : ("s".equalsIgnoreCase(unit) ? "秒" : ("b".equalsIgnoreCase(unit) ? "拍" : unit));
             return "淡出 " + fade.group(1) + zhUnit;
         }
-        // OR+ 的定稿词典优先于 LF 新硬编码词表，避免把既有的“大钢琴/签名”改成另一套译名。
+        // OR+ 的定稿词典优先于 LF 新硬编码词表，避免把既有的“三角钢琴/签名”改成另一套译名。
         if (!COMPOSER_PROTECTED_LABELS.contains(lower)) {
             String orqol = orqolExact(trimmed);
             if (orqol != null) {

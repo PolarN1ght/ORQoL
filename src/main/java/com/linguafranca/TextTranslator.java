@@ -18,8 +18,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 /** 把翻译引擎接到 Minecraft 的文本组件上。 */
 public final class TextTranslator {
     private static final String PREFIX = "\u00a78[\u8bd1] \u00a77";
-    private record PendingChat(ChatComponent target, String raw, NameGuard.Masked masked, String speaker,
-                                net.minecraft.network.chat.Component prefix) {
+    private record PendingChat(ChatComponent target, String raw, NameGuard.Masked masked, Component prefix) {
     }
 
     private static final java.util.Queue<PendingChat> CHAT_QUEUE = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -30,7 +29,8 @@ public final class TextTranslator {
     private static final java.util.concurrent.ConcurrentHashMap<String, String> HIT = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<String> SKIP = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    private static final java.util.regex.Pattern SPEAKER = java.util.regex.Pattern.compile("^([A-Za-z0-9_]{2,16})\\s*[:：]\\s*(.+)$");
+    private static final java.util.regex.Pattern CHAT_HEADER = java.util.regex.Pattern.compile(
+            "^[^:：\\r\\n]{1,96}[:：](?!//)[\\p{Zs}\\t]*");
     private static final java.util.regex.Pattern TRAILING_UI = java.util.regex.Pattern.compile(
             "(?i)\\s*(?:→|➜|»|>)?\\s*(?:menu|next|continue|close|back|previous|view|shop|leave|exit)\\s*(?:→|➜|»|>)?\\s*$");
 
@@ -96,6 +96,7 @@ public final class TextTranslator {
     public static void init(LinguaConfig cfg, TranslationEngine e) {
         config = cfg;
         engine = e;
+        invalidateCaches();
     }
 
     /** 当前聊天组件（右键人名私聊用）。 */
@@ -1164,6 +1165,7 @@ public final class TextTranslator {
         HIT.clear();
         SKIP.clear();
         RESULTS.clear();
+        SEQ_CACHE.clear();
         SignTranslator.clearCache();
     }
 
@@ -1186,10 +1188,17 @@ public final class TextTranslator {
 
 
     public static Component translate(Component input) {
+        if (input != null && (com.orqol.lang.PackText.menuLabel(input)
+                || com.orqol.lang.OriginalLabels.keep(input.getString()))) return input;
         if (input != null && com.orqol.lang.Lang.isNamespaceId(input.getString())) {
             return input;
         }
         if (input != null && com.orqol.lang.Lang.hasOrBitVariant(input.getString())) {
+            if (input.getSiblings().isEmpty() && config != null && config.enabled && !config.compatSafeMode
+                    && !autoTranslationSuppressed()) {
+                return com.orqol.lang.PackText.rewrite(input,
+                        com.orqol.lang.Lang.translateTextPreservingOrBit(input.getString()));
+            }
             return com.orqol.lang.Lang.translate(input);
         }
         Component out = stripLegacy(translate0(input));
@@ -1203,6 +1212,8 @@ public final class TextTranslator {
         if (cfg == null || !cfg.enabled || cfg.compatSafeMode || input == null) {
             return input;
         }
+        String formula = com.orqol.lang.PackText.formula(input.getString());
+        if (formula != null) return com.orqol.lang.PackText.rewrite(input, formula);
         Component hit = ResultCache.replay(RESULTS.identity(input), input);
         if (hit != null) {
             return stripLegacy(hit);
@@ -1616,6 +1627,7 @@ public final class TextTranslator {
     }
 
     private static String translateString0(String text, java.util.Set<String> protect) {
+        if (com.orqol.lang.OriginalLabels.keep(text)) return text;
         if (autoTranslationSuppressed()) return text;
 
         if (text == null || text.isBlank()) {
@@ -1632,6 +1644,11 @@ public final class TextTranslator {
         String trimmedForGuard = text.trim();
         if (isRomanOrNumber(trimmedForGuard)) {
             return text;
+        }
+        if (config != null && config.enabled && !config.compatSafeMode
+                && (protect == null || !protect.contains(text))) {
+            String formula = com.orqol.lang.PackText.formula(text);
+            if (formula != null) return formula;
         }
         String translated = lookup(text, protect == null ? java.util.Set.of() : protect);
         return cleanTranslated(translated != null ? translated : text);
@@ -1720,6 +1737,8 @@ public final class TextTranslator {
         if (seq == null) {
             return null;
         }
+        // Do not allocate a list of per-character styles for a line without legacy codes.
+        if (seq.accept((index, style, codepoint) -> codepoint != '\u00a7')) return seq;
         StringBuilder sb = new StringBuilder();
         java.util.List<net.minecraft.network.chat.Style> styles = new java.util.ArrayList<>();
         seq.accept((index, style, codepoint) -> {
@@ -1765,18 +1784,20 @@ public final class TextTranslator {
         if (seq == null) {
             return null;
         }
-        StringBuilder orbitProbe = new StringBuilder();
-        seq.accept((index, style, codePoint) -> {
-            orbitProbe.appendCodePoint(codePoint);
-            return true;
-        });
-        if (com.orqol.lang.Lang.isNamespaceId(orbitProbe.toString().trim())
-                || com.orqol.lang.Lang.hasOrBitVariant(orbitProbe.toString())) {
+        String raw = com.orqol.lang.Lang.sequenceText(seq);
+        if (com.orqol.lang.OriginalLabels.keep(raw)) return seq;
+        if (com.orqol.lang.Lang.isNamespaceId(raw.trim()) || com.orqol.lang.Lang.hasOrBitVariant(raw)) {
             return null;
         }
+        return translateCheckedSequence(seq);
+    }
+
+    /** The caller has already inspected this sequence for namespace and protected brand text. */
+    public static net.minecraft.util.FormattedCharSequence translateCheckedSequence(
+            net.minecraft.util.FormattedCharSequence seq) {
         net.minecraft.util.FormattedCharSequence hit = SEQ_CACHE.get(seq);
         if (hit != null) {
-            return stripSequence(hit);
+            return hit;
         }
         net.minecraft.util.FormattedCharSequence out = stripSequence(translateSequence0(seq));
         if (out != seq) {
@@ -2670,6 +2691,7 @@ public final class TextTranslator {
 
     /** 命中就返回译文，没命中就排进后台队列，本次先返回 null（渲染原文）。 */
     private static String lookup(String source, java.util.Set<String> protect) {
+        if (com.orqol.lang.OriginalLabels.keep(source)) return source;
         TranslationEngine e = engine;
         if (Boolean.TRUE.equals(PREFETCH.get()) || source == null || source.isBlank()) {
             return null;
@@ -3019,51 +3041,6 @@ public final class TextTranslator {
         if (reposting || cfg == null || e == null || !cfg.enabled || !cfg.translateChat || message == null) {
             return;
         }
-        // 服务器常把换行写成字面量 "\n"，前面还夹着画头像用的生僻字，先拆行再逐行清洗
-        StringBuilder plain = new StringBuilder();
-        appendWithoutButtons(message, plain);
-        String full = plain.toString().replace("\\n", "\n");
-        java.util.List<String> lines = new java.util.ArrayList<>();
-        for (String part : full.split("\n")) {
-            String cleaned = Normalizer.clean(part).trim();
-            if (!cleaned.isEmpty()) {
-                lines.add(cleaned);
-            }
-        }
-        String speaker = null;
-        String body = null;
-        // 原消息若是「头衔 + 名称: 正文」，把整个前缀当说话人，译文行前面带上同样的头衔与名称。
-        if (!lines.isEmpty()) {
-            java.util.regex.Matcher leading = java.util.regex.Pattern
-                    .compile("^(.{1,64}?):\\s+(.+)$").matcher(lines.get(0));
-            if (leading.matches()) {
-                speaker = leading.group(1).trim();
-                StringBuilder rest = new StringBuilder(leading.group(2));
-                for (int i = 1; i < lines.size(); i++) {
-                    rest.append(' ').append(lines.get(i));
-                }
-                body = rest.toString();
-            }
-        }
-        if (body == null && lines.size() >= 2 && lines.get(0).length() <= 20
-                && !lines.get(0).matches(".*[.!?。！？:：]$")) {
-            speaker = lines.get(0);
-            body = String.join(" ", lines.subList(1, lines.size()));
-        }
-        if (body == null) {
-            body = String.join(" ", lines);
-            java.util.regex.Matcher m = SPEAKER.matcher(body);
-            if (m.matches()) {
-                speaker = m.group(1);
-                body = m.group(2);
-            }
-        }        for (int i = 0; i < 3; i++) {
-            String trimmed = TRAILING_UI.matcher(body).replaceAll("").trim();
-            if (trimmed.equals(body)) {
-                break;
-            }
-            body = trimmed;
-        }
         int codeCount = 0;
         String original = message.getString();
         for (int i = 0; i < original.length(); i++) {
@@ -3074,7 +3051,8 @@ public final class TextTranslator {
         if (codeCount >= 4 && codeCount * 2 >= original.length()) {
             return; // 逐字符都被颜色码包起来的才是协议握手；普通彩色聊天不该被跳过
         }
-        String raw = Normalizer.clean(body);
+        ChatParts parts = splitChat(message, original);
+        String raw = parts.body();
         if (raw.isBlank() || raw.length() > 256 || raw.startsWith("[译]") || !Normalizer.hasLatinLetter(raw)) {
             return;
         }
@@ -3088,7 +3066,7 @@ public final class TextTranslator {
         if (RECENT.size() > 512) {
             RECENT.clear();
         }
-        Long last = RECENT.put(raw.toLowerCase(), now);
+        Long last = RECENT.put(parts.dedupKey(), now);
         if (last != null && now - last < 10_000L) {
             return;
         }
@@ -3096,7 +3074,7 @@ public final class TextTranslator {
             startChatFlusher();
         }
         if (CHAT_QUEUE.size() < 64) {
-            CHAT_QUEUE.add(new PendingChat(target, raw, NameGuard.mask(raw), speaker, leadingPrefix(message)));
+            CHAT_QUEUE.add(new PendingChat(target, raw, NameGuard.mask(raw), parts.prefix()));
         }
     }
 
@@ -3142,7 +3120,60 @@ public final class TextTranslator {
         }
     }
 
-    /** 只翻纯 ASCII 的行：任何图标、特殊符号都原样保留，避免方框和图形丢失。 */
+    record ChatParts(Component prefix, String body) {
+        String dedupKey() {
+            // 同一条消息经过两个聊天入口时去重，不吞掉其他玩家或反方向的同文私聊。
+            return (prefix == null ? "" : prefix.getString()) + '\0' + body.toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /** 按实际显示的字符切分。冒号可能属于父节点，也可能和正文共用同一个文字节点。 */
+    static ChatParts splitChat(Component message, String original) {
+        var header = CHAT_HEADER.matcher(original);
+        StringBuilder plain = new StringBuilder();
+        Component prefix = null;
+        if (header.find()) {
+            int end = header.end();
+            MutableComponent styled = Component.empty();
+            message.visit(new net.minecraft.network.chat.FormattedText.StyledContentConsumer<Void>() {
+                private int offset;
+
+                @Override
+                public java.util.Optional<Void> accept(net.minecraft.network.chat.Style style, String text) {
+                    int cut = Math.clamp(end - offset, 0, text.length());
+                    if (cut > 0) styled.append(Component.literal(text.substring(0, cut)).setStyle(style));
+                    if (style.getClickEvent() == null) plain.append(text, cut, text.length());
+                    offset += text.length();
+                    return java.util.Optional.empty();
+                }
+            }, net.minecraft.network.chat.Style.EMPTY);
+            if (original.charAt(end - 1) == ':' || original.charAt(end - 1) == '：') styled.append(" ");
+            prefix = styled;
+        } else {
+            appendWithoutButtons(message, plain);
+        }
+        // 兼容把发言人和正文分行发送的消息。没有分隔符时绝不把正文复制为前缀。
+        var lines = new java.util.ArrayList<String>();
+        for (String part : plain.toString().replace("\\n", "\n").split("\n")) {
+            String cleaned = Normalizer.clean(part).trim();
+            if (!cleaned.isEmpty()) lines.add(cleaned);
+        }
+        if (prefix == null && lines.size() >= 2 && lines.getFirst().length() <= 20
+                && !lines.getFirst().matches(".*[.!?。！？:：]$")) {
+            prefix = Component.literal(lines.removeFirst() + ": ");
+        }
+        String body = String.join(" ", lines);
+        // 有明确发言前缀的正文已逐段排除按钮，保留玩家说的 “come back” 等普通词。
+        if (prefix == null) {
+            for (int i = 0; i < 3; i++) {
+                String trimmed = TRAILING_UI.matcher(body).replaceAll("").trim();
+                if (trimmed.equals(body)) break;
+                body = trimmed;
+            }
+        }
+        return new ChatParts(prefix, Normalizer.clean(body));
+    }
+
     /** 拼接文本时跳过带点击事件的按钮节点。 */
     private static void appendWithoutButtons(Component c, StringBuilder sb) {
         if (c.getStyle().getClickEvent() != null) {
@@ -3152,7 +3183,7 @@ public final class TextTranslator {
             sb.append(plain.text());
         } else if (c.getContents() instanceof TranslatableContents translatable) {
             if (translatable.getArgs().length == 0) {
-                sb.append(c.getString());
+                sb.append(c.plainCopy().getString());
             } else {
                 for (Object arg : translatable.getArgs()) {
                     if (arg instanceof Component nested) {
@@ -3161,7 +3192,7 @@ public final class TextTranslator {
                 }
             }
         } else {
-            sb.append(c.getString());
+            sb.append(c.plainCopy().getString());
         }
         for (Component sibling : c.getSiblings()) {
             appendWithoutButtons(sibling, sb);
@@ -3206,9 +3237,6 @@ public final class TextTranslator {
                         if (isUnchangedChatEcho(pc.raw(), out)) {
                             continue;
                         }
-                        if (pc.prefix() == null && pc.speaker() != null && !pc.speaker().isBlank()) {
-                            out = pc.speaker() + ": " + out;
-                        }
                         final String finalOut = out;
                         final net.minecraft.network.chat.Component prefixOut = pc.prefix();
                         org.slf4j.LoggerFactory.getLogger("ORQoL/ChatTrans")
@@ -3223,73 +3251,22 @@ public final class TextTranslator {
         t.start();
     }
 
-    private static void post(ChatComponent target, net.minecraft.network.chat.Component prefix, String zh) {
+    static Component translatedChatLine(Component prefix, String zh) {
         String safe = Normalizer.sanitize(zh);
-        if (safe.isBlank()) {
-            return;
-        }
+        if (safe.isBlank()) return null;
+        MutableComponent line = Component.empty();
+        if (prefix != null) line.append(prefix);
+        return line.append(Component.literal(PREFIX)).append(Component.literal(safe));
+    }
+
+    private static void post(ChatComponent target, Component prefix, String zh) {
+        Component line = translatedChatLine(prefix, zh);
+        if (line == null) return;
         reposting = true;
         try {
-            // 用户口径：[译] 要跟在「rank 图标 + 彩色玩家名 + 冒号」之后、说的话之前。
-            net.minecraft.network.chat.MutableComponent line = Component.empty();
-            if (prefix != null) {
-                // 直接复用原消息里的「rank 图标 + 彩色玩家名 + 冒号」组件，样式原样保留。
-                line.append(prefix);
-                line.append(Component.literal(PREFIX));
-            } else {
-                line.append(Component.literal(PREFIX));
-            }
-            line.append(Component.literal(safe));
             target.addClientSystemMessage(line);
         } finally {
             reposting = false;
-        }
-    }
-
-    /**
-     * 取原消息开头到第一个「冒号+空格」为止的所有组件（含样式），用于 [译] 行前缀：
-     * rank 图标、彩色玩家名、冒号都保持原样，而不是被拍平成字符串。
-     */
-    private static net.minecraft.network.chat.Component leadingPrefix(net.minecraft.network.chat.Component message) {
-        if (message == null) {
-            return null;
-        }
-        java.util.List<net.minecraft.network.chat.Component> leaves = new java.util.ArrayList<>();
-        collectLeaves(message, leaves);
-        net.minecraft.network.chat.MutableComponent out = Component.empty();
-        StringBuilder seen = new StringBuilder();
-        for (net.minecraft.network.chat.Component leaf : leaves) {
-            String text = leaf.getString();
-            if (text.isEmpty()) {
-                continue;
-            }
-            out.append(Component.literal(text).withStyle(leaf.getStyle()));
-            seen.append(text);
-            String flat = seen.toString();
-            int colon = flat.indexOf(": ");
-            if (colon >= 0) {
-                break;
-            }
-            if (flat.length() > 96) {
-                return null;
-            }
-        }
-        return out.getString().isBlank() ? null : out;
-    }
-
-    private static void collectLeaves(net.minecraft.network.chat.Component component,
-                                      java.util.List<net.minecraft.network.chat.Component> out) {
-        if (component == null) {
-            return;
-        }
-        if (component.getSiblings().isEmpty()) {
-            if (!component.getString().isEmpty()) {
-                out.add(component);
-            }
-            return;
-        }
-        for (net.minecraft.network.chat.Component sibling : component.getSiblings()) {
-            collectLeaves(sibling, out);
         }
     }
 

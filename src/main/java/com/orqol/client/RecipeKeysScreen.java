@@ -1,5 +1,8 @@
 package com.orqol.client;
 
+import com.orqol.gui.MenuText;
+import com.orqol.gui.RealmsScreen;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.orqol.config.OrqolConfig;
 import net.minecraft.client.Minecraft;
@@ -10,7 +13,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 
 /** Container-only keys are independent of the realm macro and waypoint key in-world. */
-final class RecipeKeysScreen extends Screen {
+final class RecipeKeysScreen extends RealmsScreen {
 	private final Screen parent;
 	private final OrqolConfig config = OrqolConfig.get();
 	private int binding;
@@ -28,7 +31,7 @@ final class RecipeKeysScreen extends Screen {
 	}
 
 	private void add(String text, int y, Runnable action) {
-		addRenderableWidget(Button.builder(Component.literal(text), b -> action.run())
+		addRenderableWidget(Button.builder(Component.literal(MenuText.tr(text)), b -> action.run())
 			.bounds(width / 2 - 100, y, 200, 20).build());
 	}
 
@@ -40,13 +43,13 @@ final class RecipeKeysScreen extends Screen {
 
 	@Override protected void init() {
 		int y = height / 2 - 62;
-		add("快捷查询：" + (config.recipeLookup ? "开" : "关"), y, () -> {
+		add(MenuText.pick("快捷查询：", "Quick Lookup  ") + (config.recipeLookup ? MenuText.pick("开", "On") : MenuText.pick("关", "Off")), y, () -> {
 			config.recipeLookup = !config.recipeLookup;
 			config.save();
 			listen(0);
 		});
-		add("查看配方：" + keyName(1, config.recipeKey), y + 24, () -> listen(1));
-		add("查看用途：" + keyName(2, config.usesKey), y + 48, () -> listen(2));
+		add(MenuText.pick("查看配方：", "Recipes  ") + MenuText.tr(keyName(1, config.recipeKey)), y + 24, () -> listen(1));
+		add(MenuText.pick("查看用途：", "Uses  ") + MenuText.tr(keyName(2, config.usesKey)), y + 48, () -> listen(2));
 		add("恢复默认按键", y + 92, () -> {
 			config.recipeKey = InputConstants.KEY_R;
 			config.usesKey = InputConstants.KEY_U;
@@ -78,10 +81,10 @@ final class RecipeKeysScreen extends Screen {
 
 	@Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
 		super.extractRenderState(g, mx, my, partialTick);
-		g.centeredText(font, title, width / 2, height / 2 - 94, 0xffffffff);
-		g.centeredText(font, "在背包或容器中悬停物品，按键查询", width / 2, height / 2 - 80, 0xffbababa);
+		g.centeredText(font, getTitle(), width / 2, height / 2 - 94, 0xffffffff);
+		g.centeredText(font, MenuText.tr("在背包或容器中悬停物品，按键查询"), width / 2, height / 2 - 80, 0xffbababa);
 		String message = binding == 0 ? "仅限起源服务器 · 自动保存" : "按 Esc 取消改键";
-		g.centeredText(font, hint.isEmpty() ? message : hint, width / 2, height / 2 + 14,
+		g.centeredText(font, MenuText.tr(hint.isEmpty() ? message : hint), width / 2, height / 2 + 14,
 			hint.isEmpty() ? 0xffbababa : 0xffffaa55);
 	}
 

@@ -2,7 +2,12 @@ package com.orqol.client;
 
 import com.orqol.OrQol;
 import com.orqol.config.OrqolConfig;
+import com.orqol.gui.AuctionListScreen;
+import com.orqol.gui.MenuText;
+import com.orqol.gui.RequestConfirmScreen;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
@@ -13,13 +18,10 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
-import java.util.Iterator;
-import java.util.List;
 import java.util.Locale;
 
 /**
- * 「快速上架」：拍卖界面点「+」→ 打开自绘窗口 → 确认后把物品换到主手、间隔发两次
+ * 「快速上架」：背包底栏或拍卖界面「+」→ 打开自绘窗口 → 确认后把物品换到主手、间隔发两次
  * {@code /auction 价格}。
  *
  * <p>拍卖界面的「+」是真实槽位物品（paper/firework_star + {@code custom_model_data=8598} →
@@ -32,26 +34,21 @@ public final class AuctionQuickList {
 	/** listing_add 模型的 custom_model_data 阈值（服务端资源包 items/*.json）。 */
 	private static final float LISTING_ADD_MODEL = 8598f;
 
-	private record Step(int at, Runnable action) {
-	}
-
-	private static final List<Step> STEPS = new ArrayList<>();
-	private static int stepTicks;
 	private static final int PHASE_NONE = 0;
 	private static final int PHASE_CLOSING = 1;
-	/** 确认后正在后台关闭服务器 GUI 的阶段。 */
+	private static final int PHASE_HANDOFF = 2;
 	private static int phase = PHASE_NONE;
 	private static int phaseTicks;
 	private static int closedTicks;
 	private static int pendingIndex;
 	private static long pendingPrice;
-	/** 下一 tick 打开快速上架窗口。 */
-	private static boolean openPending;
+	private static AuctionHandoff handoff;
+	/** 仅在下一 tick 仍是点击时的同一界面和菜单时才打开。 */
+	private static AbstractContainerScreen<?> openPending;
 	/** >0 时倒计时，到 0 就发 auctionhouse 重新打开拍卖行界面。 */
 	private static int reopenDelay;
 	/** 拍卖行界面重开后，倒计时轮询「我的挂单」页签。 */
 	private static int tabPoll;
-	private static int tabClicks;
 	/** 要上架的物品快照：发命令前核对主手用。 */
 	private static ItemStack pendingStack = ItemStack.EMPTY;
 
@@ -93,51 +90,57 @@ public final class AuctionQuickList {
 		return text != null && text.toLowerCase(Locale.ROOT).contains("/auction");
 	}
 
-	/** 由点击 mixin 调用：下一 tick 把窗口盖在拍卖行界面上，拍卖行界面保持打开。 */
-	public static void requestOpen() {
-		if (!OrqolConfig.get().auctionQuickList) {
+	public static void requestFromInventory(Minecraft mc) {
+		if (mc.gui == null || !(mc.gui.screen() instanceof InventoryScreen inventory)
+				|| !InventorySnapshot.live(mc) || inventory.getMenu() != mc.player.inventoryMenu) return;
+		if (!inventory.getMenu().getCarried().isEmpty()) {
+			mc.player.sendSystemMessage(Component.literal(MenuText.tr("请先放下鼠标上的物品")));
 			return;
 		}
-		openPending = true;
+		requestOpen(inventory);
+	}
+
+	public static void requestOpen(AbstractContainerScreen<?> parent) {
+		if (OrqolConfig.get().auctionQuickList && !listingInProgress()) openPending = parent;
 	}
 
 	public static void tick(Minecraft minecraft) {
 		// 世界里定期记下真实背包，窗口在服务器 GUI 关干净之前先用它显示物品
 		InventorySnapshot.tick(minecraft);
-		if (openPending) {
-			openPending = false;
-			if (minecraft != null && minecraft.gui != null && minecraft.player != null) {
-				com.orqol.gui.AuctionListScreen.setPreviousScreen(minecraft.gui.screen());
-				minecraft.gui.setScreen(new com.orqol.gui.AuctionListScreen());
-				OrQol.LOGGER.info("[ORQoL] 快速上架窗口已打开（拍卖行界面保持打开，窗口盖在上面）");
+		if (minecraft == null || minecraft.gui == null || minecraft.player == null
+				|| !minecraft.player.isAlive() || minecraft.getConnection() == null) {
+			openPending = null;
+			tabPoll = 0;
+			resetListing();
+			return;
+		}
+		if (openPending != null) {
+			var parent = openPending;
+			openPending = null;
+			if (parent == minecraft.gui.screen() && parent.getMenu() == minecraft.player.containerMenu
+					&& parent.getMenu().getCarried().isEmpty() && !RequestConfirmScreen.active()
+					&& OrqolConfig.get().auctionQuickList && !listingInProgress()) {
+				tabPoll = 0;
+				minecraft.gui.setScreen(new AuctionListScreen(parent));
 			}
 		}
-		if (phase == PHASE_CLOSING) {
-			tickClosing(minecraft);
+		if (listingInProgress() && !AuctionListScreen.isVisible()) {
+			resetListing();
+			return;
 		}
+		if (phase == PHASE_CLOSING) tickClosing(minecraft);
+		if (phase == PHASE_HANDOFF) tickHandoff(minecraft);
 		tickReopen();
 		if (tabPoll > 0) {
 			tickTab(minecraft);
 		}
-		if (STEPS.isEmpty()) {
-			return;
-		}
-		stepTicks++;
-		Iterator<Step> iterator = STEPS.iterator();
-		while (iterator.hasNext()) {
-			Step step = iterator.next();
-			if (stepTicks >= step.at()) {
-				iterator.remove();
-				try {
-					step.action().run();
-				} catch (Throwable t) {
-					OrQol.LOGGER.warn("[ORQoL] 快速上架步骤失败", t);
-				}
-			}
-		}
-		if (STEPS.isEmpty()) {
-			stepTicks = 0;
-		}
+	}
+
+	private static void resetListing() {
+		phase = PHASE_NONE;
+		reopenDelay = 0;
+		pendingStack = ItemStack.EMPTY;
+		handoff = null;
 	}
 
 	/**
@@ -146,14 +149,10 @@ public final class AuctionQuickList {
 	 * {@code setScreen(null)} 把窗口关掉；服务端回的关闭包也由 {@code QuickListContainerCloseMixin} 挡住。
 	 */
 	private static void tickClosing(Minecraft minecraft) {
-		if (minecraft == null || minecraft.player == null || minecraft.getConnection() == null) {
-			phase = PHASE_NONE;
-			return;
-		}
 		if (++phaseTicks > 160) {
 			OrQol.LOGGER.warn("[ORQoL] 快速上架：关闭服务器界面/等待背包恢复超时（{} tick），未上架", phaseTicks);
-			phase = PHASE_NONE;
-			com.orqol.gui.AuctionListScreen.setStatus("关闭拍卖行界面超时");
+			resetListing();
+			AuctionListScreen.setStatus("关闭拍卖行界面超时");
 			scheduleReopen(2);
 			return;
 		}
@@ -169,9 +168,7 @@ public final class AuctionQuickList {
 		}
 		// 界面都关了：服务器把真实背包还回来可能滞后几个 tick，轮询等它
 		ItemStack live = minecraft.player.getInventory().getItem(pendingIndex);
-		boolean match = !live.isEmpty() && ItemStack.isSameItemSameComponents(live, pendingStack)
-			&& live.getCount() == pendingStack.getCount();
-		if (!match) {
+		if (!ItemStack.matches(live, pendingStack)) {
 			if (++closedTicks < 60) {
 				return;   // 最多再等约 3 秒
 			}
@@ -180,29 +177,27 @@ public final class AuctionQuickList {
 				pendingIndex, pendingStack.getHoverName().getString(), pendingStack.getCount(),
 				live.isEmpty() ? "空" : live.getHoverName().getString(), live.getCount(),
 				minecraft.player.containerMenu.getClass().getSimpleName());
-			phase = PHASE_NONE;
-			com.orqol.gui.AuctionListScreen.setStatus("背包物品未恢复，未上架");
+			resetListing();
+			AuctionListScreen.setStatus("背包物品未恢复，未上架");
 			scheduleReopen(2);
 			return;
 		}
 		OrQol.LOGGER.info("[ORQoL] 快速上架：服务器界面已关，背包已恢复（槽 {}「{}」x{}）",
 			pendingIndex, live.getHoverName().getString(), live.getCount());
-		phase = PHASE_NONE;
-		startHandoff(pendingIndex, pendingPrice);
+		startHandoff(minecraft.player.getInventory());
 	}
 
-	/** 上架流程（后台关 GUI）进行中：这时 ESC 不关窗口。 */
+	/** 关闭容器或换手、发命令期间，避免其他后台任务打开容器。 */
 	public static boolean isBusy() {
 		return phase != PHASE_NONE;
 	}
 
 	/** 关容器结束后仍有换手、确认和重开步骤，窗口在此期间不能重复提交。 */
 	public static boolean listingInProgress() {
-		return isBusy() || !STEPS.isEmpty() || reopenDelay > 0;
+		return isBusy() || reopenDelay > 0;
 	}
 
-	/** 安排若干 tick 后重新打开拍卖行界面（用户要求：确认上架或 ESC 取消后都回到拍卖行）。 */
-	public static void scheduleReopen(int ticks) {
+	private static void scheduleReopen(int ticks) {
 		reopenDelay = Math.max(1, ticks);
 	}
 
@@ -213,11 +208,10 @@ public final class AuctionQuickList {
 		reopenDelay--;
 		if (reopenDelay == 0) {
 			// 让 auctionhouse 打开的拍卖行界面可以顶掉我们的窗口（否则会被拦掉）
-			com.orqol.gui.AuctionListScreen.allowReplaceNext();
+			AuctionListScreen.allowReplaceNext();
 			send("auctionhouse");
 			// 界面打开后自动切到「我的挂单（Your listings）」那一页
 			tabPoll = 100;
-			tabClicks = 0;
 			OrQol.LOGGER.info("[ORQoL] 快速上架：重新打开拍卖行界面，准备切到我的挂单");
 		}
 	}
@@ -246,7 +240,6 @@ public final class AuctionQuickList {
 				minecraft.gameMode.handleContainerInput(menu.containerId, slot.index, 0,
 					ContainerInput.PICKUP, minecraft.player);
 				tabPoll = 0;
-				tabClicks++;
 				OrQol.LOGGER.info("[ORQoL] 快速上架：切到「{}」页（槽 {}）", name, slot.index);
 				return;
 			}
@@ -261,131 +254,84 @@ public final class AuctionQuickList {
 			|| name.contains("我的挂单") || name.contains("你的挂单") || name.contains("挂单");
 	}
 
-	/**
-	 * ESC 取消：只关窗口。拍卖行界面在开窗前已经被关掉（不然看不到真背包），
-	 * 需要回拍卖行时由玩家用 /auctionhouse 重新打开。
-	 */
-	public static void restorePrevious() {
-		// 不再恢复旧界面：拍卖行容器的菜单已经关了，回去要靠 /auctionhouse。
-	}
-
-	/**
-	 * 确认上架：{@code inventoryIndex} 是背包下标（0..8 快捷栏，9..35 主背包）。
-	 *
-	 * <p>拍卖行界面还开着（窗口盖在上面），所以先进入 CLOSING 阶段：后台逐层关掉服务器 GUI，
-	 * 等真实背包回来、核对物品无误后再换手发命令。窗口全程不动，玩家看不到切换。
-	 */
-	public static void submit(int inventoryIndex, long price) {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null || minecraft.getConnection() == null) {
+	/** 背包入口直接换手，只有拍卖行的「+」需要关服务端菜单并等待真背包。 */
+	public static void submit(int index, long price, ItemStack selected) {
+		Minecraft mc = Minecraft.getInstance();
+		if (listingInProgress() || mc == null || mc.player == null || mc.getConnection() == null
+				|| !(mc.gui.screen() instanceof AuctionListScreen screen)
+				|| index < 0 || index >= 36 || selected.isEmpty() || price <= 0 || price > 999_999_999) return;
+		if (!ItemStack.matches(screen.itemAt(index), selected)) {
+			AuctionListScreen.setStatus("物品已变化，请重选");
 			return;
 		}
-		if (phase != PHASE_NONE) {
-			return;
-		}
-		ItemStack wanted = InventorySnapshot.item(minecraft, inventoryIndex);
-		if (wanted.isEmpty()) {
-			com.orqol.gui.AuctionListScreen.setStatus("这个格子里没有物品");
-			return;
-		}
-		pendingIndex = inventoryIndex;
+		pendingIndex = index;
 		pendingPrice = price;
-		pendingStack = wanted.copy();
-		phase = PHASE_CLOSING;
+		pendingStack = selected.copy();
+		if (screen.fromInventory()) {
+			startHandoff(mc.player.getInventory());
+		} else {
+			phase = PHASE_CLOSING;
+			phaseTicks = 0;
+			closedTicks = 0;
+		}
+	}
+
+	private static void startHandoff(Inventory inventory) {
+		handoff = AuctionHandoff.plan(pendingIndex, pendingStack, inventory, inventory.getSelectedSlot());
+		phase = PHASE_HANDOFF;
 		phaseTicks = 0;
-		closedTicks = 0;
-		com.orqol.gui.AuctionListScreen.setStatus("上架中…");
-	}
-
-	/** 背包已恢复真实物品：换手（SWAP 进快捷栏）+ 发两次命令 + 重开拍卖行。 */
-	private static void startHandoff(int inventoryIndex, long price) {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null || minecraft.getConnection() == null) {
-			return;
-		}
-		Inventory inventory = minecraft.player.getInventory();
-		ItemStack stack = inventory.getItem(inventoryIndex);
-		if (stack.isEmpty()) {
-			com.orqol.gui.AuctionListScreen.setStatus("物品已经不在原来的格子里了");
-			scheduleReopen(2);
-			return;
-		}
-		int selected = inventory.getSelectedSlot();
-		boolean needSwap = inventoryIndex >= 9;
-		int hotbar = selected;
-		if (needSwap) {
-			for (int i = 0; i < 9; i++) {
-				if (inventory.getItem(i).isEmpty()) {
-					hotbar = i;
-					break;
-				}
-			}
-		}
-		final int target = hotbar;
-		final boolean swap = needSwap;
-		final String command = "auction " + price;
-
-		STEPS.clear();
-		stepTicks = 0;
-		pendingStack = stack.copy();
-		STEPS.add(new Step(3, () -> handOff(inventoryIndex, target, swap)));
-		STEPS.add(new Step(6, () -> sendIfInHand(command)));
-		// 第二条无条件发：服务器确认时可能已经把主手物品收走，不能再按主手内容判断。
-		// 两次 /auction 间隔 22 tick（1.1 秒）：服务端有“说话太快”限速，0.5 秒间隔偶尔会被拦。
-		STEPS.add(new Step(28, () -> send(command)));
-		// 两条命令发完后再隔 22 tick（1.1 秒）才发 auctionhouse，避免第三条命令立刻撞上限速。
-		scheduleReopen(50);
 		OrQol.LOGGER.info("[ORQoL] 快速上架：背包槽 {} 价格 {}（换手={} 目标格={}）",
-			inventoryIndex, price, swap, target);
+			pendingIndex, pendingPrice, pendingIndex >= 9, handoff.target());
 	}
 
-	private static void handOff(int inventoryIndex, int hotbar, boolean swap) {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null || minecraft.getConnection() == null) {
+	private static void tickHandoff(Minecraft mc) {
+		if (!InventorySnapshot.live(mc) || !mc.player.inventoryMenu.getCarried().isEmpty()) {
+			abortHandoff();
 			return;
 		}
-		if (swap) {
-			if (minecraft.gameMode == null) {
-				return;
+		Inventory inventory = mc.player.getInventory();
+		switch (handoff.step(++phaseTicks, inventory, inventory.getSelectedSlot())) {
+			case WAIT -> {}
+			case ABORT -> abortHandoff();
+			case EQUIP -> {
+				if (handoff.source() >= 9) {
+					int slot = findMenuSlot(mc.player, handoff.source());
+					if (mc.gameMode == null || slot < 0) {
+						abortHandoff();
+						return;
+					}
+					mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, slot, handoff.target(),
+						ContainerInput.SWAP, mc.player);
+				}
+				inventory.setSelectedSlot(handoff.target());
+				mc.getConnection().send(new ServerboundSetCarriedItemPacket(handoff.target()));
 			}
-			int slotId = findMenuSlot(minecraft.player, inventoryIndex);
-			if (slotId < 0) {
-				OrQol.LOGGER.warn("[ORQoL] 快速上架：背包槽 {} 在当前菜单里找不到", inventoryIndex);
-				return;
+			case SEND -> send("auction " + pendingPrice);
+			case REOPEN -> {
+				// 浮层遮住世界时定期快照不会运行，重开拍卖行前须记录成交和换手后的全部格子。
+				InventorySnapshot.capture(inventory);
+				resetListing();
+				scheduleReopen(1);
 			}
-			AbstractContainerMenu menu = minecraft.player.containerMenu;
-			minecraft.gameMode.handleContainerInput(menu.containerId, slotId, hotbar, ContainerInput.SWAP,
-				minecraft.player);
 		}
-		minecraft.player.getInventory().setSelectedSlot(hotbar);
-		minecraft.getConnection().send(new ServerboundSetCarriedItemPacket(hotbar));
+	}
+
+	private static void abortHandoff() {
+		OrQol.LOGGER.warn("[ORQoL] 快速上架：菜单、原格或主手已变化，终止后续上架命令");
+		resetListing();
+		AuctionListScreen.setStatus("物品已变化，请重选");
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.gui.screen() instanceof AuctionListScreen screen && !screen.fromInventory()) {
+			if (InventorySnapshot.live(mc)) InventorySnapshot.capture(mc.player.getInventory());
+			scheduleReopen(22);
+		}
 	}
 
 	private static void send(String command) {
 		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.getConnection() == null) {
-			return;
+		if (minecraft != null && minecraft.getConnection() != null) {
+			minecraft.getConnection().sendCommand(command);
 		}
-		minecraft.getConnection().sendCommand(command);
-	}
-
-	/**
-	 * 发命令前再看一眼主手：换手失败（菜单里找不到槽位、服务器拒绝点击）时绝不能把手上原来的
-	 * 东西当成要上架的物品卖掉。
-	 */
-	private static void sendIfInHand(String command) {
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null || minecraft.player == null || minecraft.getConnection() == null) {
-			return;
-		}
-		ItemStack hand = minecraft.player.getInventory().getSelectedItem();
-		if (hand.isEmpty() || !ItemStack.isSameItemSameComponents(hand, pendingStack)
-				|| hand.getCount() != pendingStack.getCount()) {
-			OrQol.LOGGER.warn("[ORQoL] 快速上架：主手物品与要上架的不一致，取消发送 /{}", command);
-			STEPS.clear();
-			return;
-		}
-		minecraft.getConnection().sendCommand(command);
 	}
 
 	private static int findMenuSlot(Player player, int inventoryIndex) {

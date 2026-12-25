@@ -8,7 +8,7 @@ import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 
 /** 显示服务器断开原因，并提供编辑连接地址和返回两个入口。 */
-public final class BeyondDisconnectedScreen extends Screen {
+public final class BeyondDisconnectedScreen extends RealmsScreen {
 	private final Screen parent;
 	private final DisconnectionDetails details;
 
@@ -24,12 +24,12 @@ public final class BeyondDisconnectedScreen extends Screen {
 			BeyondConnectLayout.disconnected(this.width, this.height);
 		BeyondConnectLayout.Box changeIp = layout.changeIp();
 		BeyondConnectLayout.Box back = layout.back();
-		addRenderableWidget(Button.builder(Component.literal("更改 IP"), button -> {
+		addRenderableWidget(Button.builder(Component.literal(MenuText.tr("更改 IP")), button -> {
 			if (this.minecraft != null && this.minecraft.gui != null) {
 				this.minecraft.gui.setScreen(new BeyondServerIpScreen(this));
 			}
 		}).bounds(changeIp.x(), changeIp.y(), changeIp.width(), changeIp.height()).build());
-		addRenderableWidget(Button.builder(Component.literal("返回"), button -> back())
+		addRenderableWidget(Button.builder(Component.literal(MenuText.tr("返回")), button -> back())
 			.bounds(back.x(), back.y(), back.width(), back.height()).build());
 	}
 

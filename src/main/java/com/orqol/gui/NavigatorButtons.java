@@ -4,11 +4,12 @@ import java.util.List;
 
 /** 背包底栏，中央 8 个入口保持服务器原图的实际分隔位置。 */
 public final class NavigatorButtons {
-	/** 点击后的动作类型。搜索动作打开 OR+ 自带的输入弹窗。 */
+	/** 点击后的动作类型。搜索和快速上架打开本地窗口。 */
 	public enum Kind {
 		COMMAND,
 		OPEN_CATALOG_SEARCH,
 		OPEN_AUCTION_SEARCH,
+		OPEN_QUICK_LIST,
 		OPEN_SOCIAL_SEARCH,
 		NONE
 	}
@@ -48,7 +49,8 @@ public final class NavigatorButtons {
 			List.of("左键：打开领域列表 (/navigator realms)", "右键：管理领域成员 (/realm members)")),
 		AUCTION(161, 19, "focus/auction",
 			"拍卖行",
-			List.of("左键：打开拍卖行 (/ah)", "Shift+左键：查找手中的物品 (/ah find)", "右键：搜索物品")),
+			List.of("左键：打开拍卖行 (/ah)", "Shift+左键：查找手中的物品 (/ah find)", "右键：搜索物品",
+				"潜行+右键：快速上架")),
 		PETS(179, 19, "focus/pets",
 			"宠物",
 			List.of("左键：打开宠物菜单 (/pets)")),
@@ -90,6 +92,10 @@ public final class NavigatorButtons {
 		public List<String> details() {
 			return details;
 		}
+
+		public List<String> details(boolean quickListEnabled) {
+			return this == AUCTION && !quickListEnabled ? details.subList(0, details.size() - 1) : details;
+		}
 	}
 
 	public static final int BAR_WIDTH = 216;
@@ -110,6 +116,7 @@ public final class NavigatorButtons {
 
 	private static final Action NONE = new Action(Kind.NONE, "");
 	private static final Action OPEN_AUCTION_SEARCH = new Action(Kind.OPEN_AUCTION_SEARCH, "");
+	private static final Action OPEN_QUICK_LIST = new Action(Kind.OPEN_QUICK_LIST, "");
 	private static final Action OPEN_SOCIAL_SEARCH = new Action(Kind.OPEN_SOCIAL_SEARCH, "");
 
 	private NavigatorButtons() {
@@ -130,10 +137,15 @@ public final class NavigatorButtons {
 	 * 返回 null 表示调用方应把这次点击交给下层界面。
 	 */
 	public static Action clickAction(int button, Slot slot, boolean shift) {
+		return clickAction(button, slot, shift, true);
+	}
+
+	public static Action clickAction(int button, Slot slot, boolean shift, boolean quickListEnabled) {
 		if (MouseButtons.isLeft(button)) {
 			return leftClick(slot, shift);
 		}
 		if (MouseButtons.isRight(button)) {
+			if (slot == Slot.AUCTION && shift && quickListEnabled) return OPEN_QUICK_LIST;
 			return rightClick(slot);
 		}
 		return null;

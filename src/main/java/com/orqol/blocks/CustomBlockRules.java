@@ -1,5 +1,7 @@
 package com.orqol.blocks;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -28,6 +30,21 @@ public final class CustomBlockRules {
 			return !intractable;
 		}
 		return !vanillaDefaultRef;
+	}
+
+	/** Buckets that need the server's normal right-click on a fishing barrel. */
+	public static boolean isFishingBarrelBucket(ItemStack stack, String polymerId) {
+		// OR sends custom fish such as originrealms:bass_bucket as vanilla cod buckets.
+		if (stack.is(Items.WATER_BUCKET) || stack.is(Items.COD_BUCKET) || stack.is(Items.SALMON_BUCKET)
+				|| stack.is(Items.PUFFERFISH_BUCKET) || stack.is(Items.TROPICAL_FISH_BUCKET)) {
+			return true;
+		}
+		// A different custom item can use the empty bucket as a carrier.
+		if (polymerId == null) {
+			return stack.is(Items.BUCKET);
+		}
+		return polymerId.equals("minecraft:bucket") || polymerId.equals("originrealms:bucket")
+			|| polymerId.endsWith(":water_bucket") || polymerId.endsWith("/water_bucket");
 	}
 
 	/**

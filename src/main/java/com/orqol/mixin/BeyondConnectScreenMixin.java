@@ -70,7 +70,7 @@ public abstract class BeyondConnectScreenMixin {
 		}
 		BeyondConnectLayout.Box box = BeyondConnectLayout.connect(screen.width, screen.height).disconnect();
 		final Button cancelButton = cancel;
-		Button disconnect = Button.builder(Component.literal("断开连接"), button -> cancelButton.onPress(null))
+		Button disconnect = Button.builder(Component.literal(com.orqol.gui.MenuText.tr("断开连接")), button -> cancelButton.onPress(null))
 			.bounds(box.x(), box.y(), box.width(), box.height()).build();
 		screen.addRenderableWidget(disconnect);
 		this.orqol$active = true;

@@ -49,11 +49,13 @@ public abstract class ChatTranslateMixin {
 
 	@ModifyVariable(method = "addPlayerMessage", at = @At("HEAD"), argsOnly = true)
 	private Component orqol$playerMessage(Component message) {
-		if (Lang.isNpcDialogueBlock(message.getString())) {
+		String raw = message.getString();
+		if (Lang.isNpcDialogueBlock(raw)) {
+			com.orqol.client.JackoTrades.onDialogue(raw);
 			return Lang.translateNpcChat(message);
 		}
 		TextTranslator.setChat((ChatComponent) (Object) this);
-		com.orqol.chat.ChatChannels.inspectFeedback(message.getString());
+		com.orqol.chat.ChatChannels.inspectFeedback(raw);
 		// 这条入口本身就是玩家发言，无需再判定。
 		TextTranslator.onChat((ChatComponent) (Object) this, message);
 		return message;
@@ -61,11 +63,13 @@ public abstract class ChatTranslateMixin {
 
 	@ModifyVariable(method = "addServerSystemMessage", at = @At("HEAD"), argsOnly = true)
 	private Component orqol$serverSystem(Component message) {
-		if (Lang.isNpcDialogueBlock(message.getString())) {
+		String raw = message.getString();
+		if (Lang.isNpcDialogueBlock(raw)) {
+			com.orqol.client.JackoTrades.onDialogue(raw);
 			return Lang.translateNpcChat(message);
 		}
 		TextTranslator.setChat((ChatComponent) (Object) this);
-		com.orqol.chat.ChatChannels.inspectFeedback(message.getString());
+		com.orqol.chat.ChatChannels.inspectFeedback(raw);
 		if (com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
 			TextTranslator.onChat((ChatComponent) (Object) this, message);
 		}

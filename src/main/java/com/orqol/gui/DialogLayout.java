@@ -17,7 +17,11 @@ public final class DialogLayout {
 	}
 
 	public record Auction(Box panel, Box close, Box item, Box name, Box quantity, Box price,
-			Box hint, Box inventory, Box cancel, Box confirm) {
+			Box inventory, Box confirm) {
+		public Box listingRow() {
+			return item.at(0, 0, quantity.right() - item.x(), item.h());
+		}
+
 		// 原版 9×3 加快捷栏，每格 18×18。索引 0..8 为快捷栏。
 		public Box slot(int index) {
 			if (index < 0 || index >= 36) throw new IndexOutOfBoundsException(index);
@@ -37,10 +41,10 @@ public final class DialogLayout {
 			Box progress, Box ignore, Box accept) {}
 
 	public static Auction auction(int width, int height) {
-		Box p = new Box((width - 176) / 2, (height - 206) / 2, 176, 206);
-		return new Auction(p, p.at(158, 6, 11, 11), p.at(7, 30, 24, 24),
-			p.at(37, 30, 132, 11), p.at(37, 43, 132, 11), p.at(52, 59, 117, 19),
-			p.at(7, 81, 162, 12), p.at(7, 97, 162, 76), p.at(7, 180, 78, 19), p.at(91, 180, 78, 19));
+		Box p = new Box((width - 176) / 2, (height - 166) / 2, 176, 166);
+		return new Auction(p, p.at(158, 6, 11, 11), p.at(7, 28, 24, 24),
+			p.at(37, 28, 100, 24), p.at(139, 28, 30, 24), p.at(7, 57, 104, 20),
+			p.at(7, 83, 162, 76), p.at(117, 59, 52, 16));
 	}
 
 	public static Request request(int width, int height) {

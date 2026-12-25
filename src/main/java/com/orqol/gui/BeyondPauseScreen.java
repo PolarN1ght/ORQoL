@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /** 直接在暂停后的世界上放置按钮，不绘制整块菜单底板。 */
-public final class BeyondPauseScreen extends Screen {
+public final class BeyondPauseScreen extends RealmsScreen {
 	private static final Identifier LOGO = RealmsUi.texture("or_plus");
 	private static final SystemToast.SystemToastId TOAST_ID = new SystemToast.SystemToastId(6000L);
 	private BeyondPauseLayout.Layout layout;
@@ -109,6 +109,6 @@ public final class BeyondPauseScreen extends Screen {
 			return;
 		}
 		SystemToast.add(this.minecraft.gui.toastManager(), TOAST_ID,
-			Component.literal(title), Component.literal(message));
+			Component.literal(MenuText.tr(title)), Component.literal(MenuText.tr(message)));
 	}
 }

@@ -32,7 +32,7 @@ public final class TranslationEngine implements Closeable {
     public record Result(String original, String text, Source source, long millis, boolean pending) {
     }
 
-    private static final Pattern NUMBERS = Pattern.compile("\\d+(?:[.,]\\d+)?");
+    private static final Pattern NUMBERS = Normalizer.NUMBERS;
 
     private final Glossary glossary;
     private volatile Glossary serverGlossary;
@@ -136,6 +136,10 @@ public final class TranslationEngine implements Closeable {
     private Result lookupOnly0(String raw, Channel channel) {
         long t0 = System.nanoTime();
         String clean = Normalizer.clean(raw);
+        if (com.orqol.lang.OriginalLabels.keep(raw)
+                || !clean.equals(raw) && com.orqol.lang.OriginalLabels.keep(clean)) {
+            return new Result(clean, raw, Source.GLOSSARY, millis(t0), false);
+        }
         lookups.incrementAndGet();
         if (clean.isEmpty() || !Normalizer.hasLatinLetter(clean)) {
             return new Result(raw, null, Source.NONE, millis(t0), false);
@@ -150,16 +154,17 @@ public final class TranslationEngine implements Closeable {
         }
 
         // 2. 内置与分服词表优先于旧机翻缓存，更新词表即可纠正历史机翻
-        String templateKey = Normalizer.templateKey(clean);
+        String templateKey = null;
         Glossary scoped = serverGlossary;
         if (scoped != null) {
-            String serverWhole = scoped.exact(clean);
+            String serverWhole = scoped.exactKey(key);
             if (serverWhole != null) {
                 glossaryHits.incrementAndGet();
                 return new Result(clean, serverWhole, Source.GLOSSARY, millis(t0), false);
             }
+            templateKey = Normalizer.templateFromKey(key);
             if (!templateKey.equals(key)) {
-                String serverTpl = scoped.exact(templateKey);
+                String serverTpl = scoped.exactKey(templateKey);
                 if (serverTpl != null) {
                     String filled = fill(serverTpl, clean);
                     glossaryHits.incrementAndGet();
@@ -173,27 +178,37 @@ public final class TranslationEngine implements Closeable {
             }
         }
 
-        String whole = glossary.exact(clean);
+        // Resolve an already localized name as one slot before word-by-word composition.
+        String formula = com.orqol.lang.PackText.namedFormula(raw, glossary::exact);
+        if (formula != null) {
+            glossaryHits.incrementAndGet();
+            return new Result(clean, formula, Source.GLOSSARY, millis(t0), false);
+        }
+        String whole = glossary.exactKey(key);
         if (whole != null) {
             glossaryHits.incrementAndGet();
             return new Result(clean, whole, Source.GLOSSARY, millis(t0), false);
+        }
+
+        if (com.orqol.lang.Lang.hasOrBitVariant(clean)) {
+            // The component translator handles text on either side of the brand.
+            return new Result(clean, null, Source.NONE, millis(t0), false);
+        }
+        if (templateKey == null) templateKey = Normalizer.templateFromKey(key);
+        // Full numeric templates carry the roles of the numbers. Word composition loses them.
+        if (!templateKey.equals(key)) {
+            String glossaryTpl = glossary.exactKey(templateKey);
+            if (glossaryTpl != null) {
+                glossaryHits.incrementAndGet();
+                return new Result(clean, TermFix.apply(fill(glossaryTpl, clean)),
+                        Source.GLOSSARY, millis(t0), false);
+            }
         }
 
         Glossary.Composition composed = glossary.compose(clean);
         if (composed.coverage() >= glossaryThreshold) {
             glossaryHits.incrementAndGet();
             return new Result(clean, composed.text(), Source.GLOSSARY, millis(t0), false);
-        }
-
-        // 2.5 本体词表里的 # 模板（如 "Days Until Streak Resets: #"）。
-        // 服务端词表已有这一步，主词表之前漏了，导致随 jar 带的模板永远用不上。
-        if (!templateKey.equals(key)) {
-            String glossaryTpl = glossary.exact(templateKey);
-            if (glossaryTpl != null) {
-                glossaryHits.incrementAndGet();
-                return new Result(clean, TermFix.apply(fill(glossaryTpl, clean)),
-                        Source.GLOSSARY, millis(t0), false);
-            }
         }
 
         // 3. 本地持久缓存（含历史机翻与导入的社区词库），命中即零 token
@@ -205,13 +220,13 @@ public final class TranslationEngine implements Closeable {
         // 3.5 随 jar 携带的 LF 缓存种子：磁盘缓存没有时才用，永不覆盖上面的词表。
         Glossary seed = seedGlossary;
         if (seed != null) {
-            String seedWhole = seed.exact(clean);
+            String seedWhole = seed.exactKey(key);
             if (seedWhole != null) {
                 cacheHits.incrementAndGet();
                 return new Result(clean, TermFix.apply(seedWhole), Source.CACHE, millis(t0), false);
             }
             if (!templateKey.equals(key)) {
-                String seedTpl = seed.exact(templateKey);
+                String seedTpl = seed.exactKey(templateKey);
                 if (seedTpl != null) {
                     cacheHits.incrementAndGet();
                     return new Result(clean, TermFix.apply(fill(seedTpl, clean)), Source.CACHE, millis(t0), false);

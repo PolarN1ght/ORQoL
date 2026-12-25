@@ -28,6 +28,14 @@ public record FinishView(float ox, float oy, float oz,
 	private static final float AXIS_QUANT = 4096.0F;
 	private static final float NORMAL_QUANT = 4096.0F;
 
+	static final class Scratch {
+		final Vector3f p0 = new Vector3f();
+		final Vector3f p1 = new Vector3f();
+		final Vector3f p3 = new Vector3f();
+		final Vector3f normal = new Vector3f();
+		final Vector4f projected = new Vector4f();
+	}
+
 	/**
 	 * Returns null when the quad cannot provide a finite view-space mapping or normal.
 	 *
@@ -38,22 +46,27 @@ public record FinishView(float ox, float oy, float oz,
 	 */
 	public static FinishView from(BakedQuad quad, Matrix4f viewMatrix,
 			Matrix4f modelView, Matrix4f projection, org.joml.Vector3fc normalAfterPose) {
+		return from(quad, viewMatrix, modelView, projection, normalAfterPose, new Scratch());
+	}
+
+	static FinishView from(BakedQuad quad, Matrix4f viewMatrix, Matrix4f modelView,
+			Matrix4f projection, org.joml.Vector3fc normalAfterPose, Scratch scratch) {
 		if (viewMatrix == null || modelView == null || projection == null || normalAfterPose == null) {
 			return null;
 		}
-		Vector3f p0 = viewPoint(quad.position0(), viewMatrix);
-		Vector3f p1 = viewPoint(quad.position1(), viewMatrix);
-		Vector3f p3 = viewPoint(quad.position3(), viewMatrix);
+		Vector3f p0 = viewPoint(quad.position0(), viewMatrix, scratch.p0);
+		Vector3f p1 = viewPoint(quad.position1(), viewMatrix, scratch.p1);
+		Vector3f p3 = viewPoint(quad.position3(), viewMatrix, scratch.p3);
 		if (p0 == null || p1 == null || p3 == null) {
 			return null;
 		}
-		Vector3f normal = new Vector3f(normalAfterPose);
+		Vector3f normal = scratch.normal.set(normalAfterPose);
 		if (!Float.isFinite(normal.x) || !Float.isFinite(normal.y) || !Float.isFinite(normal.z)
 				|| normal.lengthSquared() < 1.0E-12F) {
 			return null;
 		}
 		normal.normalize().mulDirection(modelView);
-		Vector4f projected = new Vector4f(normal.x, normal.y, normal.z, 0.0F).mul(projection);
+		Vector4f projected = scratch.projected.set(normal.x, normal.y, normal.z, 0.0F).mul(projection);
 		if (!Float.isFinite(projected.x) || !Float.isFinite(projected.y)
 				|| !Float.isFinite(projected.z) || projected.lengthSquared() < 1.0E-16F) {
 			return null;
@@ -69,8 +82,8 @@ public record FinishView(float ox, float oy, float oz,
 			quantise(projected.z, NORMAL_QUANT));
 	}
 
-	private static Vector3f viewPoint(org.joml.Vector3fc position, Matrix4f viewMatrix) {
-		Vector3f point = new Vector3f(position).mulPosition(viewMatrix);
+	private static Vector3f viewPoint(org.joml.Vector3fc position, Matrix4f viewMatrix, Vector3f target) {
+		Vector3f point = target.set(position).mulPosition(viewMatrix);
 		if (!Float.isFinite(point.x) || !Float.isFinite(point.y) || !Float.isFinite(point.z)) {
 			return null;
 		}

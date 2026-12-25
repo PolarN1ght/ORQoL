@@ -145,25 +145,33 @@ public final class TranslationStore {
 
 	// ---- 归一化 -----------------------------------------------------------
 
+	private static final java.util.regex.Pattern CONTROL = java.util.regex.Pattern.compile("[\\uE000-\\uF8FF\\uA000-\\uAFFF]");
+	private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");
+
 	public static String clean(String raw) {
-		if (raw == null) {
-			return "";
+		if (raw == null) return "";
+		// Most lookups are already plain. Preserve ASCII whitespace semantics of \s and trim().
+		boolean space = false;
+		for (int i = 0; i < raw.length(); i++) {
+			char c = raw.charAt(i);
+			if (c < ' ' || c == ' ' && (i == 0 || space || i == raw.length() - 1)
+					|| c == '\u00a0' || c == '\u200c' || c >= '\ue000' && c <= '\uf8ff'
+					|| c >= '\ua000' && c <= '\uafff') {
+				String text = CONTROL.matcher(raw).replaceAll("").replace("\u200C", "").replace('\u00a0', ' ');
+				return SPACES.matcher(text).replaceAll(" ").trim();
+			}
+			space = c == ' ';
 		}
-		String text = raw;
-		// 去掉服务端控制码与零宽字符，压掉多余空白（不改动可见字符本身）。
-		text = text.replaceAll("[\\uE000-\\uF8FF\\uA000-\\uAFFF]", "");
-		text = text.replace("\u200C", "").replace('\u00A0', ' ');
-		text = text.replaceAll("\\s+", " ").trim();
-		return text;
+		return raw;
 	}
 
 	/** 数字归一：把一段连续数字换成 {@code #}，用于模板复用。 */
 	public static String templateKey(String text) {
-		return text.replaceAll("\\d{1,12}", "#");
+		return com.linguafranca.core.Normalizer.NUMBERS.matcher(text).replaceAll("#");
 	}
 
 	public static String fill(String template, String source) {
-		java.util.regex.Matcher numbers = java.util.regex.Pattern.compile("\\d{1,12}").matcher(source);
+		java.util.regex.Matcher numbers = com.linguafranca.core.Normalizer.NUMBERS.matcher(source);
 		StringBuilder out = new StringBuilder();
 		int index = 0;
 		while (numbers.find()) {

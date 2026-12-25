@@ -1,7 +1,6 @@
 package com.orqol.keys;
 
 import com.orqol.lang.Lang;
-import com.orqol.config.OrqolConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.ChatFormatting;
@@ -34,9 +33,7 @@ public final class LangHotkey {
 			return;
 		}
 		if (toggle.consumeClick()) {
-			boolean enabled = Lang.toggle();
-			client.player.sendOverlayMessage(Component.literal("[ORQoL] 汉化已" + (enabled ? "开启" : "关闭"))
-				.withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+			toggleAndReport(client);
 		}
 	}
 
@@ -47,11 +44,10 @@ public final class LangHotkey {
 	/** Shared by the hotkey and {@code /orqol lang toggle}, so both report the same message. */
 	public static void toggleAndReport(Minecraft client) {
 		boolean enabled = Lang.toggle();
-		Component message = Component.literal("[ORQoL] 汉化已" + (enabled ? "开启" : "关闭"))
+		Component message = Component.literal(enabled ? "[OR+] 汉化已开启" : "[OR+] Translation off")
 			.withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.GRAY);
 		if (client.player != null) {
 			client.player.sendOverlayMessage(message);
 		}
-		OrqolConfig.get().save();
 	}
 }

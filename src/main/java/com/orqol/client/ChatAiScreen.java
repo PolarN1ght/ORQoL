@@ -1,5 +1,8 @@
 package com.orqol.client;
 
+import com.orqol.gui.MenuText;
+import com.orqol.gui.RealmsScreen;
+
 import com.orqol.config.OrqolConfig;
 import com.orqol.lang.Lang;
 import com.orqol.lang.MyMemory;
@@ -19,7 +22,7 @@ import java.net.URI;
 import java.util.concurrent.CompletableFuture;
 
 /** Draft survives resize and link confirmation. Only Save commits the three fields. */
-public final class ChatAiScreen extends Screen {
+public final class ChatAiScreen extends RealmsScreen {
     private final Screen parent;
     private Provider provider;
     private TranslationMode mode;
@@ -48,7 +51,7 @@ public final class ChatAiScreen extends Screen {
     }
 
     private Button button(int x, int y, int w, String label, Button.OnPress onPress) {
-        return addRenderableWidget(Button.builder(Component.literal(label), onPress).bounds(x,y,w,20).build());
+        return addRenderableWidget(Button.builder(Component.literal(MenuText.tr(label)), onPress).bounds(x,y,w,20).build());
     }
 
     private void change() {
@@ -84,7 +87,7 @@ public final class ChatAiScreen extends Screen {
         int y = top + 26;
         button(left, y, 24, "<", b -> cycleFree(-1));
         button(left+27, y, span-54, freeService.title, b -> cycleFree(1))
-                .setTooltip(Tooltip.create(Component.literal("切换服务商会丢弃未保存的密钥，每家密钥单独保存。")));
+                .setTooltip(Tooltip.create(Component.literal(MenuText.tr("切换服务商会丢弃未保存的密钥，每家密钥单独保存。"))));
         button(left+span-24, y, 24, ">", b -> cycleFree(1));
         if (freeService == FreeService.MYMEMORY) {
             button(left+(span-112)/2, top+108, 112, "服务与隐私条款",
@@ -94,7 +97,7 @@ public final class ChatAiScreen extends Screen {
             secret = new SecretBox(font, left, top+88, span-48, 20, Component.literal("API Key"));
             secret.setMaxLength(512);
             secret.setValue(freeKey);
-            secret.setHint(Component.literal(OrqolConfig.get().freeKey(freeService).isEmpty() ? "粘贴本平台 API Key" : "保存后移除密钥，改用本地翻译"));
+            secret.setHint(Component.literal(MenuText.tr(OrqolConfig.get().freeKey(freeService).isEmpty() ? "粘贴本平台 API Key" : "保存后移除密钥，改用本地翻译")));
             secret.setResponder(v -> {
                 freeKey = v;
                 change();
@@ -105,7 +108,7 @@ public final class ChatAiScreen extends Screen {
             });
             addRenderableWidget(secret);
             button(left+span-45, top+88, 45, "显示",
-                    b -> b.setMessage(Component.literal(secret.toggle() ? "隐藏" : "显示")));
+                    b -> b.setMessage(Component.literal(MenuText.tr(secret.toggle() ? "隐藏" : "显示"))));
             boolean groq = freeService == FreeService.GROQ;
             button(left, top+113, groq ? 105 : span, "注册 / 获取密钥",
                     ConfirmLinkScreen.confirmLink(this, URI.create(freeService.link)));
@@ -121,7 +124,7 @@ public final class ChatAiScreen extends Screen {
 
     private Button confirmPlan;
     private Component planLabel() {
-        return Component.literal((groqConfirmed ? "[x] " : "[ ] ") + "我使用 Free 套餐");
+        return Component.literal((groqConfirmed ? "[x] " : "[ ] ") + MenuText.tr("我使用 Free 套餐"));
     }
 
     private boolean checkFree(boolean test) {
@@ -150,7 +153,7 @@ public final class ChatAiScreen extends Screen {
     }
 
     private EditBox field(int y, String value, String label, int size) {
-        EditBox box = new EditBox(font, left, y, span, 20, Component.literal(label));
+        EditBox box = new EditBox(font, left, y, span, 20, Component.literal(MenuText.tr(label)));
         box.setMaxLength(size);
         box.setValue(value);
         return addRenderableWidget(box);
@@ -188,7 +191,7 @@ public final class ChatAiScreen extends Screen {
         int y = top + 26;
         button(left, y, 24, "<", b -> cycle(-1));
         providerButton = button(left+27, y, span-54, provider.title, b -> cycle(1));
-        providerButton.setTooltip(Tooltip.create(Component.literal("切换服务商会清空当前输入的密钥")));
+        providerButton.setTooltip(Tooltip.create(Component.literal(MenuText.tr("切换服务商会清空当前输入的密钥"))));
         button(left+span-24, y, 24, ">", b -> cycle(1));
         y += 24;
         int extra = console().isEmpty() ? 0 : 84;
@@ -201,14 +204,14 @@ public final class ChatAiScreen extends Screen {
         y += 34;
         if (advanced) {
             EditBox address = field(y, url, "接口地址", 512);
-            address.setHint(Component.literal("粘贴 Base URL 或完整对话接口地址"));
+            address.setHint(Component.literal(MenuText.tr("粘贴 Base URL 或完整对话接口地址")));
             address.setResponder(v -> {
                 boolean reset = !key.isBlank() && !TranslationApi.sameOrigin(url, v);
                 url = v;
                 change();
                 if (provider != Provider.CUSTOM && TranslationApi.validUrl(v) && Provider.of(v) != provider) {
                     provider = Provider.CUSTOM;
-                    providerButton.setMessage(Component.literal(provider.title));
+                    providerButton.setMessage(Component.literal(MenuText.tr(provider.title)));
                     if (linkButton != null) linkButton.active = false;
                 }
                 if (reset) {
@@ -217,7 +220,7 @@ public final class ChatAiScreen extends Screen {
                 }
             });
             EditBox name = field(y+34, model, "模型 ID", 128);
-            name.setHint(Component.literal("填写控制台中的模型或接入点 ID"));
+            name.setHint(Component.literal(MenuText.tr("填写控制台中的模型或接入点 ID")));
             name.setResponder(v -> { model = v; change(); });
             y += 68;
         }
@@ -225,10 +228,10 @@ public final class ChatAiScreen extends Screen {
         secret = new SecretBox(font, left, y, span-48, 20, Component.literal("API Key"));
         secret.setMaxLength(512);
         secret.setValue(key);
-        secret.setHint(Component.literal("粘贴 API Key，留空仅用本地翻译"));
+        secret.setHint(Component.literal(MenuText.tr("粘贴 API Key，留空仅用本地翻译")));
         secret.setResponder(v -> { key = v; change(); });
         addRenderableWidget(secret);
-        button(left+span-45, y, 45, "显示", b -> b.setMessage(Component.literal(secret.toggle() ? "隐藏" : "显示")));
+        button(left+span-45, y, 45, "显示", b -> b.setMessage(Component.literal(MenuText.tr(secret.toggle() ? "隐藏" : "显示"))));
         actions = y + 53;
         footer();
     }
@@ -238,7 +241,7 @@ public final class ChatAiScreen extends Screen {
         button(left, actions, w, "保存", b -> save());
         testButton = button(left+w+4, actions, w, "测试翻译", b -> test());
         testButton.active = !testing && mode != TranslationMode.LOCAL;
-        testButton.setTooltip(Tooltip.create(Component.literal(mode == TranslationMode.LOCAL ? "本地模式不联网" : "仅发送 Diamond sword 测试，消耗额度，不保存设置。")));
+        testButton.setTooltip(Tooltip.create(Component.literal(MenuText.tr(mode == TranslationMode.LOCAL ? "本地模式不联网" : "仅发送 Diamond sword 测试，消耗额度，不保存设置。"))));
         button(left+2*w+8, actions, span-2*w-8, "取消", b -> onClose());
     }
 
@@ -304,33 +307,33 @@ public final class ChatAiScreen extends Screen {
         super.extractRenderState(g, mx, my, tick);
         if (mode == TranslationMode.FREE) {
             boolean anonymous = freeService == FreeService.MYMEMORY;
-            g.centeredText(font, freeService.hint, width/2, top+53, 0xFFA2D8FF);
+            g.centeredText(font, MenuText.tr(freeService.hint), width/2, top+53, 0xFFA2D8FF);
             if (anonymous) {
-                g.centeredText(font, "未命中的聊天、私聊、界面和搜索词会发给第三方。", width/2, top+71, 0xFFE4E8ED);
-                g.centeredText(font, "文本可能被长期保存。额度用尽后保留原文。", width/2, top+88, 0xFFFFD68A);
+                g.centeredText(font, MenuText.tr("未命中的聊天、私聊、界面和搜索词会发给第三方。"), width/2, top+71, 0xFFE4E8ED);
+                g.centeredText(font, MenuText.tr("文本可能被长期保存。额度用尽后保留原文。"), width/2, top+88, 0xFFFFD68A);
             } else {
-                g.centeredText(font, "模型 · " + freeService.model, width/2, top+69, 0xFFE4E8ED);
-                g.centeredText(font, "密钥保存在本机，聊天、私聊等待译文本会发给服务商。", width/2, top+140, 0xFFBCC7CD);
-                g.centeredText(font, "额度以平台为准，不自动切换服务商。", width/2, top+153, 0xFFBCC7CD);
+                g.centeredText(font, MenuText.pick("模型 · ", "Model · ") + freeService.model, width/2, top+69, 0xFFE4E8ED);
+                g.centeredText(font, MenuText.tr("密钥保存在本机，聊天、私聊等待译文本会发给服务商。"), width/2, top+140, 0xFFBCC7CD);
+                g.centeredText(font, MenuText.tr("额度以平台为准，不自动切换服务商。"), width/2, top+153, 0xFFBCC7CD);
             }
-            if (!status.isEmpty()) g.centeredText(font, font.plainSubstrByWidth(status, span), width/2, actions-14,
+            if (!status.isEmpty()) g.centeredText(font, font.plainSubstrByWidth(MenuText.tr(status), span), width/2, actions-14,
                     status.startsWith("测试译文") || status.startsWith("翻译成功") ? 0xFF8DE5AE : 0xFFFFD68A);
             return;
         }
         if (mode == TranslationMode.LOCAL) {
-            g.centeredText(font, "仅使用本地词库和缓存", width/2, top+33, 0xFFA2D8FF);
-            g.centeredText(font, "不发送翻译请求，未命中时显示原文。", width/2, top+50, 0xFFE4E8ED);
-            g.centeredText(font, "已保存的密钥会保留。", width/2, top+65, 0xFFBCC7CD);
+            g.centeredText(font, MenuText.tr("仅使用本地词库和缓存"), width/2, top+33, 0xFFA2D8FF);
+            g.centeredText(font, MenuText.tr("不发送翻译请求，未命中时显示原文。"), width/2, top+50, 0xFFE4E8ED);
+            g.centeredText(font, MenuText.tr("已保存的密钥会保留。"), width/2, top+65, 0xFFBCC7CD);
             return;
         }
         if (advanced) {
             String label = provider == Provider.QWEN ? "接口地址 · 可换成百炼工作空间地址" : "接口地址 · Base URL 或完整地址";
-            g.text(font, label, left, keyY-79, 0xFFC4D1DC);
-            g.text(font, provider == Provider.ARK ? "模型 ID 或接入点 ID" : "模型 ID", left, keyY-45, 0xFFC4D1DC);
+            g.text(font, MenuText.tr(label), left, keyY-79, 0xFFC4D1DC);
+            g.text(font, MenuText.tr(provider == Provider.ARK ? "模型 ID 或接入点 ID" : "模型 ID"), left, keyY-45, 0xFFC4D1DC);
         }
         g.text(font, "API Key", left, keyY-11, 0xFFC4D1DC);
-        g.centeredText(font, "密钥保存在本机，待译文本会发给服务商，可能计费。", width/2, keyY+25, 0xFFBCC7CD);
-        if (!status.isEmpty()) g.centeredText(font, status, width/2, keyY+39,
+        g.centeredText(font, MenuText.tr("密钥保存在本机，待译文本会发给服务商，可能计费。"), width/2, keyY+25, 0xFFBCC7CD);
+        if (!status.isEmpty()) g.centeredText(font, MenuText.tr(status), width/2, keyY+39,
                 status.startsWith("翻译成功") ? 0xFF8DE5AE : 0xFFFFD68A);
     }
 }

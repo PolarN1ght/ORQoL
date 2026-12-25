@@ -40,7 +40,7 @@ public abstract class AuctionPlusClickMixin {
 		} catch (Throwable t) {
 			return;
 		}
-		if (menu == null) {
+		if (menu == null || menu instanceof net.minecraft.world.inventory.InventoryMenu) {
 			return;
 		}
 		double mx = event.x();
@@ -56,7 +56,7 @@ public abstract class AuctionPlusClickMixin {
 			}
 			if (AuctionQuickList.isPlusItem(slot.getItem())) {
 				cir.setReturnValue(true);
-				AuctionQuickList.requestOpen();
+				AuctionQuickList.requestOpen((AbstractContainerScreen<?>) (Object) this);
 				return;
 			}
 		}
