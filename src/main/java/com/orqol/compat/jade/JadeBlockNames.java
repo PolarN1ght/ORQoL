@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.state.properties.Property;
 
 /**
  * Client-side names for Origin Realms blocks whose real identity is hidden inside a vanilla
- * note block or tripwire state.
+ * note block, tripwire or twisting vines state.
  *
  * <p>The server resource pack maps each such state to a custom model, and the model catalogue in
  * this jar maps a curated subset of those model ids to a Chinese display name. Both halves are
@@ -75,7 +75,8 @@ public final class JadeBlockNames {
 		Set<BlockState> upper = new HashSet<>();
 		Map<String, Boolean> geometry = new HashMap<>();
 		int files = 0;
-		for (String path : List.of("blockstates/note_block.json", "blockstates/tripwire.json")) {
+		for (String path : List.of("blockstates/note_block.json", "blockstates/tripwire.json",
+				"blockstates/twisting_vines.json")) {
 			Identifier id = Identifier.fromNamespaceAndPath("minecraft", path);
 			try {
 				var resource = manager.getResource(id);
@@ -140,7 +141,19 @@ public final class JadeBlockNames {
 		if (id.getPath().endsWith("/tripwire.json")) {
 			return Blocks.TRIPWIRE;
 		}
+		if (id.getPath().endsWith("/twisting_vines.json")) {
+			return Blocks.TWISTING_VINES;
+		}
 		return null;
+	}
+
+	// The lower block of the furniture rope shares the complete item's name and icon.
+	private static String ropeName(String model) {
+		if (model.startsWith("originrealms:block/decorations/rope/")) {
+			return JadeFurnitureNames.modelName(model);
+		}
+		return model.equals("originrealms:block/furniture/bandit/hanging_rope_bottom")
+			? JadeFurnitureNames.modelName("custom/furniture/bandit/hanging_rope") : null;
 	}
 
 	private static void loadCatalogOnce() {
@@ -190,11 +203,16 @@ public final class JadeBlockNames {
 	static Map<BlockState, String> parseVariants(Block block, JsonObject variants,
 			Map<String, String> modelNames, Set<BlockState> upper, java.util.function.Predicate<String> extendsDown) {
 		Map<BlockState, String> found = new HashMap<>();
+		boolean vines = block == Blocks.TWISTING_VINES;
+		variantsLoop:
 		for (Map.Entry<String, JsonElement> variant : variants.entrySet()) {
+			// Never replace every age of vanilla vines or a mixture of rope and non-rope models.
+			if (vines && variant.getKey().isBlank()) continue;
 			Set<String> resolved = new HashSet<>();
 			List<String> models = modelsOf(variant.getValue());
 			for (String model : models) {
-				String name = modelNames.get(fullModel(model));
+				String name = vines ? ropeName(fullModel(model)) : modelNames.get(fullModel(model));
+				if (vines && name == null) continue variantsLoop;
 				if (name != null) {
 					resolved.add(name);
 				}

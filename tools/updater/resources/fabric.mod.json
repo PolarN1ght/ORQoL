@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1, "id": "originrealmsplus_updates", "version": "1.1.0",
+  "name": "OriginRealmsPlus · OR+ 更新",
+  "description": "仅为本整合包检查已签名的 OR+ 正式版，显示日志和下载进度，正常退出并重启游戏后生效。移除此组件可停止检查。",
+  "environment": "client", "entrypoints": {"client":["plus.UpdateClient"]},
+  "depends": {"fabric-api":"*", "fabricloader": ">=0.20.1", "minecraft": "~26.3", "java": ">=25"}
+}

@@ -14,7 +14,9 @@
 2. 退出游戏，在发布页下载 `ORPlus-版本号-fabric-26.3.jar`，移出旧版 OR+，将新 JAR 放进当前实例的 `mods` 文件夹。服务器无需安装。
 3. 启动后按 **O** 查看开关，或从 **Esc → 设置 → OR+ 设置** 进入分类页面。要查看某一项的用途，把鼠标停在开关上。
 
-已使用带更新组件的整合包时，请保留 `mods/ORPlus.jar` 和配套的签名记录。更新组件在启动时检查版本，通过校验后等游戏正常退出再替换，下次启动生效。单独安装模组的玩家只需下载 JAR。
+**整合包玩家**　保留 `mods/ORPlus.jar` 和 `orplus-update/installed.update`。发现新版后，主菜单会显示版本号、更新日志和下载进度。选「后台下载」可继续玩。下载并校验完成后，正常退出游戏，再启动一次即可生效。已是最新版时不会弹窗。
+
+OriginRealmsPlus V1.0.0 用户如需启用提示，先退出游戏，下载 [更新组件](https://github.com/PolarN1ght/ORQoL/releases/download/v10.1.1/OriginRealmsPlus-Update.jar) 并替换 `mods` 中的同名文件。原组件仍可在后台更新 OR+。组件只替换 OR+ 主程序，不修改配置。单独安装 OR+ 的玩家无需下载组件或 `.update` 文件。[更新组件源码](tools/updater)
 
 ## 在游戏中使用
 

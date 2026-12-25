@@ -41,7 +41,8 @@ import net.minecraft.world.phys.Vec3;
  * only resolves an already-loaded item display or a short-lived interaction/barrier target.
  */
 public final class JadeFurnitureNames {
-	private static volatile Map<String, String> names = Map.of();
+	// These bundled names also resolve placed rope blocks. Only server thresholds change on reload.
+	private static final Map<String, String> NAMES = Map.copyOf(readNames());
 	private static volatile NavigableMap<Integer, String> paperNames = Collections.emptyNavigableMap();
 	private static volatile NavigableMap<Integer, String> fireworkNames = Collections.emptyNavigableMap();
 	private static final Cache<Integer, CacheEntry> CACHE = CacheBuilder.newBuilder()
@@ -59,18 +60,19 @@ public final class JadeFurnitureNames {
 	private JadeFurnitureNames() {
 	}
 
+	static String modelName(String model) {
+		return NAMES.get(model);
+	}
+
 	public static synchronized void reload(ResourceManager manager) {
 		try {
-			Map<String, String> loaded = readNames();
-			names = Map.copyOf(loaded);
-			paperNames = Collections.unmodifiableNavigableMap(readThresholds(manager, "paper", loaded));
-			fireworkNames = Collections.unmodifiableNavigableMap(readThresholds(manager, "firework_star", loaded));
+			paperNames = Collections.unmodifiableNavigableMap(readThresholds(manager, "paper", NAMES));
+			fireworkNames = Collections.unmodifiableNavigableMap(readThresholds(manager, "firework_star", NAMES));
 			CACHE.invalidateAll();
 			ANCHOR_CACHE.invalidateAll();
 			OrQol.LOGGER.info("[ORQoL][jade] furniture names: {} models, {} paper / {} firework thresholds",
-				names.size(), countNames(paperNames), countNames(fireworkNames));
+				NAMES.size(), countNames(paperNames), countNames(fireworkNames));
 		} catch (Throwable t) {
-			names = Map.of();
 			paperNames = Collections.emptyNavigableMap();
 			fireworkNames = Collections.emptyNavigableMap();
 			CACHE.invalidateAll();

@@ -5,6 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.TripWireBlock;
+import net.minecraft.world.level.block.TwistingVinesBlock;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import snownee.jade.api.Accessor;
@@ -21,8 +22,10 @@ public final class OrqolJadePlugin implements IWailaPlugin {
 		com.orqol.OrQol.LOGGER.info("[ORQoL][jade] {} English titles", JadeTitles.count());
 		registration.registerBlockComponent(JadeBlockNameProvider.INSTANCE, NoteBlock.class);
 		registration.registerBlockComponent(JadeBlockNameProvider.INSTANCE, TripWireBlock.class);
+		registration.registerBlockComponent(JadeBlockNameProvider.INSTANCE, TwistingVinesBlock.class);
 		registration.registerBlockIcon(JadeBlockNameProvider.INSTANCE, NoteBlock.class);
 		registration.registerBlockIcon(JadeBlockNameProvider.INSTANCE, TripWireBlock.class);
+		registration.registerBlockIcon(JadeBlockNameProvider.INSTANCE, TwistingVinesBlock.class);
 		registration.markAsClientFeature(JadeBlockNameProvider.UID);
 		registration.registerEntityComponent(JadeEntityNameProvider.INSTANCE, Entity.class);
 		registration.registerEntityIcon(JadeEntityNameProvider.INSTANCE, Entity.class);
