@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"compatibilityLevel": "JAVA_21",
+	"package": "com.orqol.mixin.projection",
+	"plugin": "com.orqol.compat.projection.ProjectionPlugin",
+	"client": [
+		"BpConfig", "BpSettings", "BpWalk", "BpRecords", "BpCompletion",
+		"BpRef", "BpTarget", "BpList", "BpLayers", "BpDiff", "BpTallies", "BpGhost",
+		"BpCompare", "BpTurn", "BpRows", "BpInventory", "BpPlace", "BpAssist", "BpAim", "BpAdjust", "BpLook",
+		"LtOptions", "LtBlockInfo", "LtCache", "LtCounts", "LtEntry", "LtPick", "LtPlace", "LtTurn", "LtWorld"
+	],
+	"injectors": { "defaultRequire": 1 }
+}

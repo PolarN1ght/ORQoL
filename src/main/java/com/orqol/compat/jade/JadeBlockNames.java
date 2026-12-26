@@ -174,6 +174,7 @@ public final class JadeBlockNames {
 		notesIndex = new Notes(notes, paths, Set.copyOf(items), NotePlacementIndex.build(manager, notes, faces, paths));
 		MiningMaterials.reload(manager);
 		index = new Index(Map.copyOf(rebuilt), Set.copyOf(upper));
+		ProjectionMaterials.reload(notesIndex.placements());
 		OrQol.LOGGER.info("[ORQoL][jade] block names: {} states from {} state files, {} upper plant states",
 			rebuilt.size(), files, upper.size());
 	}
@@ -367,7 +368,8 @@ public final class JadeBlockNames {
 		var definition = block.getStateDefinition();
 		for (var entry : variants.entrySet()) {
 			List<String> models = modelsOf(entry.getValue());
-			if (models.isEmpty()) continue;
+			if (models.isEmpty() || entry.getValue().isJsonArray()
+					&& models.size() != entry.getValue().getAsJsonArray().size()) continue;
 			BlockState reference = references.get(fullModel(models.getFirst()));
 			if (reference == null || models.stream().anyMatch(m -> references.get(fullModel(m)) != reference)) continue;
 			var props = variantProperties(entry.getKey());

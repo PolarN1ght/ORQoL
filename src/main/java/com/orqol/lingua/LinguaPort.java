@@ -135,7 +135,7 @@ public final class LinguaPort {
 		if (translationDisabled()) {
 			return text;
 		}
-		if (text != null && com.orqol.lang.Lang.isNamespaceId(text)) {
+		if (text != null && com.orqol.lang.Lang.keepTranslationOrId(text)) {
 			return text;
 		}
 		if (text != null && com.orqol.lang.Lang.hasOrBitVariant(text)) {
@@ -242,7 +242,7 @@ public final class LinguaPort {
 			return null;
 		}
 		// 被显式要求跳过的行（乐谱署名、聊天原文等）原样放行。
-		if (com.orqol.lang.Lang.isNamespaceId(raw.trim())) return seq;
+		if (com.orqol.lang.Lang.keepTranslationOrId(raw.trim())) return seq;
 		if (com.orqol.lang.Lang.hasOrBitVariant(raw)) return null;
 		if (com.orqol.lang.Lang.isSuppressedDrawn(raw)
 				|| (!isStructuralLine(raw) && com.orqol.lang.Lang.containsPlayerName(raw))) return seq;

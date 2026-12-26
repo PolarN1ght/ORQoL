@@ -1190,7 +1190,7 @@ public final class TextTranslator {
     public static Component translate(Component input) {
         if (input != null && (com.orqol.lang.PackText.menuLabel(input)
                 || com.orqol.lang.OriginalLabels.keep(input.getString()))) return input;
-        if (input != null && com.orqol.lang.Lang.isNamespaceId(input.getString())) {
+        if (input != null && com.orqol.lang.Lang.keepTranslationOrId(input.getString())) {
             return input;
         }
         if (input != null && com.orqol.lang.Lang.hasOrBitVariant(input.getString())) {
@@ -1308,7 +1308,7 @@ public final class TextTranslator {
         if (text == null || text.isBlank()) {
             return text;
         }
-        if (com.orqol.lang.Lang.isNamespaceId(text)) {
+        if (com.orqol.lang.Lang.keepTranslationOrId(text)) {
             return text;
         }
         if (com.orqol.lang.Lang.hasOrBitVariant(text)) {
@@ -1331,7 +1331,7 @@ public final class TextTranslator {
         if (clean.isEmpty()) {
             return null;
         }
-        if (com.orqol.lang.Lang.isNamespaceId(clean)
+        if (com.orqol.lang.Lang.keepTranslationOrId(clean)
                 || com.orqol.lang.Lang.hasOrBitVariant(clean)) {
             return null;
         }
@@ -1633,7 +1633,7 @@ public final class TextTranslator {
         if (text == null || text.isBlank()) {
             return text;
         }
-        if (com.orqol.lang.Lang.isNamespaceId(text)) {
+        if (com.orqol.lang.Lang.keepTranslationOrId(text)) {
             return text;
         }
         if (com.orqol.lang.Lang.hasOrBitVariant(text)) {
@@ -1786,7 +1786,7 @@ public final class TextTranslator {
         }
         String raw = com.orqol.lang.Lang.sequenceText(seq);
         if (com.orqol.lang.OriginalLabels.keep(raw)) return seq;
-        if (com.orqol.lang.Lang.isNamespaceId(raw.trim()) || com.orqol.lang.Lang.hasOrBitVariant(raw)) {
+        if (com.orqol.lang.Lang.keepTranslationOrId(raw.trim()) || com.orqol.lang.Lang.hasOrBitVariant(raw)) {
             return null;
         }
         return translateCheckedSequence(seq);
@@ -2696,7 +2696,7 @@ public final class TextTranslator {
         if (Boolean.TRUE.equals(PREFETCH.get()) || source == null || source.isBlank()) {
             return null;
         }
-        if (com.orqol.lang.Lang.isNamespaceId(source)) {
+        if (com.orqol.lang.Lang.keepTranslationOrId(source)) {
             return null;
         }
         if (com.orqol.lang.Lang.hasOrBitVariant(source)) {
@@ -2729,7 +2729,7 @@ public final class TextTranslator {
             if (date != null) {
                 return date;
             }
-            String vanilla = com.orqol.lang.Lang.vanillaName(trimmed);
+            String vanilla = com.orqol.lang.Lang.interfaceName(trimmed, channel());
             if (vanilla != null && !vanilla.equals(trimmed)) {
                 return vanilla;
             }

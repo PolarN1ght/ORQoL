@@ -35,10 +35,12 @@ public final class LfGlossary {
 		}
 		load();
 		String hit = EXACT.get(text);
-		if (hit != null) {
-			return hit;
-		}
-		return LOWER.get(text.toLowerCase(Locale.ROOT));
+		if (hit == null) hit = LOWER.get(text.toLowerCase(Locale.ROOT));
+		if (hit == null || Lang.hasOrBitVariant(text)) return null;
+		// SignTranslator has already tried exact main-dictionary and learned entries.
+		// Keep the fallback limited to community keys, even for case variants.
+		String reviewed = Lang.lookupLooseCase(text);
+		return reviewed != null ? reviewed : hit;
 	}
 
 	/** 供组合回退使用：单个词的小写命中。 */

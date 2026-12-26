@@ -142,6 +142,11 @@ final class NotePlacementIndex {
 
 	int size() { return items.size(); }
 
+	// Reuse the same verified joins for projections. Do not re-derive block IDs from display names.
+	Map<Item, Map<Integer, String>> carriers() { return carriers; }
+	Map<String, String> items() { return items; }
+	Map<String, Map<Direction, BlockState>> states() { return states; }
+
 	BlockState resolve(ItemStack stack, String id, Direction face) {
 		if (id == null) return null;
 		var table = carriers.get(stack.getItem());

@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.orqol.OrQol;
 import com.orqol.lang.Lang;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -69,6 +70,9 @@ public final class JadeEntityNames {
 	private static volatile Map<String, String> englishToSpecies = Map.of();
 	private static volatile SpeciesRanges paperSpecies = SpeciesRanges.EMPTY;
 	private static volatile SpeciesRanges fireworkSpecies = SpeciesRanges.EMPTY;
+	private static final String HORSE_MODEL = "custom/generated/pet_horse/";
+	private static final Identifier FIREWORK_MODEL = Identifier.withDefaultNamespace("firework_star");
+	private static volatile Int2ObjectOpenHashMap<String> horseParts = new Int2ObjectOpenHashMap<>();
 	private static final Cache<Integer, CacheEntry> CACHE = CacheBuilder.newBuilder()
 		.maximumSize(512).expireAfterWrite(500, java.util.concurrent.TimeUnit.MILLISECONDS).build();
 
@@ -126,6 +130,7 @@ public final class JadeEntityNames {
 				englishNames.size(), countNamedThresholds(paper), countNamedThresholds(firework));
 		} catch (Throwable t) {
 			englishNames = Map.of();
+			horseParts = new Int2ObjectOpenHashMap<>();
 			paperSpecies = SpeciesRanges.EMPTY;
 			fireworkSpecies = SpeciesRanges.EMPTY;
 			CACHE.invalidateAll();
@@ -283,6 +288,16 @@ public final class JadeEntityNames {
 		}
 		String translated = Lang.translateText(english);
 		return translated == null || translated.isBlank() ? english : translated;
+	}
+
+	/** Exact world part only. The menu preview can also be a firework star. */
+	public static String petHorsePart(ItemStack stack) {
+		if (!stack.is(Items.FIREWORK_STAR)) return null;
+		var data = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+		Float cmd = data == null ? null : data.getFloat(0);
+		if (cmd == null || cmd != cmd.intValue()) return null;
+		String part = horseParts.get(cmd.intValue());
+		return part != null && FIREWORK_MODEL.equals(stack.get(DataComponents.ITEM_MODEL)) ? part : null;
 	}
 
 	public static String speciesFromStack(ItemStack stack) {
@@ -510,15 +525,17 @@ public final class JadeEntityNames {
 			String item, List<String> ids) throws Exception {
 		NavigableMap<Integer, String> found = new TreeMap<>();
 		Set<Integer> allThresholds = new HashSet<>();
+		var horses = "firework_star".equals(item) ? new Int2ObjectOpenHashMap<String>() : null;
 		var file = manager.getResource(Identifier.fromNamespaceAndPath("minecraft", "items/" + item + ".json"));
 		if (file.isPresent()) {
 			try (Reader reader = file.get().openAsReader()) {
 				JsonElement root = JsonParser.parseReader(reader);
 				JsonObject object = root.isJsonObject() ? root.getAsJsonObject() : null;
 				found.putAll(speciesThresholds(object, ids));
-				collectThresholdKeys(object, allThresholds);
+				collectThresholdKeys(object, allThresholds, horses);
 			}
 		}
+		if (horses != null) horseParts = horses;
 		// The item model range_dispatch uses floorEntry over *all* thresholds. Filling the gaps
 		// prevents a furniture/cosmetic CMD from inheriting the previous species threshold.
 		for (int threshold : allThresholds) {
@@ -527,13 +544,14 @@ public final class JadeEntityNames {
 		return found;
 	}
 
-	private static void collectThresholdKeys(JsonElement value, Set<Integer> found) {
+	private static void collectThresholdKeys(JsonElement value, Set<Integer> found,
+			Int2ObjectOpenHashMap<String> horses) {
 		if (value == null) {
 			return;
 		}
 		if (value.isJsonArray()) {
 			for (JsonElement child : value.getAsJsonArray()) {
-				collectThresholdKeys(child, found);
+				collectThresholdKeys(child, found, horses);
 			}
 			return;
 		}
@@ -543,10 +561,19 @@ public final class JadeEntityNames {
 		JsonObject object = value.getAsJsonObject();
 		JsonElement threshold = object.get("threshold");
 		if (threshold != null && threshold.isJsonPrimitive() && threshold.getAsJsonPrimitive().isNumber()) {
-			found.add(Math.round(threshold.getAsFloat()));
+			int key = Math.round(threshold.getAsFloat());
+			boolean first = found.add(key);
+			// Reuse the parsed item tree. Keep this separate from the compressed species ranges.
+			if (horses != null && !first) horses.remove(key);
+			if (horses != null && first && object.has("model") && object.get("model").isJsonObject()) {
+				var id = object.getAsJsonObject("model").get("model");
+				if (id != null && id.isJsonPrimitive() && id.getAsString().startsWith(HORSE_MODEL)) {
+					horses.put(key, id.getAsString().substring(HORSE_MODEL.length()));
+				}
+			}
 		}
 		for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-			collectThresholdKeys(entry.getValue(), found);
+			collectThresholdKeys(entry.getValue(), found, horses);
 		}
 	}
 

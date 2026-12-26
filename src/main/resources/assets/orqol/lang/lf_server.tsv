@@ -2691,9 +2691,9 @@ friend teleport toggle	好友传送开关	community
 friend's realm	好友领域	community
 friend's {{0}}	好友的 {{0}}	community
 friendly faces	友善面孔	community
-friends with /party invite	与好友组队邀请	community
+friends with /party invite	好友一起创建或加入队伍：/party invite	community
 friends with {{0}}	与{{0}}成为好友	community
-friends {{0}} /party invite	好友 {{0}} /队伍邀请	community
+friends {{0}} /party invite	好友 {{0}} /party invite	community
 friends/mine	朋友/我的	community
 friendship	友谊	community
 froggy chair	青蛙椅	community

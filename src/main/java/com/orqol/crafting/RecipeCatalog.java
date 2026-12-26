@@ -77,6 +77,7 @@ final class RecipeCatalog {
 
 	static String query(ItemStack stack, Identity target) {
 		String id = target.id();
+		if (id.equals("originrealms:golden_apple")) return "Golden Apple";
 		String translated;
 		if (id.startsWith("minecraft:")) {
 			String path = id.substring("minecraft:".length());

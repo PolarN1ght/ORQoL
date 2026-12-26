@@ -19,13 +19,20 @@ import net.minecraft.util.FormattedCharSequence;
 /** Server text for which splitting a line into words or colour runs changes its meaning. */
 public final class PackText {
 	private PackText() {}
-	// Only the copies in a rank menu are exempt. Never suppress "Player" or "Guide"
+	// Exempt only individual copies of a rank or custom title. Never suppress "Player" or "Guide"
 	// by value in a different tooltip, even if both are rendered in one frame.
 	private static final java.util.concurrent.ConcurrentMap<Object, Boolean> MENU_LABELS =
 		new com.google.common.collect.MapMaker().weakKeys().makeMap();
 
 	public static boolean menuLabel(Object value) {
 		return value != null && !MENU_LABELS.isEmpty() && MENU_LABELS.containsKey(value);
+	}
+
+	public static Component preserveLabel(Component source) {
+		Component label = source.copy();
+		MENU_LABELS.put(label, true);
+		MENU_LABELS.put(label.getVisualOrderText(), true);
+		return label;
 	}
 
 	private static final Pattern BUY = Pattern.compile(
@@ -415,17 +422,15 @@ public final class PackText {
 		List<Component> out = null;
 		for (int i = 0; i < lines.size(); i++) {
 			String raw = lines.get(i);
-			if (raw.isEmpty() || raw.length() > 320) continue;
-			String zh = null;
-			if (i == 0 && id.startsWith("minecraft:") && id.substring(10).equals(header.replace(' ', '_'))) {
+			if (raw.isEmpty() || raw.length() > 320 || menuLabel(input.get(i))) continue;
+			String zh = i == 0 && ItemNames.isLabel(first) && com.orqol.blocks.OrqolGate.isOriginRealms()
+				? ItemNames.title(id, first) : null;
+			if (zh == null && i == 0 && id.startsWith("minecraft:") && id.substring(10).equals(header.replace(' ', '_'))) {
 				zh = Lang.vanillaName(first);
 			}
 			if (ranks && !OriginalLabels.keep(raw) && OriginalLabels.keep("• " + raw)) {
 				if (out == null) out = new ArrayList<>(input);
-				Component label = input.get(i).copy();
-				MENU_LABELS.put(label, true);
-				MENU_LABELS.put(label.getVisualOrderText(), true);
-				out.set(i, label);
+				out.set(i, preserveLabel(input.get(i)));
 				continue;
 			}
 			if (zh == null) zh = switch (raw) {

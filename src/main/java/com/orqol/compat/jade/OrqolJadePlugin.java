@@ -1,5 +1,7 @@
 package com.orqol.compat.jade;
 
+import com.orqol.blocks.MiningMaterials;
+import com.orqol.blocks.OrqolGate;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Blocks;
@@ -25,6 +27,16 @@ public final class OrqolJadePlugin implements IWailaPlugin {
 		registration.registerEntityComponent(JadeEntityNameProvider.INSTANCE, Entity.class);
 		registration.registerEntityIcon(JadeEntityNameProvider.INSTANCE, Entity.class);
 		registration.markAsClientFeature(JadeEntityNameProvider.UID);
+		// Present the exact ore to all Jade providers (title, icon and harvest tool).
+		// Never replace the world state, a hidden target or another plugin's selection.
+		registration.addRayTraceCallback(999, (hit, accessor, original) -> {
+			if (accessor != original || !(accessor instanceof BlockAccessor block)
+					|| !block.getBlockState().is(Blocks.NOTE_BLOCK)) return accessor;
+			var ore = MiningMaterials.noteOre(block.getBlockState());
+			if (ore == null || !OrqolGate.isOriginRealms()
+					|| !IWailaConfig.get().plugin().get(JadeBlockNameProvider.UID)) return accessor;
+			return registration.blockAccessor().from(block).blockState(ore).build();
+		});
 		// CorePlugin.hideBlocks runs at -10000 and turns a hidden barrier into EmptyAccessor.
 		// Run later with the original BlockAccessor still available, and only recover barriers
 		// that have an actual custom/furniture item_display nearby.
@@ -33,7 +45,7 @@ public final class OrqolJadePlugin implements IWailaPlugin {
 	}
 
 	public static boolean entityHintsEnabled() {
-		return com.orqol.blocks.OrqolGate.isOriginRealms()
+		return OrqolGate.isOriginRealms()
 			&& IWailaConfig.get().plugin().get(JadeEntityNameProvider.UID);
 	}
 

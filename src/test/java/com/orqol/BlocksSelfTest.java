@@ -155,6 +155,27 @@ public final class BlocksSelfTest {
 			expectTrue("do not guess " + model, !models.containsKey(prefix + model));
 		}
 		var variants = new com.google.gson.JsonObject();
+		var oreVariants = com.google.gson.JsonParser.parseString("""
+			{
+			  "instrument=guitar,note=15,powered=false":{"model":"block/lapis_ore"},
+			  "powered=false,note=4,instrument=xylophone":[{"model":"minecraft:block/deepslate_lapis_ore"},{"model":"block/deepslate_lapis_ore","y":90}],
+			  "instrument=guitar,note=15,powered=true":{"model":"originrealms:block/misc_blocks/earth/loam/loam_gold_ore"},
+			  "instrument=banjo,note=10,powered=false":{"model":"originrealms:block/minerals/ruby/ruby_ore"},
+			  "instrument=harp,note=0,powered=false":{"model":"minecraft:block/note_block"},
+			  "instrument=harp,note=1,powered=false":[{"model":"block/lapis_ore"},{"model":"block/diamond_ore"}],
+			  "instrument=harp,note=2,powered=false":[{"model":"block/gold_ore"},{}],
+			  "instrument=harp,note=3,powered=false":{"model":"other:block/coal_ore"},
+			  "instrument=harp,note=4,powered=false":{"model":"minecraft:block/unknown_ore"},
+			  "note=15":{"model":"block/lapis_ore"}
+			}""").getAsJsonObject();
+		var ores = MiningMaterials.oreVariants(oreVariants, models);
+		expectTrue("only exact vanilla ore models", ores.size() == 2);
+		var lapis = Blocks.NOTE_BLOCK.defaultBlockState()
+			.setValue(net.minecraft.world.level.block.NoteBlock.INSTRUMENT, NoteBlockInstrument.GUITAR)
+			.setValue(net.minecraft.world.level.block.NoteBlock.NOTE, 15);
+		expectTrue("guitar A lapis", ores.get(lapis) == Blocks.LAPIS_ORE.defaultBlockState());
+		expectTrue("rotated deep lapis", ores.containsValue(Blocks.DEEPSLATE_LAPIS_ORE.defaultBlockState()));
+		expectTrue("no ore mapping without the pack", MiningMaterials.noteOre(lapis) == null);
 		String key = "instrument=banjo,note=3,powered=false";
 		var log = new com.google.gson.JsonObject();
 		log.addProperty("model", prefix + "wood/maple/maple_log");

@@ -2,6 +2,7 @@ package com.orqol.mixin;
 
 import com.orqol.render.gesture.GestureRenderHelper;
 import com.orqol.render.CullingBoxes;
+import com.orqol.render.PegasusTack;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.DisplayRenderer;
@@ -41,6 +42,7 @@ public abstract class ItemDisplayRendererMixin {
 		if (com.orqol.render.IrisProbe.shadersInUse()) {
 			com.orqol.render.FurnitureGlass.apply(entity, state.item);
 		}
+		PegasusTack.fit(entity, state, partialTicks);
 		// 正常游玩（Prof 关闭）时只做一次开关判断，避开每个展示物 6 次计时方法调用；
 		// /orqol prof 打开时仍保留完整分项计时。
 			CullingBoxes.update(entity, state);

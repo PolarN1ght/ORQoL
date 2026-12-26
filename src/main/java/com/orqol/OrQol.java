@@ -81,6 +81,7 @@ public class OrQol implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.lang.PlayerNames.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(LangHotkey::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CustomBlockItemPredictor::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.compat.projection.CoralCare::tick);
 		// 可选 Discord Rich Presence（需自备 Application ID；未配置时完全不连接）。
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.stash.DiscordRichPresence.tick());
 		// 提交清单（/streaks）：界面打开时把物品与数量抄下来，界面关掉后 HUD 继续显示。

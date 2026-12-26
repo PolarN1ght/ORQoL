@@ -714,6 +714,27 @@ public final class Lang {
 		return VANILLA_NAMES.get(key.toLowerCase(java.util.Locale.ROOT));
 	}
 
+	/** Only use OR senses of ambiguous literal controls in the server interface.
+	 * Registered item names are handled earlier, with their IDs, by ItemNames. */
+	public static String interfaceName(String text, com.linguafranca.Channel channel) {
+		String vanilla = vanillaName(text);
+		if (vanilla == null) return null;
+		boolean menu = channel == com.linguafranca.Channel.UI;
+		if (!menu && channel != com.linguafranca.Channel.ITEM_NAME
+				&& channel != com.linguafranca.Channel.ITEM_LORE && channel != com.linguafranca.Channel.TOOLTIP)
+			return vanilla;
+		boolean control = switch (text.toLowerCase(Locale.ROOT)) {
+			case "current", "afk", "limited", "sign", "bundle", "light", "bell" -> true;
+			case "armor", "speed", "glitter", "mannequin" -> menu;
+			default -> false;
+		};
+		if (control && com.orqol.blocks.OrqolGate.isOriginRealms()) {
+			String reviewed = lookupLooseCase(text);
+			if (reviewed != null) return reviewed;
+		}
+		return vanilla;
+	}
+
 	/** 供 LF 引擎接管时读取 OR+ 的完整词典（用户 + 自动组合 + 内置定稿）。 */
 	public static java.util.Map<String, String> snapshotDictionary() {
 		ensureLoaded();
@@ -777,6 +798,10 @@ public final class Lang {
 		return out;
 	}
 
+	// Component translation can be followed by a second pass over the rendered glyphs.
+	// Keep only complete, mixed-language outputs. A substring must never exempt a new line.
+	private static volatile Set<String> translatedLabels = Set.of();
+
 	private static void rebuildOrder() {
 		ORDERED.clear();
 		ORDERED.addAll(DICTIONARY.entrySet());
@@ -784,7 +809,16 @@ public final class Lang {
 		ORDERED.sort(Comparator.comparingInt((Map.Entry<String, String> e) -> e.getKey().length()).reversed());
 		LOWER.clear();
 		LOWER_TOOLTIP.clear();
+		Set<String> labels = new java.util.HashSet<>();
 		for (Map.Entry<String, String> entry : DICTIONARY.entrySet()) {
+			String value = entry.getValue();
+			if (value != null && containsAsciiLetter(value) && containsCjk(value)) {
+				String label = value.trim();
+				if (!DICTIONARY.containsKey(label)) {
+					labels.add(label);
+					labels.add(normaliseBrandTerms(label));
+				}
+			}
 			if (entry.getKey().length() < 8) {
 				continue;
 			}
@@ -796,6 +830,7 @@ public final class Lang {
 				LOWER.putIfAbsent(lower, entry.getValue());
 			}
 		}
+		translatedLabels = java.util.Collections.unmodifiableSet(labels);
 	}
 
 	/**
@@ -1122,7 +1157,7 @@ public final class Lang {
 	public static Component translate(Component input) {
 		if (input != null && (PackText.menuLabel(input) || OriginalLabels.keep(input.getString()))) return input;
 		Component out = translate0(input);
-		if (out == null || out == input) {
+		if (out == null || out == input || keepTranslationOrId(out.getString())) {
 			return out;
 		}
 		return scrubComponent(out);
@@ -1174,7 +1209,7 @@ public final class Lang {
 	private static Component translate0(Component input) {
 		if (input == null) return null;
 		String whole = input.getString();
-		if (isNamespaceId(whole)) {
+		if (keepTranslationOrId(whole)) {
 			return input;
 		}
 		// The 0R-Bit NPC's own name is an OR-Bit variant. Its avatar dialogue blocks are
@@ -2155,7 +2190,7 @@ public final class Lang {
 				hasLatin = true;
 			}
 		}
-		if (!hasCjk || !hasLatin) {
+		if (!hasCjk || !hasLatin || hasOrBitVariant(text) || keepTranslationOrId(text)) {
 			return text;
 		}
 		return LEFTOVER_EN.matcher(text).replaceAll(" ");
@@ -2227,6 +2262,9 @@ public final class Lang {
 		}
 		String compactQuery = compactChineseQuery(query);
 		try {
+			ensureLoaded();
+			String item = ItemNames.searchTerm(compactQuery);
+			if (item != null) return item;
 			String hit = bestEnglishForChinese(snapshotDictionary(), query, compactQuery);
 			if (hit != null) {
 				return hit;
@@ -2818,7 +2856,7 @@ public final class Lang {
 		// vanilla option label Left -> 左手.  Resolve the full stock line first.
 		String rawText = sequenceText(sequence);
 		String stockText = rawText.trim();
-		if (OriginalLabels.keep(stockText)) return sequence;
+		if (OriginalLabels.keep(stockText) || keepTranslationOrId(stockText)) return sequence;
 		if (isSongLine(stockText) || isSuppressedDrawn(stockText)) return sequence;
 		if (hasOrBitVariant(stockText) && !hasGlyphCode(stockText) && !hasIconGlyph(stockText)) {
 			String translated = translateTextPreservingOrBit(stockText);
@@ -3109,7 +3147,7 @@ public final class Lang {
 			for (int i = 0; i < runs.size(); i++) {
 				String text = runs.get(i).toString();
 				String trimmed = text.trim();
-				if (!trimmed.isEmpty() && SEQ_LEFTOVER.matcher(trimmed).matches()) {
+				if (!trimmed.isEmpty() && !trimmed.equals("OR") && SEQ_LEFTOVER.matcher(trimmed).matches()) {
 					changed = true;
 					continue;
 				}
@@ -5088,6 +5126,24 @@ public final class Lang {
 	private static final java.util.regex.Pattern NAMESPACE_ID =
 		java.util.regex.Pattern.compile("(?i)^[a-z0-9_.-]+:[a-z0-9_./-]+$");
 
+	private static final java.util.regex.Pattern ADVANCED_ID =
+		java.util.regex.Pattern.compile("(?:minecraft|originrealms):[a-z0-9_./-]+$");
+
+	public static boolean keepTranslationOrId(String text) {
+		if (text == null || text.isEmpty()) return false;
+		if (isNamespaceId(text)) return true;
+		String label = text.trim();
+		if (translatedLabels.contains(label)) return true;
+		if (label.length() > 2 && label.charAt(0) >= '\ua470' && label.charAt(0) <= '\ua47f'
+				&& label.charAt(1) == ' ' && translatedLabels.contains(label.substring(2))) return true;
+		// Some tooltip paths join the localized title and ID, with or without a space.
+		if (label.indexOf(':') < 0 || !containsCjk(label)) return false;
+		var id = ADVANCED_ID.matcher(label);
+		if (!id.find() || id.start() == 0) return false;
+		char previous = label.charAt(id.start() - 1);
+		return previous == '：' || Character.isWhitespace(previous) || (previous >= '\u3400' && previous <= '\u9fff');
+	}
+
 	/** 命名空间 ID（minecraft:paper）是技术标识，任何通道都不翻译。 */
 	public static boolean isNamespaceId(String text) {
 		if (text == null || text.indexOf(':') <= 0) return false;
@@ -5186,7 +5242,7 @@ public final class Lang {
 	}
 
 	public static String translateDrawnString(String text) {
-		if (OriginalLabels.keep(text)) return text;
+		if (OriginalLabels.keep(text) || keepTranslationOrId(text)) return text;
 		String lfText = com.orqol.lingua.LinguaPort.translateString(text);
 		if (lfText != null) {
 			return lfText;
@@ -8657,7 +8713,7 @@ public final class Lang {
 		if (text == null || text.isEmpty() || DICTIONARY.isEmpty()) {
 			return text;
 		}
-		if (isNamespaceId(text)) {
+		if (keepTranslationOrId(text)) {
 			return text;
 		}
 		if (hasOrBitVariant(text)) {
@@ -8794,6 +8850,7 @@ public final class Lang {
 	public static void useDictionary(Map<String, String> entries) {
 		DICTIONARY.clear();
 		DICTIONARY.putAll(entries);
+		if (VANILLA_NAMES.isEmpty()) loadVanillaNames();
 		rebuildCaseIndex();
 		// 自测也要拿到"只在 tooltip 里翻"的键表，否则这组断言测不到真实行为。
 		TOOLTIP_ONLY.clear();

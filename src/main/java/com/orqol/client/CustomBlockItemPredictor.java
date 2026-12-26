@@ -277,7 +277,7 @@ public final class CustomBlockItemPredictor {
 	 * Whether the held stack behaves like a placeable block item. Origin Realms block items are fake
 	 * stackable sticks; a damageable or tool carrying stack is a tool, so it cannot place anything.
 	 */
-	static boolean isPlaceableProxy(ItemStack stack) {
+	public static boolean isPlaceableProxy(ItemStack stack) {
 		return (stack.is(net.minecraft.world.item.Items.STICK) || stack.is(net.minecraft.world.item.Items.PAPER)
 				|| stack.is(net.minecraft.world.item.Items.FIREWORK_STAR))
 			&& !stack.isDamageableItem()

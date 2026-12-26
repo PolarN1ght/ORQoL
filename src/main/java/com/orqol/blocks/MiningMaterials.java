@@ -1,5 +1,6 @@
 package com.orqol.blocks;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.orqol.OrQol;
 import com.orqol.compat.jade.JadeBlockNames;
@@ -18,12 +19,30 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Match the active pack at reload time. No changes to carrier tags, placement or server states. */
 public final class MiningMaterials {
 	private static final String CATALOG = "/assets/orqol/mining_materials.tsv";
-	private static volatile Map<BlockState, BlockState> states = Map.of();
+	private record Index(Map<BlockState, BlockState> references, Map<BlockState, BlockState> ores) {}
+	private static volatile Index index = new Index(Map.of(), Map.of());
 
 	private MiningMaterials() {}
 
 	public static BlockState reference(BlockState state) {
-		return states.get(state);
+		return index.references().get(state);
+	}
+
+	/** Only note states whose actual model is a vanilla ore, not custom blocks
+	 * that merely use the same mining hardness (e.g. ruby and diamond). */
+	public static BlockState noteOre(BlockState state) {
+		return index.ores().get(state);
+	}
+
+	public static Map<BlockState, BlockState> oreVariants(JsonObject variants,
+			Map<String, BlockState> catalog) {
+		Map<String, BlockState> ores = new HashMap<>();
+		catalog.forEach((model, reference) -> {
+			var key = BuiltInRegistries.BLOCK.getKey(reference.getBlock());
+			if (model.endsWith("_ore") && model.equals("minecraft:block/" + key.getPath())
+					&& key.getNamespace().equals("minecraft")) ores.put(model, reference);
+		});
+		return JadeBlockNames.miningVariants(Blocks.NOTE_BLOCK, variants, ores);
 	}
 
 	public static Map<String, BlockState> readCatalog() {
@@ -50,6 +69,7 @@ public final class MiningMaterials {
 	public static void reload(ResourceManager manager) {
 		Map<String, BlockState> models = readCatalog();
 		Map<BlockState, BlockState> next = new HashMap<>();
+		Map<BlockState, BlockState> ores = Map.of();
 		for (String path : List.of("note_block", "petrified_oak_slab", "sculk_sensor",
 				"waxed_cut_copper_stairs", "waxed_cut_copper_slab",
 				"waxed_exposed_cut_copper_stairs", "waxed_exposed_cut_copper_slab",
@@ -62,13 +82,15 @@ public final class MiningMaterials {
 				if (file.isEmpty()) continue;
 				try (var reader = file.get().openAsReader()) {
 					var variants = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("variants");
-					if (variants != null) next.putAll(JadeBlockNames.miningVariants(carrier, variants, models));
+					if (variants == null) continue;
+					next.putAll(JadeBlockNames.miningVariants(carrier, variants, models));
+					if (carrier == Blocks.NOTE_BLOCK) ores = oreVariants(variants, models);
 				}
 			} catch (Exception ex) {
 				OrQol.LOGGER.warn("[ORQoL] cannot read mining variants for {}", path, ex);
 			}
 		}
-		states = Map.copyOf(next);
-		OrQol.LOGGER.info("[ORQoL] mining materials: {} models, {} matched states", models.size(), next.size());
+		index = new Index(Map.copyOf(next), Map.copyOf(ores));
+		OrQol.LOGGER.info("[ORQoL] mining materials: {} models, {} matched states, {} ore notes", models.size(), next.size(), ores.size());
 	}
 }

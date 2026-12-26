@@ -42,7 +42,10 @@ public final class CustomBlockRules {
 	}
 
 	public static Family family(BlockState state) {
-		return state.is(Blocks.NOTE_BLOCK) ? family(JadeBlockNames.noteModel(state)) : Family.VANILLA;
+		if (!state.is(Blocks.NOTE_BLOCK)) return Family.VANILLA;
+		String model = JadeBlockNames.noteModel(state);
+		if (model == null && MiningMaterials.noteOre(state) != null) return Family.STONE;
+		return family(model);
 	}
 
 	/** Require a counterpart in the active pack. A special log model alone is not evidence. */

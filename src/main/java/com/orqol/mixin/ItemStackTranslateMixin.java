@@ -4,6 +4,7 @@ import com.linguafranca.Channel;
 import com.linguafranca.TextTranslator;
 import com.orqol.lang.EnchantLevelTooltip;
 import com.orqol.lang.Lang;
+import com.orqol.lang.ItemNames;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
@@ -37,6 +38,11 @@ public abstract class ItemStackTranslateMixin {
 			return;
 		}
 		String rawName = original.getString();
+		Component byId = ItemNames.hover((ItemStack) (Object) this, original, rawName);
+		if (byId != null) {
+			if (byId != original) cir.setReturnValue(byId);
+			return;
+		}
 		if (Lang.isFinishTokenName(rawName)) {
 			String canonical = Lang.canonicalFinishTokenName(rawName);
 			if (canonical != null) {
@@ -277,9 +283,13 @@ public abstract class ItemStackTranslateMixin {
 		if (Lang.translationOn() && !TextTranslator.autoTranslationSuppressed()) {
 			id = com.orqol.client.CustomBlockItemPredictor.polymerId(stack);
 			if (id == null) id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+			if (stack.has(DataComponents.CUSTOM_NAME) && ItemNames.isLabel(lines.getFirst().getString())) {
+				lines = new java.util.ArrayList<>(lines);
+				lines.set(0, com.orqol.lang.PackText.preserveLabel(lines.getFirst()));
+			}
 			rewritten = com.orqol.lang.PackText.contextual(lines, id);
 		}
 		rewritten = EnchantLevelTooltip.add(stack, id, rewritten);
-		if (rewritten != lines) cir.setReturnValue(rewritten);
+		if (rewritten != cir.getReturnValue()) cir.setReturnValue(rewritten);
 	}
 }

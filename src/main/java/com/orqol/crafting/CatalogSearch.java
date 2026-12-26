@@ -59,6 +59,10 @@ public final class CatalogSearch {
 		terms.put("暗影", "Shadow");
 		terms.put("金斧头", "Golden Axe");
 		terms.put("闪烁", "Glistering");
+		String apple = names.getOrDefault("item.minecraft.golden_apple", "Glistering Apple");
+		String enchanted = names.getOrDefault("item.minecraft.enchanted_golden_apple", "Enchanted Glistering Apple");
+		for (String alias : List.of("金苹果", "闪烁苹果")) terms.put(alias, apple);
+		for (String alias : List.of("附魔金苹果", "附魔闪烁苹果")) terms.put(alias, enchanted);
 		terms.put("起源金苹果", "Golden Apple");
 		return Collections.unmodifiableMap(terms);
 	}
