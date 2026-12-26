@@ -5,24 +5,25 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.orqol.OrQol;
 import com.orqol.blocks.CustomBlockRules;
-import com.orqol.blocks.OrqolBlockRegistry;
-import com.orqol.blocks.OrqolGate;
 import com.orqol.config.OrqolConfig;
+import com.orqol.compat.jade.JadeBlockNames;
 import com.orqol.hud.RocketBootsData;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.BlockHitResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +34,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Iterator;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -44,8 +46,9 @@ import java.util.Map;
  * knows which note block state that item places, so without help the block shows up a full round trip
  * after the click, and the player first sees a plain note block before the custom look arrives.
  *
- * <p>So the mapping is learned: after each right-click with such an item, the next custom note block
- * state that the server places nearby is recorded as "this polymer id looks like this state" in
+ * <p>Unambiguous building models can be resolved from the active pack on the first click.
+ * The other mappings are learned: after each right-click with such an item, the next custom note block
+ * state that the server places at that exact position is recorded as "this polymer id looks like this state" in
  * {@code config/orqol-blockstates.json}. From the second placement on the block is put on the client
  * immediately with the learned state, and the server's own block update simply confirms it. A guess
  * that never gets confirmed is removed after a few seconds, so a refusal cannot leave a ghost block.
@@ -68,6 +71,7 @@ public final class CustomBlockItemPredictor {
 	/** One learned note block state, stored as plain values so the file stays readable. */
 	public record NoteState(String instrument, int note, boolean powered) {
 		public BlockState toState() {
+			if (instrument == null) return null;
 			try {
 				return Blocks.NOTE_BLOCK.defaultBlockState()
 					.setValue(NoteBlock.INSTRUMENT, NoteBlockInstrument.valueOf(instrument))
@@ -84,16 +88,17 @@ public final class CustomBlockItemPredictor {
 		}
 	}
 
-	private record Candidate(String itemKey, BlockPos target, double x, double z, long until) {
+	private record Candidate(String itemKey, long until) {
 	}
 
-	private record Guess(BlockState state, BlockState old, long until) {
+	private record Guess(BlockState state, BlockState old, long until, int sequence) {
 	}
 
 	private static final Map<String, NoteState> LEARNED = new LinkedHashMap<>();
 	private static final Map<BlockPos, Candidate> CANDIDATES = new HashMap<>();
 	private static final Map<BlockPos, Guess> GUESSES = new HashMap<>();
 	private static boolean loaded;
+	private static ClientLevel activeLevel;
 
 	private CustomBlockItemPredictor() {
 	}
@@ -102,141 +107,140 @@ public final class CustomBlockItemPredictor {
 		load();
 	}
 
-	/** Called right after a right-click interaction was sent; records what to learn and previews. */
-	public static void onUseItem(Minecraft minecraft, InteractionHand hand, BlockHitResult hit,
-			InteractionResult result) {
-		if (!OrqolConfig.get().customBlockPredict || !OrqolGate.isOriginRealms()) {
-			return;
-		}
-		// Something already handled this click locally - a chest, a workbench, an Origin Realms
-		// workstation, a sign, a note block that plays a note. Nothing will be placed on the server,
-		// and predicting a placement there is exactly the ghost block that appeared next to those
-		// menus. A genuine custom-block placement leaves the click unanswered on the client (the item
-		// is a Polymer stick), so it arrives here as PASS.
-		if (!CustomBlockRules.resultAllowsPlacement(result)) {
-			return;
-		}
-		ClientLevel level = minecraft.level;
-		if (level == null || minecraft.player == null) {
-			return;
-		}
-		// Only the main hand places custom blocks on the server. Vanilla also falls back to the off
-		// hand when the main hand does nothing, which would make us preview a block the server never
-		// places (visible as a ghost block while right-clicking with an empty main hand).
-		if (hand != InteractionHand.MAIN_HAND) {
-			return;
-		}
-		ItemStack stack = minecraft.player.getMainHandItem();
-		String itemKey = polymerId(stack);
-		if (itemKey == null || looksLikeTool(itemKey) || !isPlaceableProxy(stack)) {
-			// Tools, weapons and armour are Polymer items too: right-clicking with one places nothing,
-			// so previewing a block for them would show a ghost until the server corrects it.
-			return;
-		}
-		BlockPos clicked = hit.getBlockPos();
-		BlockState clickedState = level.getBlockState(clicked);
-		// A click that opens a menu or uses a workstation places nothing; predicting there left a ghost
-		// block next to the menu until it timed out, and it also taught the wrong state.
-		boolean noteBlock = clickedState.getBlock() instanceof NoteBlock;
-		java.util.Optional<OrqolBlockRegistry.CustomBlock> clickedCustom =
-			noteBlock ? OrqolBlockRegistry.find(clickedState) : java.util.Optional.empty();
-		if (!CustomBlockRules.canPredictPlacement(clickedState.hasBlockEntity(), noteBlock,
-				clickedCustom.isPresent(),
-				clickedCustom.map(OrqolBlockRegistry.CustomBlock::intractable).orElse(false),
-				noteBlock && CustomBlockRules.isVanillaDefaultState(clickedState))) {
-			return;
-		}
-		BlockPos target = clickedState.isAir()
-			? clicked
-			: clicked.relative(hit.getDirection());
-		long now = System.currentTimeMillis();
-		if (!level.getBlockState(target).canBeReplaced()) {
-			return;
-		}
-		// The candidate has to be recorded even for an item whose state is still unknown: the
-		// server's own block update at this exact position is what teaches us the state in the first
-		// place. Registering it only for items that were already in the table is why self-learning
-		// never worked - the table could only ever be corrected, never grown, so a block nobody had
-		// recorded (a dried silt, say) stayed without an instant preview forever.
-		CANDIDATES.put(target.immutable(),
-			new Candidate(itemKey, target.immutable(), minecraft.player.getX(), minecraft.player.getZ(),
-				now + LEARN_WINDOW_MS));
-
-		NoteState known = LEARNED.get(itemKey);
-		if (known == null) {
-			// Nothing to preview yet; the update that follows will record the state.
-			return;
-		}
-		BlockState state = known.toState();
-		if (state == null) {
-			return;
-		}
-		BlockState current = level.getBlockState(target);
-		if (!state.getCollisionShape(level, target).isEmpty()
-			&& minecraft.player.getBoundingBox().intersects(new AABB(target))) {
-			// Vanilla refuses to place a block inside the player; previewing it made the player collide
-			// with an invisible-to-the-server block (it looked like sinking for a moment).
-			return;
-		}
-		GUESSES.put(target.immutable(), new Guess(state, current, now + GUESS_TTL_MS));
-		level.setBlock(target, state, 3);
+	/** Old saved files may contain tools or obsolete mappings. Never use them to simulate sneak. */
+	public static BlockState knownState(ItemStack stack, String id) {
+		if (id == null || !id.startsWith("originrealms:") || looksLikeTool(id) || !isPlaceableProxy(stack)) return null;
+		BlockState indexed = indexedState(stack, id, Direction.UP);
+		return indexed != null ? indexed : learnedState(id);
 	}
 
-	/** Called for every single block update the server sends. */
-	public static void onServerBlockUpdate(BlockPos pos, BlockState incoming) {
+	private static BlockState indexedState(ItemStack stack, String id, Direction face) {
+		return OrqolConfig.get().safeMode ? null : JadeBlockNames.placementState(stack, id, face);
+	}
+
+	private static BlockState learnedState(String id) {
+		NoteState note = LEARNED.get(id);
+		if (note == null) return null;
+		BlockState state = note.toState();
+		return state != null && CustomBlockRules.family(state) != CustomBlockRules.Family.VANILLA ? state : null;
+	}
+
+	private static void switchLevel(ClientLevel level) {
+		if (activeLevel == level) return;
+		GUESSES.clear();
+		CANDIDATES.clear();
+		activeLevel = level;
+	}
+
+	/** Returns true only for a known proxy at a legal position. Unknown items can learn without
+	 * claiming the click, changing input or predicting anything. */
+	public static boolean onUseItem(Minecraft client, InteractionHand hand, BlockHitResult hit, InteractionResult result) {
+		return onUseItem(client, hand, hit, result, -1);
+	}
+
+	/** A nonnegative sequence runs inside vanilla's use-on prediction. Return true
+	 * there only if this click actually established a new local support. */
+	public static boolean onUseItem(Minecraft client, InteractionHand hand, BlockHitResult hit, InteractionResult result,
+			int sequence) {
+		if (!CustomBlockRules.resultAllowsPlacement(result) || client.level == null || client.player == null
+				|| !client.player.mayBuild() || client.player.isSpectator()) return false;
+		ClientLevel level = client.level;
+		switchLevel(level);
+		ItemStack stack = client.player.getItemInHand(hand);
+		String id = polymerId(stack);
+		if (id == null || !id.startsWith("originrealms:") || looksLikeTool(id) || !isPlaceableProxy(stack)
+				|| client.player.getCooldowns().isOnCooldown(stack)) return false;
+		BlockState clicked = level.getBlockState(hit.getBlockPos());
+		if (clicked.hasBlockEntity() || clicked.is(Blocks.NOTE_BLOCK) && !CustomBlockRules.buildingSurface(clicked)) return false;
+		BlockPlaceContext context = new BlockPlaceContext(client.player, hand, stack, hit);
+		BlockPos target = context.getClickedPos().immutable();
+		if (!level.getWorldBorder().isWithinBounds(target) || level.isOutsideBuildHeight(target) || !context.canPlace()
+				|| !client.player.mayUseItemAt(target, hit.getDirection(), stack)) return false;
+		BlockState indexed = indexedState(stack, id, hit.getDirection());
+		BlockState state = indexed != null ? indexed : learnedState(id);
+		if (sequence >= 0 && (state == null || !target.equals(hit.getBlockPos().relative(hit.getDirection()))
+				|| !level.getBlockState(target).isAir() || indexed == null && !CustomBlockRules.buildingSurface(state))) return false;
+		if (state != null && !level.isUnobstructed(state, target, CollisionContext.placementContext(client.player))) return false;
+		if (!OrqolConfig.get().customBlockPredict) return state != null;
+		long now = System.currentTimeMillis();
+		// A horizontal log must never become the permanent appearance of every log.
+		if (indexed == null) CANDIDATES.put(target, new Candidate(id, now + LEARN_WINDOW_MS));
+		else CANDIDATES.remove(target);
+		if (state == null) return false;
+		if (OrqolConfig.get().customBlockInstantPlace) {
+			BlockState old = level.getBlockState(target);
+			if (level.setBlock(target, state, 3)) {
+				GUESSES.put(target, new Guess(state, old, now + GUESS_TTL_MS, sequence));
+				if (BreakFlickerFilter.isWatching()) LOGGER.info("[ORQoL] place preview {} hand={} item={} sequence={} feet={} crouch={} face={}",
+					target, hand, id, sequence, client.player.getBoundingBox().minY,
+					client.player.isSecondaryUseActive(), hit.getDirection());
+			} else if (sequence >= 0) return false;
+		}
+		return true;
+	}
+
+	public static boolean previewAt(Level level, BlockPos target) {
+		return activeLevel == level && GUESSES.containsKey(target);
+	}
+
+	public static boolean pending() {
+		return !CANDIDATES.isEmpty() || !GUESSES.isEmpty();
+	}
+
+	/** An earlier use of the other hand can send AIR for this same cell.
+	 * Vanilla retains the latest update until the support's own acknowledgement.
+	 * Do not teach the item table from an intermediate packet. */
+	public static void onServerBlockUpdate(ClientLevel level, BlockPos pos, BlockState incoming) {
+		switchLevel(level);
 		Guess guess = GUESSES.get(pos);
-		if (guess != null && !incoming.isAir()) {
-			GUESSES.remove(pos);
+		if (guess != null && BreakFlickerFilter.isWatching()) {
+			LOGGER.info("[ORQoL] place response {} sequence={} incoming={} visible={}", pos, guess.sequence(), incoming,
+				level.getBlockState(pos));
 		}
-		if (!(incoming.getBlock() instanceof NoteBlock)) {
-			return;
+		if (guess == null || guess.sequence() < 0) settle(pos, incoming);
+	}
+
+	public static void onSupportSync(ClientLevel level, BlockPos pos, BlockState verified) {
+		if (activeLevel != level || GUESSES.isEmpty()) return;
+		Guess guess = GUESSES.get(pos);
+		if (guess == null || guess.sequence() < 0) return;
+		if (BreakFlickerFilter.isWatching()) LOGGER.info("[ORQoL] place sync {} sequence={} final={}", pos, guess.sequence(), verified);
+		settle(pos, verified);
+	}
+
+	private static void settle(BlockPos pos, BlockState incoming) {
+		Guess guess = GUESSES.remove(pos);
+		Candidate candidate = CANDIDATES.remove(pos);
+		if (candidate == null || System.currentTimeMillis() > candidate.until()
+				|| !CustomBlockRules.enabled() || CustomBlockRules.family(incoming) == CustomBlockRules.Family.VANILLA) return;
+		// A correction to a different material must not replace a working mapping.
+		if (guess != null && guess.sequence() >= 0 && guess.state() != incoming) {
+			String model = JadeBlockNames.noteModel(incoming);
+			if (model == null) return;
+			String item = "originrealms:" + model.substring(model.lastIndexOf('/') + 1);
+			if (!item.equals(candidate.itemKey()) && !item.equals(candidate.itemKey() + "_1")) return;
 		}
-		long now = System.currentTimeMillis();
-		Iterator<Map.Entry<BlockPos, Candidate>> iterator = CANDIDATES.entrySet().iterator();
-		while (iterator.hasNext()) {
-			Map.Entry<BlockPos, Candidate> entry = iterator.next();
-			Candidate candidate = entry.getValue();
-			if (now > candidate.until()) {
-				iterator.remove();
-				continue;
-			}
-			if (!entry.getKey().equals(pos)) {
-				// Only the exact position that was clicked counts. Learning from any block update in the
-				// area is how tools and armour ended up with "this item places a maple log" entries,
-				// which then flashed a ghost block on every right-click.
-				continue;
-			}
-			NoteState state = NoteState.of(incoming);
-			NoteState previous = LEARNED.put(candidate.itemKey(), state);
-			iterator.remove();
-			if (!state.equals(previous)) {
-				LOGGER.info("[ORQoL] learned {} -> instrument={} note={} powered={}", candidate.itemKey(),
-					state.instrument(), state.note(), state.powered());
-				save();
-			}
+		NoteState state = NoteState.of(incoming);
+		if (!state.equals(LEARNED.put(candidate.itemKey(), state))) {
+			LOGGER.info("[ORQoL] learned {} -> {}", candidate.itemKey(), state);
+			save();
 		}
 	}
 
-	public static void tick(Minecraft minecraft) {
+	public static void tick(Minecraft client) {
+		switchLevel(client.level);
+		if (!pending() || activeLevel == null) return;
 		long now = System.currentTimeMillis();
-		CANDIDATES.values().removeIf(candidate -> now > candidate.until());
-		if (GUESSES.isEmpty()) {
-			return;
-		}
+		boolean enabled = CustomBlockRules.enabled() && OrqolConfig.get().customBlockPredict;
+		CANDIDATES.values().removeIf(candidate -> !enabled || now > candidate.until());
 		Iterator<Map.Entry<BlockPos, Guess>> iterator = GUESSES.entrySet().iterator();
 		while (iterator.hasNext()) {
-			Map.Entry<BlockPos, Guess> entry = iterator.next();
+			var entry = iterator.next();
 			Guess guess = entry.getValue();
-			if (minecraft.level == null) {
+			if (!activeLevel.hasChunkAt(entry.getKey()) || activeLevel.getBlockState(entry.getKey()) != guess.state()) {
 				iterator.remove();
-				continue;
-			}
-			if (!minecraft.level.getBlockState(entry.getKey()).equals(guess.state())) {
-				iterator.remove();
-				continue;
-			}
-			if (now > guess.until()) {
-				minecraft.level.setBlock(entry.getKey(), guess.old(), 3);
+			} else if (!enabled || !OrqolConfig.get().customBlockInstantPlace || now > guess.until()) {
+				activeLevel.setBlock(entry.getKey(), guess.old(), 3);
 				iterator.remove();
 			}
 		}
@@ -260,6 +264,7 @@ public final class CustomBlockItemPredictor {
 		if (id == null) {
 			return false;
 		}
+		if ("originrealms:chisel".equals(id)) return true;
 		for (String suffix : TOOL_SUFFIXES) {
 			if (id.endsWith(suffix)) {
 				return true;
@@ -272,8 +277,10 @@ public final class CustomBlockItemPredictor {
 	 * Whether the held stack behaves like a placeable block item. Origin Realms block items are fake
 	 * stackable sticks; a damageable or tool carrying stack is a tool, so it cannot place anything.
 	 */
-	private static boolean isPlaceableProxy(ItemStack stack) {
-		return !stack.isDamageableItem()
+	static boolean isPlaceableProxy(ItemStack stack) {
+		return (stack.is(net.minecraft.world.item.Items.STICK) || stack.is(net.minecraft.world.item.Items.PAPER)
+				|| stack.is(net.minecraft.world.item.Items.FIREWORK_STAR))
+			&& !stack.isDamageableItem()
 			&& !stack.hasNonDefault(DataComponents.TOOL)
 			&& !stack.hasNonDefault(DataComponents.MAX_DAMAGE)
 			&& stack.getMaxStackSize() > 1;

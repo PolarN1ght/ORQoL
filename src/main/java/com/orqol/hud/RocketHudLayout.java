@@ -36,6 +36,24 @@ public final class RocketHudLayout {
 	public record Slot(int x, int y, State state) {
 	}
 
+	// 26.3 action bar baseline is height - 65. gravity_flight.png in minecraft:hud
+	// has two 9px variants with ascents 4 and -6, both anchored to the left of the hearts.
+	public enum GravityRow {
+		NONE(0), UPPER(69), LOWER(59);
+
+		private final int fromBottom;
+
+		GravityRow(int fromBottom) {
+			this.fromBottom = fromBottom;
+		}
+	}
+
+	public static List<Slot> compute(int fuelTotal, double fuelRemaining, int guiWidth, int guiHeight,
+			int healthRows, int healthRowHeight, boolean hasArmour, int rowOffset, int xOffset) {
+		return compute(fuelTotal, fuelRemaining, guiWidth, guiHeight, healthRows, healthRowHeight,
+			hasArmour, rowOffset, xOffset, GravityRow.NONE);
+	}
+
 	/**
 	 * @param fuelTotal       maximum number of rocket charges encoded by the item
 	 * @param fuelRemaining   charges remaining (already divided by the per-charge fuel cost)
@@ -46,9 +64,10 @@ public final class RocketHudLayout {
 	 * @param hasArmour       whether an armour row is displayed above the hearts
 	 * @param rowOffset       extra vertical shift in 10px steps (positive = further up)
 	 * @param xOffset         extra horizontal shift in pixels
+	 * @param gravity         visible Gravitite flight bar in the server action bar
 	 */
 	public static List<Slot> compute(int fuelTotal, double fuelRemaining, int guiWidth, int guiHeight,
-			int healthRows, int healthRowHeight, boolean hasArmour, int rowOffset, int xOffset) {
+			int healthRows, int healthRowHeight, boolean hasArmour, int rowOffset, int xOffset, GravityRow gravity) {
 		if (fuelTotal <= 0) {
 			return List.of();
 		}
@@ -59,22 +78,21 @@ public final class RocketHudLayout {
 		}
 		int y = heartsTop - ICON_SIZE - GAP - rowOffset * 10;
 		int x = guiWidth / 2 + BAR_LEFT + xOffset;
+		int gravityTop = guiHeight - gravity.fromBottom;
+		int barWidth = (MAX_ICONS - 1) * ICON_SPACING + ICON_SIZE;
+		if (gravity != GravityRow.NONE && Math.abs(xOffset) < barWidth
+				&& Math.abs(y - gravityTop) < ICON_SIZE + GAP) {
+			y = gravityTop - ICON_SIZE - GAP;
+		}
 
-		double fuelPercent = 100.0 / fuelTotal * fuelRemaining;
-		double totalRockets = Math.max(0.0, fuelPercent / 10.0);
-		int full = (int) Math.floor(totalRockets);
-		boolean half = totalRockets - Math.floor(totalRockets) > 0.0;
+		// Like half-hearts, keep a non-zero remainder visible until the last half is spent.
+		int halves = (int) Math.ceil(Math.clamp(fuelRemaining, 0.0, fuelTotal) * (2 * MAX_ICONS) / fuelTotal);
 
 		List<Slot> slots = new ArrayList<>(MAX_ICONS);
-		int index = 0;
-		for (int i = 0; i < Math.min(full, MAX_ICONS); i++) {
-			slots.add(new Slot(x + ICON_SPACING * index++, y, State.FULL));
-		}
-		if (half && index < MAX_ICONS) {
-			slots.add(new Slot(x + ICON_SPACING * index++, y, State.HALF));
-		}
-		while (index < MAX_ICONS) {
-			slots.add(new Slot(x + ICON_SPACING * index++, y, State.EMPTY));
+		for (int i = 0; i < MAX_ICONS; i++) {
+			int remaining = halves - 2 * i;
+			State state = remaining >= 2 ? State.FULL : remaining == 1 ? State.HALF : State.EMPTY;
+			slots.add(new Slot(x + ICON_SPACING * i, y, state));
 		}
 		return slots;
 	}

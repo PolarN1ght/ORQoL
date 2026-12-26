@@ -4,6 +4,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.orqol.OrQol;
+import com.orqol.blocks.MiningMaterials;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.ItemStack;
 import java.io.Reader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -15,16 +18,24 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.CaveVinesBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.TripWireBlock;
+import net.minecraft.world.level.block.TwistingVinesBlock;
+import net.minecraft.world.level.block.WeepingVinesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 /**
  * Client-side names for Origin Realms blocks whose real identity is hidden inside a vanilla
- * note block, tripwire or twisting vines state.
+ * block state (note blocks, tripwire, vines and foliage).
  *
  * <p>The server resource pack maps each such state to a custom model, and the model catalogue in
  * this jar maps a curated subset of those model ids to a Chinese display name. Both halves are
@@ -32,6 +43,10 @@ import net.minecraft.world.level.block.state.properties.Property;
  * models, while a wrong/missing catalogue entry only makes us fall back to Jade's vanilla name.
  */
 public final class JadeBlockNames {
+	// Share the carrier classes with Jade registration, including subclasses of LeavesBlock.
+	static final List<Class<? extends Block>> CARRIERS = List.of(NoteBlock.class, TripWireBlock.class,
+		TwistingVinesBlock.class, LeavesBlock.class, CaveVinesBlock.class, WeepingVinesBlock.class, CampfireBlock.class);
+	private static final Map<Identifier, Block> STATE_FILES = stateFiles();
 	private static final String CATALOG_RESOURCE = "/assets/orqol/jade_block_names.json";
 	private static volatile Map<String, String> catalog = Map.of();
 	record Index(Map<BlockState, String> names, Set<BlockState> upperPlants) {
@@ -42,6 +57,61 @@ public final class JadeBlockNames {
 	}
 	private static volatile Index index = new Index(Map.of(), Set.of());
 	private static volatile boolean catalogLoaded;
+	// This class loads even without Jade. Behaviour must never depend on a translated name.
+	private record Notes(Map<BlockState, String> models, Set<String> paths, Set<String> items,
+			NotePlacementIndex placements) {}
+	private static volatile Notes notesIndex = new Notes(Map.of(), Set.of(), Set.of(), NotePlacementIndex.EMPTY);
+
+	public static String noteModel(BlockState state) {
+		return notesIndex.models().get(state);
+	}
+
+	public static boolean hasNoteModel(String model) {
+		return notesIndex.paths().contains(model);
+	}
+
+	/** Exact item/model names are enough for choosing a hand, never for predicting orientation. */
+	public static boolean hasNoteItem(String id) {
+		return notesIndex.items().contains(id);
+	}
+
+	public static BlockState placementState(ItemStack stack, String id, Direction face) {
+		return notesIndex.placements().resolve(stack, id, face);
+	}
+
+	public static int placementCount() {
+		return notesIndex.placements().size();
+	}
+
+	static Map<BlockState, String> parseNoteModels(JsonObject variants) {
+		return parseNoteModels(variants, new HashMap<>());
+	}
+
+	private static Map<BlockState, String> parseNoteModels(JsonObject variants, Map<BlockState, Direction> faces) {
+		Map<BlockState, String> result = new HashMap<>();
+		for (var entry : variants.entrySet()) {
+			var props = variantProperties(entry.getKey());
+			if (props == null || props.size() != 3) continue;
+			BlockState state = Blocks.NOTE_BLOCK.defaultBlockState();
+			for (var prop : props.entrySet()) {
+				var property = Blocks.NOTE_BLOCK.getStateDefinition().getProperty(prop.getKey());
+				state = property == null ? null : withValue(state, property, prop.getValue());
+				if (state == null) break;
+			}
+			if (state == null) continue;
+			List<String> models = modelsOf(entry.getValue());
+			if (models.isEmpty() || models.stream().anyMatch(m -> !m.startsWith("originrealms:block/")
+					&& !m.startsWith("custom/") && !m.startsWith("minecraft:custom/"))) continue;
+			String model = models.getFirst();
+			// Random rotations and mirrored variants must agree on the behavioural family.
+			var family = com.orqol.blocks.CustomBlockRules.family(model);
+			if (models.stream().allMatch(m -> com.orqol.blocks.CustomBlockRules.family(m) == family)) {
+				faces.put(state, NotePlacementIndex.facing(entry.getValue()));
+				result.put(state, model);
+			}
+		}
+		return Map.copyOf(result);
+	}
 
 	private JadeBlockNames() {
 	}
@@ -75,16 +145,19 @@ public final class JadeBlockNames {
 		Set<BlockState> upper = new HashSet<>();
 		Map<String, Boolean> geometry = new HashMap<>();
 		int files = 0;
-		for (String path : List.of("blockstates/note_block.json", "blockstates/tripwire.json",
-				"blockstates/twisting_vines.json")) {
-			Identifier id = Identifier.fromNamespaceAndPath("minecraft", path);
+		Map<BlockState, String> notes = Map.of();
+		Map<BlockState, Direction> faces = new HashMap<>();
+		for (var file : STATE_FILES.entrySet()) {
+			Identifier id = file.getKey();
+			Block block = file.getValue();
 			try {
 				var resource = manager.getResource(id);
 				if (resource.isEmpty()) continue;
 				try (Reader reader = resource.get().openAsReader()) {
 					var variants = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("variants");
 					if (variants == null) continue;
-					rebuilt.putAll(parseVariants(blockFor(id), variants, catalog, upper,
+					if (block == Blocks.NOTE_BLOCK) notes = parseNoteModels(variants, faces);
+					rebuilt.putAll(parseVariants(block, variants, catalog, upper,
 						model -> geometry.computeIfAbsent(model, key -> extendsBelow(manager, key))));
 					files++;
 				}
@@ -92,6 +165,14 @@ public final class JadeBlockNames {
 				OrQol.LOGGER.warn("[ORQoL][jade] invalid state file {}", id, e);
 			}
 		}
+		Set<String> items = new HashSet<>();
+		for (String model : notes.values()) {
+			String name = model.substring(model.lastIndexOf('/') + 1);
+			if (model.startsWith("originrealms:block/") && !name.isEmpty()) items.add("originrealms:" + name);
+		}
+		Set<String> paths = Set.copyOf(notes.values());
+		notesIndex = new Notes(notes, paths, Set.copyOf(items), NotePlacementIndex.build(manager, notes, faces, paths));
+		MiningMaterials.reload(manager);
 		index = new Index(Map.copyOf(rebuilt), Set.copyOf(upper));
 		OrQol.LOGGER.info("[ORQoL][jade] block names: {} states from {} state files, {} upper plant states",
 			rebuilt.size(), files, upper.size());
@@ -134,17 +215,20 @@ public final class JadeBlockNames {
 		return y.isJsonPrimitive() && y.getAsJsonPrimitive().isNumber();
 	}
 
+	private static Map<Identifier, Block> stateFiles() {
+		Map<Identifier, Block> files = new HashMap<>();
+		for (Block block : BuiltInRegistries.BLOCK) {
+			Identifier key = BuiltInRegistries.BLOCK.getKey(block);
+			if (!key.getNamespace().equals("minecraft") || CARRIERS.stream().noneMatch(c -> c.isInstance(block))) {
+				continue;
+			}
+			files.put(Identifier.withDefaultNamespace("blockstates/" + key.getPath() + ".json"), block);
+		}
+		return Map.copyOf(files);
+	}
+
 	static Block blockFor(Identifier id) {
-		if (id.getPath().endsWith("/note_block.json")) {
-			return Blocks.NOTE_BLOCK;
-		}
-		if (id.getPath().endsWith("/tripwire.json")) {
-			return Blocks.TRIPWIRE;
-		}
-		if (id.getPath().endsWith("/twisting_vines.json")) {
-			return Blocks.TWISTING_VINES;
-		}
-		return null;
+		return STATE_FILES.get(id);
 	}
 
 	// The lower block of the furniture rope shares the complete item's name and icon.
@@ -204,15 +288,18 @@ public final class JadeBlockNames {
 			Map<String, String> modelNames, Set<BlockState> upper, java.util.function.Predicate<String> extendsDown) {
 		Map<BlockState, String> found = new HashMap<>();
 		boolean vines = block == Blocks.TWISTING_VINES;
+		// Only the legacy note/tripwire tables allow an unknown random decoration.
+		boolean strict = block != Blocks.NOTE_BLOCK && block != Blocks.TRIPWIRE;
 		variantsLoop:
 		for (Map.Entry<String, JsonElement> variant : variants.entrySet()) {
-			// Never replace every age of vanilla vines or a mixture of rope and non-rope models.
-			if (vines && variant.getKey().isBlank()) continue;
+			if (strict && variant.getKey().isBlank()) continue;
 			Set<String> resolved = new HashSet<>();
 			List<String> models = modelsOf(variant.getValue());
+			if (strict && variant.getValue().isJsonArray()
+					&& models.size() != variant.getValue().getAsJsonArray().size()) continue;
 			for (String model : models) {
 				String name = vines ? ropeName(fullModel(model)) : modelNames.get(fullModel(model));
-				if (vines && name == null) continue variantsLoop;
+				if (strict && name == null) continue variantsLoop;
 				if (name != null) {
 					resolved.add(name);
 				}
@@ -220,7 +307,7 @@ public final class JadeBlockNames {
 			String wantedName;
 			if (resolved.size() == 1) {
 				wantedName = resolved.iterator().next();
-			} else if (resolved.size() > 1) {
+			} else if (!strict && resolved.size() > 1) {
 				// Some variants randomly choose between a normal and a mirrored/tall model.
 				// Prefer the single already-translated name over our automatic English fallback
 				// (e.g. 阴岩 over "Grimrock Mirrored"), but never guess between two translations.
@@ -240,7 +327,10 @@ public final class JadeBlockNames {
 				continue;
 			}
 			Map<String, String> required = variantProperties(variant.getKey());
-			if (required == null) {
+			// The pack normally omits waterlogged. Match both values, but never infer a
+			// whole species from e.g. a lone waterlogged flag.
+			if (required == null || (block instanceof LeavesBlock
+					&& !(required.containsKey("distance") && required.containsKey("persistent")))) {
 				continue;
 			}
 			boolean tall = block == Blocks.TRIPWIRE && models.stream().allMatch(model ->
@@ -265,6 +355,35 @@ public final class JadeBlockNames {
 					found.put(state, wantedName);
 					if (tall) upper.add(state); else upper.remove(state);
 				}
+			}
+		}
+		return found;
+	}
+
+	/** Require agreement for every random model. Only waterlogging may be implicit. */
+	public static Map<BlockState, BlockState> miningVariants(Block block, JsonObject variants,
+			Map<String, BlockState> references) {
+		Map<BlockState, BlockState> found = new HashMap<>();
+		var definition = block.getStateDefinition();
+		for (var entry : variants.entrySet()) {
+			List<String> models = modelsOf(entry.getValue());
+			if (models.isEmpty()) continue;
+			BlockState reference = references.get(fullModel(models.getFirst()));
+			if (reference == null || models.stream().anyMatch(m -> references.get(fullModel(m)) != reference)) continue;
+			var props = variantProperties(entry.getKey());
+			if (props == null || props.isEmpty() || definition.getProperties().stream()
+					.anyMatch(p -> !p.getName().equals("waterlogged") && !props.containsKey(p.getName()))) continue;
+			BlockState state = block.defaultBlockState();
+			for (var prop : props.entrySet()) {
+				var property = definition.getProperty(prop.getKey());
+				state = property == null ? null : withValue(state, property, prop.getValue());
+				if (state == null) break;
+			}
+			if (state == null) continue;
+			found.put(state, reference);
+			var water = net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED;
+			if (state.hasProperty(water) && !props.containsKey("waterlogged")) {
+				found.put(state.cycle(water), reference);
 			}
 		}
 		return found;

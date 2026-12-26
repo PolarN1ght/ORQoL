@@ -12,6 +12,7 @@ import com.orqol.mixin.RecipeSlotAccessor;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -22,10 +23,14 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.function.Predicate;
+
 import static com.orqol.crafting.CatalogRules.*;
 
 /** One client-thread transaction at a time. Only verified server UI slots receive clicks. */
 public final class RecipeLookup {
+	// Key ownership is fixed at launch, independent of REI's asynchronous registry reloads.
+	public static final boolean BROWSER_KEYS = browserHandlesKeys(FabricLoader.getInstance()::isModLoaded);
 	private static final boolean TRACE = BuildInfo.probe();
 	private static final long TIMEOUT = 4_000_000_000L;
 	private static final Component CANCEL_HINT = Component.literal("  Esc 取消").withColor(0xC5CAD1);
@@ -35,6 +40,20 @@ public final class RecipeLookup {
 	private static long nextPress, noticeUntil;
 	private static String notice;
 	private RecipeLookup() {}
+
+	static boolean browserHandlesKeys(Predicate<String> loaded) {
+		return loaded.test("roughlyenoughitems") || loaded.test("jei");
+	}
+
+	/** The optional REI index updates independently of its native keyboard handler. */
+	public interface Browser {
+		void update(Minecraft mc);
+	}
+	private static volatile Browser browser;
+
+	public static void attach(Browser client) {
+		browser = client;
+	}
 
 	private static final class Request {
 		final Identity target;
@@ -68,6 +87,14 @@ public final class RecipeLookup {
 		ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((mc, level) -> reset());
 		ClientPlayConnectionEvents.DISCONNECT.register((listener, mc) -> reset());
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			Browser current = browser;
+			if (current != null) {
+				try { current.update(mc); }
+				catch (RuntimeException | LinkageError ex) {
+					if (browser == current) browser = null;
+					OrQol.LOGGER.warn("[ORQoL] REI integration unavailable until reload", ex);
+				}
+			}
 			if (pending == null) return;
 			try { tick(mc, pending); } catch (RuntimeException ex) { failed(ex); }
 		});
@@ -117,6 +144,9 @@ public final class RecipeLookup {
 		}
 		if (!(screen instanceof AbstractContainerScreen<?> container)) return false;
 		if (pending != null && hidden(container)) return true;
+		// Let the browser handle its own focus, key bindings and empty results, even
+		// over catalogue slots. Only an explicit catalogue button starts a server request.
+		if (BROWSER_KEYS) return false;
 		var cfg = OrqolConfig.get();
 		Action mode = event.key() == cfg.recipeKey ? Action.RECIPE : event.key() == cfg.usesKey ? Action.USES : null;
 		if (mode == null || event.hasShiftDown() || event.hasControlDown() || event.hasAltDown()
@@ -161,10 +191,36 @@ public final class RecipeLookup {
 			return;
 		}
 
-		var root = mc.getConnection().getCommands().getRoot();
+		// Server menu icons often masquerade as items. The actual inventory section is
+		// still queryable while a menu is open. Never search for their vanilla carrier.
+		if (slot.container != mc.player.getInventory() && screen.getMenu() instanceof ChestMenu
+				&& RecipeCatalog.serverMenu(screen.getTitle())) return;
+		if (id.id().startsWith("minecraft:") && stack.has(net.minecraft.core.component.DataComponents.CUSTOM_MODEL_DATA)) {
+			stop("此模型没有可核实的图鉴物品 ID");
+			return;
+		}
 		var inventory = mc.player.getInventory();
 		boolean hand = mode == Action.RECIPE && slot.container == inventory
-			&& slot.getContainerSlot() == inventory.getSelectedSlot() && root.getChild("recipe") != null;
+			&& slot.getContainerSlot() == inventory.getSelectedSlot()
+			&& mc.getConnection().getCommands().getRoot().getChild("recipe") != null;
+		send(mc, screen, stack, id, mode, hand);
+	}
+
+	/** An explicit button in REI. Never issue a command while indexing or building a view. */
+	public static void fromBrowser(ItemStack stack, boolean uses, AbstractContainerScreen<?> previous) {
+		Minecraft mc = Minecraft.getInstance();
+		if (previous == null || !enabled(mc) || pending != null || previous.getMenu() != mc.player.containerMenu
+				|| !previous.getMenu().getCarried().isEmpty() || stack.isEmpty()) return;
+		Identity id = RecipeCatalog.identity(stack);
+		if (!id.id().startsWith("originrealms:")) return;
+		mc.setScreenAndShow(previous);
+		if (mc.gui.screen() == previous && previous.getMenu() == mc.player.containerMenu)
+			send(mc, previous, stack, id, uses ? Action.USES : Action.RECIPE, false);
+	}
+
+	private static void send(Minecraft mc, AbstractContainerScreen<?> screen, ItemStack stack,
+			Identity id, Action mode, boolean hand) {
+		var root = mc.getConnection().getCommands().getRoot();
 		String query = hand ? "" : RecipeCatalog.query(stack, id);
 		if (!hand && (query.isEmpty() || root.getChild("catalog") == null
 				|| root.getChild("catalog").getChild("search") == null)) {

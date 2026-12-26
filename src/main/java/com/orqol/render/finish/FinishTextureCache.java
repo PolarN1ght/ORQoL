@@ -53,9 +53,8 @@ import java.util.Set;
  * <p>烘焙用的着色器在 `assets/originsenhanced/shaders/core/oe_finish_bake.*`，真正画漆面的函数
  * `oe_finish_get` 由服务端资源包覆盖，所以我们自己只提供管线与图集。
  *
- * <p><b>槽位永久复用</b>：早期实现每帧清空槽位重新排布，漆面贴图一多就装不下、整件回退成洋红，
- * 表现为「每隔一会儿闪一下」。现在每个「贴图+漆面编号」只分配一次槽位，之后原地重烘，不重新
- * 分配，因此不会溢出、也不会因为重排而闪。
+ * <p>槽位按贴图、漆面编号、面和同帧视角序号复用。图集用满时仅在下一帧开始重排，
+ * 不覆盖已提交但尚未画出的物品。
  *
  * <p>重烘时机分两种：世界阶段（可安全等待 fence）按帧原地刷新以保留动画；GUI/HUD 阶段不能
  * 烘焙，只读已有槽位，没有就登记到下一帧帧首统一烘焙。
@@ -96,6 +95,8 @@ public final class FinishTextureCache {
 
 	private static long lastFrameTimeNanos;
 	private static int currentFrame;
+	// 关闭垂直同步时，多个渲染帧可能共用一个限速后的动画帧。
+	private static int renderFrame;
 
 	private final Map<ContentKey, AtlasSlot> slots = new HashMap<>();
 	/**
@@ -131,6 +132,7 @@ public final class FinishTextureCache {
 	}
 
 	public static void beginFrame() {
+		renderFrame++;
 		INSTANCE.bakeInfoStorage.endFrame();
 		INSTANCE.resetAtlasIfFull();
 		if (Boolean.TRUE.equals(Minecraft.getInstance().options.enableVsync().get())) {
@@ -209,9 +211,8 @@ public final class FinishTextureCache {
 	 * ModelViewMat 来自当前帧真实的面几何；相机或物体一移动，view 就会变，槽位重新烘焙，
 	 * 高光/反射才会跟着视角走。
 	 *
-	 * <p>同一帧里同一个槽位只烘一次：不同实例若共享同一贴图/面，会使用本帧第一个提交实例的
-	 * 视角；相同视角则按原有动画间隔（{@link #ANIMATED_REFRESH_FRAMES}）重烘。这是有意的取舍，
-	 * 避免每帧多次写入同一槽位，也避免为每个实例另开槽位把图集迅速撑满。
+	 * <p>同一面在一个渲染帧内按着色器实际使用的视角参数分槽。永久键只保存序号，
+	 * 所以下一帧即使相机移动，也能复用现有槽位。烘焙始终传入原始的完整 view。
 	 */
 	public AtlasSample resolveView(TextureAtlasSprite sprite, int finishId, FinishFace face,
 			FinishView view) {
@@ -219,23 +220,32 @@ public final class FinishTextureCache {
 			return null;
 		}
 		bakePending();
-		ContentKey key = new ContentKey(sprite.contents().name(), finishId, face, true);
+		FinishViewKey viewKey = FinishViewKey.of(finishId, view, RenderSystem.getModelViewStack());
+		ContentKey key = new ContentKey(sprite.contents().name(), finishId, face, 1);
 		AtlasSlot slot = slots.get(key);
+		if (slot != null) {
+			int index = slot.viewIndex(viewKey);
+			if (index > 1) {
+				key = new ContentKey(key.spriteId(), finishId, face, index);
+				slot = slots.get(key);
+			}
+		}
 		if (slot == null) {
 			slot = allocate(key, sprite, 0.0F);
 			if (slot == null) {
 				return null;
 			}
 		}
-		boolean sameView = view.equals(slot.lastView);
-		if (slot.hasContent && (slot.lastViewFrame == currentFrame
-				|| (sameView && currentFrame - slot.lastRenderedFrame < ANIMATED_REFRESH_FRAMES))) {
+		boolean sameView = viewKey.equals(slot.lastView);
+		if (slot.hasContent && sameView && currentFrame - slot.lastRenderedFrame < ANIMATED_REFRESH_FRAMES) {
+			// 命中静止画面也算本帧已提交，后来的实例不能再改写它。
+			slot.lastViewFrame = renderFrame;
 			return slot.sample;
 		}
 		try {
 			renderSlot(slot, sprite, key, view);
-			slot.lastView = view;
-			slot.lastViewFrame = currentFrame;
+			slot.lastView = viewKey;
+			slot.lastViewFrame = renderFrame;
 			slot.lastRenderedFrame = currentFrame;
 			slot.hasContent = true;
 		} catch (Throwable t) {
@@ -243,7 +253,7 @@ public final class FinishTextureCache {
 			if (bakeFailures++ < 3) {
 				OrQol.LOGGER.warn("[ORQoL] 漆面视角烘焙失败（{} 次）：{}", slot.attempts, t.toString());
 			}
-			return slot.hasContent ? slot.sample : null;
+			return slot.hasContent && sameView ? slot.sample : null;
 		}
 		return slot.hasContent ? slot.sample : null;
 	}
@@ -628,9 +638,10 @@ public final class FinishTextureCache {
 		private final int height;
 		private final AtlasSample sample;
 		private int lastRenderedFrame = Integer.MIN_VALUE;
-	/** 视角相关槽位上一次烘焙所用的 viewPos/法线映射；静态槽位为 null。 */
-		private FinishView lastView;
+		/** 最近一次成功烘焙的视角参数。静态槽位为 null。 */
+		private FinishViewKey lastView;
 		private int lastViewFrame = Integer.MIN_VALUE;
+		private Map<FinishViewKey, Integer> extraViews;
 		/** 只有烘焙成功过的槽位才可以交给渲染使用，否则会采到透明（纯黑）。 */
 		private boolean hasContent;
 		private int attempts;
@@ -642,22 +653,32 @@ public final class FinishTextureCache {
 			this.height = height;
 			this.sample = sample;
 		}
+
+		/** 仅在主槽上分配本帧序号。单个实例或重复提交同一视角时无需额外映射。 */
+		private int viewIndex(FinishViewKey view) {
+			if (lastViewFrame != renderFrame) {
+				if (extraViews != null) extraViews.clear();
+				return 1;
+			}
+			if (view.equals(lastView)) return 1;
+			if (extraViews == null) extraViews = new HashMap<>();
+			return extraViews.computeIfAbsent(view, ignored -> extraViews.size() + 2);
+		}
 	}
 
 	/**
 	 * 槽位键。{@code face == null} 是整张精灵静态烘焙；非空是逐面槽位（世界透视的
 	 * finish 8/11/12/14/15/16，以及 finish 16 的静态兜底），键里带该面的 UV 子矩形与 faceUV
 	 * 映射，保证不同面不会互相覆盖。
-	 * {@code viewDependent} 为 true 的是 finish 8/11/12/14/15/16 的视角相关槽位（来自真实面几何），
-	 * 与静态槽位分开，避免 GUI/正交用到的静态结果覆盖世界里的视角结果。
+	 * {@code viewIndex} 为 0 是静态槽位，1 是世界透视主槽，2 起是同帧其他视角。
 	 */
-	private record ContentKey(Identifier spriteId, int finishId, FinishFace face, boolean viewDependent) {
+	private record ContentKey(Identifier spriteId, int finishId, FinishFace face, int viewIndex) {
 		ContentKey(Identifier spriteId, int finishId) {
-			this(spriteId, finishId, null, false);
+			this(spriteId, finishId, null, 0);
 		}
 
 		ContentKey(Identifier spriteId, int finishId, FinishFace face) {
-			this(spriteId, finishId, face, false);
+			this(spriteId, finishId, face, 0);
 		}
 	}
 

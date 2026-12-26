@@ -31,7 +31,7 @@ public abstract class ContainerEscMixin {
 		if (event == null || !event.isEscape()) {
 			return;
 		}
-		if (com.orqol.gui.RequestConfirmScreen.active()) {
+		if (com.orqol.gui.RequestConfirmScreen.visible()) {
 			com.orqol.gui.RequestConfirmScreen.dismiss();
 			cir.setReturnValue(true);
 		}

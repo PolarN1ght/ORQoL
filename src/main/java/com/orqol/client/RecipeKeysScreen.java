@@ -5,6 +5,7 @@ import com.orqol.gui.RealmsScreen;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.orqol.config.OrqolConfig;
+import com.orqol.crafting.RecipeLookup;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -69,7 +70,7 @@ final class RecipeKeysScreen extends RealmsScreen {
 			hint = "请选择单个字母键";
 		} else if (key == (binding == 1 ? config.usesKey : config.recipeKey)) {
 			hint = "两个操作不能使用同一按键";
-		} else if (com.orqol.crafting.RecipeLookup.reserved(Minecraft.getInstance(), event)) {
+		} else if (RecipeLookup.reserved(Minecraft.getInstance(), event)) {
 			hint = "该键已用于背包操作，请换一个";
 		} else {
 			if (binding == 1) config.recipeKey = key; else config.usesKey = key;
@@ -82,8 +83,10 @@ final class RecipeKeysScreen extends RealmsScreen {
 	@Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float partialTick) {
 		super.extractRenderState(g, mx, my, partialTick);
 		g.centeredText(font, getTitle(), width / 2, height / 2 - 94, 0xffffffff);
-		g.centeredText(font, MenuText.tr("在背包或容器中悬停物品，按键查询"), width / 2, height / 2 - 80, 0xffbababa);
-		String message = binding == 0 ? "仅限起源服务器 · 自动保存" : "按 Esc 取消改键";
+		String subtitle = RecipeLookup.BROWSER_KEYS ? "当前使用 JEI/REI 的配方按键" : "在背包或容器中悬停物品，按键查询";
+		g.centeredText(font, MenuText.tr(subtitle), width / 2, height / 2 - 80, 0xffbababa);
+		String message = RecipeLookup.BROWSER_KEYS ? "以上按键仅在未加载 JEI/REI 时生效" : "仅限起源服务器 · 自动保存";
+		if (binding != 0) message = "按 Esc 取消改键";
 		g.centeredText(font, MenuText.tr(hint.isEmpty() ? message : hint), width / 2, height / 2 + 14,
 			hint.isEmpty() ? 0xffbababa : 0xffffaa55);
 	}

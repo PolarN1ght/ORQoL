@@ -255,7 +255,7 @@ Jacko 收购提示	Jacko Crop HUD
 背包导航栏	Inventory Navigator
 在背包界面显示常用菜单的快捷入口。	Show menu shortcuts below your inventory.
 配方快捷查询	Recipe Lookup
-在容器内将鼠标移到物品上，默认按 R 查配方、按 U 查用途。	Hover over an item. By default R shows recipes and U shows uses.
+加载 JEI 或 REI 时使用其快捷键。两者都未加载时，默认 R 向服务器查配方、U 查用途。此开关也控制 REI 的起源图鉴入口。	JEI and REI use their own shortcuts. Without either mod, press R for server recipes or U for uses by default. This setting also controls the Origin Catalog tab in REI.
 OR+ 主菜单	Custom Main Menu
 使用 OR+ 的游戏主菜单。关闭后恢复原有主菜单。	Use the custom OR+ title screen.
 OR+ 暂停菜单	Custom Pause Screen
@@ -278,8 +278,6 @@ OR+ 连接/断开界面	OR+ Connection
 自己的拍卖物品成交时播放提示音。	Play a sound when your auction sells.
 快速上架窗口	Quick Listing
 潜行右键背包下方的拍卖行，或点击拍卖行的加号。确认后将整组物品换到主手，发送两次上架命令。	Hold Sneak and right-click Auctions below your inventory, or click + in auctions. Confirming moves the stack to your main hand and sends the listing command twice.
-自动钓鱼	Auto Reel
-手动抛竿后自动响应咬钩并收线，只处理这一竿，不会自动再次抛竿。	Reel in a bite after you cast manually. Does not cast again.
 炫彩兼容	Chroma Fix
 开启光影时重建服务器物品的特殊漆面，减少整件物品变成洋红色等异常。	Restore special item finishes when using shaders.
 雕像着色器修复	Statue Fix
@@ -290,10 +288,18 @@ OR+ 连接/断开界面	OR+ Connection
 在以雕刻南瓜触发的过场中锁定鼠标并将视野固定为 70。	Lock the mouse and set FOV to 70 during carved pumpkin cutscenes.
 自定义物品 ID	Custom IDs
 开启高级物品提示（F3+H）后显示服务器物品的真实 ID，方便区分使用相同原版物品的不同道具。	Show server item IDs in advanced tooltips (F3+H).
-原版放置逻辑	Block Placement
-未潜行时，手持方块右键点不可交互的音符盒装饰方块，可尝试贴着它放置。手持其他物品时会尝试使用。关闭后装饰方块会拦下右键，仍不会调音。模拟潜行和快速放置由其他开关控制。	Allow normal placement against decorative note blocks when standing. Other held items can be used normally.
+起源方块右键优化	Custom Block Interactions
+自定义方块右键总开关。关闭后按原版交互，停止模拟潜行、即时预览和快速放置。平滑破坏单独控制。	Turn off to restore vanilla use, without simulated sneak, custom previews or fast placement. Mining is independent.
+智能主副手交互	Smart Hand Selection
+工具和建筑方块冲突时优先剥皮、刷取、鱼桶存取或家具编辑。长按不转为放置，松开重按可重新选择，主动潜行绕过。	Prefer a matching tool over building for stripping, brushing, fishing barrels and furniture. Release to start building or sneak to bypass.
+建筑放置模拟潜行	Sneak for Building
+只在确认能贴着起源建筑方块放置时模拟潜行。工具、桶和工作站按原样交互。	Simulate sneak for valid placements against building blocks only. Tools, buckets and workstations keep normal input.
+自定义方块即时预览	Custom Block Preview
+在服务器确认前显示已识别的起源方块。原版方块使用游戏自带的放置预测。	Show known custom blocks immediately. Vanilla blocks use normal placement prediction.
+快速连续放置	Fast Building
+贴着起源建筑方块成功放置或显示预览后缩短右键间隔。	Skip the use delay after a placement or preview against a custom building block.
 自定义方块平滑破坏	Smooth Mining
-减少网络延迟导致的自定义方块破坏后短暂重现或闪烁。	Reduce flicker when mining custom blocks on slow connections.
+按材质和工具显示挖掘裂纹。自定义音符盒等服务器确认后才消失，进度为零时仅估算裂纹。关闭后使用原版逻辑。	Show cracks based on material and tool. Custom note blocks stay until the server removes them. At zero speed only the cracks are estimated. Turn off for vanilla mining.
 交互请求提醒	Request Alerts
 收到传送、交易、私聊或被人提及时，在右上角显示通知并播放提示音。	Show alerts for teleport and trade requests, private messages and mentions.
 聊天频道固定	Pin Chat
@@ -407,6 +413,8 @@ API Key 无效	Invalid API key
 两个操作不能使用同一按键	Choose different keys for each action
 该键已用于背包操作，请换一个	This key is used by the inventory
 在背包或容器中悬停物品，按键查询	Hover an item in your inventory or a container
+当前使用 JEI/REI 的配方按键	JEI/REI handles recipe shortcuts
+以上按键仅在未加载 JEI/REI 时生效	These keys apply only without JEI or REI
 仅限起源服务器 · 自动保存	Origin Realms only · Automatically saved
 按 Esc 取消改键	Press Esc to cancel
 欢迎来到 Origin Realms！	Welcome to Origin Realms!

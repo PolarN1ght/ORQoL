@@ -48,7 +48,31 @@ final class RecipeCatalog {
 		String id = CustomBlockItemPredictor.polymerId(stack);
 		if (id == null) id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
 		var cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
-		return new Identity(id, cmd == null ? null : cmd.getFloat(0));
+		Object variant = null;
+		if (id.startsWith("originrealms:enchanted_book_level_") || id.equals("originrealms:wrapped_gift")) {
+			// The level alone doesn't identify the enchantment. Each book and gift
+			// style has its own model even when the underlying server ID is shared.
+			variant = cmd;
+		} else if (id.equals("originrealms:tipped_dart") || id.startsWith("originrealms:") && id.endsWith("_crate")) {
+			// Darts can share a colour but differ in duration. Crates can differ
+			// only in the reward rules. Ignore the menu footer and mouse hints.
+			var lore = stack.get(DataComponents.LORE);
+			if (lore != null && (id.equals("originrealms:tipped_dart") || lore.lines().stream()
+					.anyMatch(line -> line.getString().equals("Click and hold to reveal")))) {
+				var lines = new ArrayList<Component>();
+				for (var line : lore.lines()) {
+					if (line.getString().equals("Origin Realms")) break;
+					lines.add(line);
+				}
+				while (!lines.isEmpty() && lines.getLast().getString().isBlank()) lines.removeLast();
+				if (!lines.isEmpty()) variant = Arrays.asList(stack.get(DataComponents.ITEM_NAME), lines);
+			}
+		} else if (!id.startsWith("originrealms:")) {
+			var potion = stack.get(DataComponents.POTION_CONTENTS);
+			var book = stack.get(DataComponents.STORED_ENCHANTMENTS);
+			if (cmd != null || potion != null || book != null) variant = Arrays.asList(cmd, potion, book);
+		}
+		return new Identity(id, cmd == null ? null : cmd.getFloat(0), variant);
 	}
 
 	static String query(ItemStack stack, Identity target) {
@@ -64,6 +88,10 @@ final class RecipeCatalog {
 			translated = clean(english.getOrDefault("item.originrealms." + path, english.get("block.originrealms." + path)));
 			// Only the item's own label, never the player's rename, lore or translated tooltip.
 			Component label = stack.get(DataComponents.ITEM_NAME);
+			if (target.variant() != null && label != null && !(label.getContents() instanceof TranslatableContents)) {
+				String specific = clean(label.getString());
+				if (!specific.isEmpty()) return specific;
+			}
 			if (translated.isEmpty() && label != null) {
 				if (label.getContents() instanceof TranslatableContents key) {
 					// An unlabelled custom axe may still carry the vanilla Diamond Axe component.
@@ -75,7 +103,7 @@ final class RecipeCatalog {
 				}
 			}
 		} else return "";
-		return translated.isEmpty() ? pretty(id) : translated;
+		return translated.isEmpty() ? itemName(id) : translated;
 	}
 
 	static Page page(Component title) {
@@ -88,6 +116,14 @@ final class RecipeCatalog {
 			}
 		}
 		return Page.OTHER;
+	}
+
+	static boolean serverMenu(Component title) {
+		for (Component part : title.toFlatList()) {
+			if (part.getStyle().getFont() instanceof FontDescription.Resource r
+					&& r.id().getPath().startsWith("menus/")) return true;
+		}
+		return false;
 	}
 
 	static Result result(int slot, ItemStack stack) {

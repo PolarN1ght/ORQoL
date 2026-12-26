@@ -190,33 +190,140 @@ public final class Lang {
 		}
 	}
 
-	/** Only OR's success, warning and information sprites. Never use LF or learn player text here. */
-	public static Component translateServerNotice(Component message) {
-		if (message == null || !translationOn() || rawMode()) return message;
-		String raw = message.getString();
-		if (raw.length() <= 4 || raw.length() > 280 || raw.indexOf('\n') >= 0 || raw.indexOf('\r') >= 0
-				|| !(raw.startsWith("\uf821\ua45f\uf801 ") || raw.startsWith("\uf821\ua45c\uf801 ") || raw.startsWith("\uf821\ua460\uf801 ")
-					|| raw.startsWith("\uf821\ua461\uf801 "))) return message;
-		String body = raw.substring(4);
-		if (!body.endsWith("!") && !body.endsWith(".") && !body.endsWith("?") && !body.endsWith("[ACCEPT]")
-				&& !body.endsWith("…") && !body.regionMatches(true, 0, "Your friend ", 0, 12)
-				&& !body.regionMatches(true, 0, "Friend ", 0, 7)) return message;
+	// SYSTEM_SERVER also carries player speech. Unmarked text must match a known, complete
+	// notice exactly. Never run player names, free-form chat or private messages through LF.
+	private static final Set<String> PLAIN_NOTICES = Set.of(
+		"Artifacts are fragile! To obtain these, brush Suspicious Blocks to find Fragments. Put together Fragments in the Archeology Table.",
+		"Modified member's role!",
+		"Bed set! Use Send to Bed to call your pet home.",
+		"Hold a single Blank Music Sheet to write on it!",
+		"You cannot do that here.",
+		"You cannot gesture now!",
+		"You do not have permission!",
+		"You don't have permission to do that here!",
+		"You don't have a home with this name!",
+		"You cannot create a home here!",
+		"You cannot set a home here, you're only a visitor!",
+		"You don't have enough rubies to buy that!",
+		"That home is not valid anymore, as that open world has been reset since you set it!",
+		"You do not own all of the cosmetics you applied, some have been removed!",
+		"You aren't in a party currently! Try inviting someone?",
+		"You're already in this channel!",
+		"You're now in the global channel!",
+		"You're now in the local channel!",
+		"Hey there! Winged Sandals can only be used in Realms!",
+		"Hey there! Gravitite flight can only be used in realms and the open world!",
+		"Your account isn't linked!",
+		"You don't have any pets yet! Visit Peanut's Pets on Origin Isles.",
+		"Successfully listed your item on the Auction House!",
+		"Successfully purchased bundle!",
+		"Skin removed and token returned!",
+		"Finish removed and token returned!",
+		"Cannot use disallowed characters.",
+		"Slow down there adventurer, you're speaking too fast!",
+		"Press again to confirm action.",
+		"Teleporting to Origin Isles!",
+		"Teleporting to Origin Isles...",
+		"Teleporting to Origin Isles…",
+		"Teleporting to your realm...",
+		"Teleporting to your realm!",
+		"Teleporting to the Market!",
+		"Teleporting to the Resource World!",
+		"Teleporting to the Open World!"
+	);
 
+	private static final String RULES_WARNING =
+		"Your message contained a disallowed word and has been blocked! Please read our rules at: ";
+	private static final String TASK_ROW = "\uf821\uf82a\uf829\uf826\uf821";
+	private static final java.util.regex.Pattern TASK_PANEL = java.util.regex.Pattern.compile(
+		"\uf821\ua301\uf80a\uf808\uf807[\ua3d6\ua3d7]\n" + TASK_ROW + "(Task Complete!|All Tasks Complete!)\n"
+		+ TASK_ROW + " *\n" + TASK_ROW
+		+ "(You have progressed your streak!|You have completed task #(\\d+)!|You have completed today's tasks!)\n"
+		+ TASK_ROW + " *\\+ ([0-9][0-9,]*) Rubies and ([0-9][0-9,]*) Badger Coins\n\uf821 *");
+
+	private static List<Fragment> noticeFragments(Component message) {
 		var fragments = new ArrayList<Fragment>();
 		message.visit((style, text) -> {
 			fragments.add(new Fragment(text, style));
 			return Optional.empty();
 		}, Style.EMPTY);
+		return fragments;
+	}
+
+	private static boolean interactive(List<Fragment> fragments) {
+		return fragments.stream().anyMatch(f -> f.style().getClickEvent() != null || f.style().getHoverEvent() != null);
+	}
+
+	// The flat task templates cannot be sent back as one line. Keep all six server rows,
+	// including the blank spacer, the portrait, and each number's original styled span.
+	private static Component taskPanel(Component message, String raw) {
+		var m = TASK_PANEL.matcher(raw);
+		if (!m.matches()) return message;
+		boolean all = m.group(1).startsWith("All");
+		if (all != m.group(2).contains("today's")) return message;
+		var parts = noticeFragments(message);
+		if (interactive(parts)) return message;
 		var out = Component.empty();
-		appendRange(out, fragments, 0, 4);
+		appendRange(out, parts, 0, m.start(1));
+		appendNoticeText(out, all ? "全部任务完成！" : "任务完成！", styleAt(parts, m.start(1)));
+		appendRange(out, parts, m.end(1), m.start(2));
+		Style prose = styleAt(parts, m.start(2));
+		if (m.start(3) >= 0) {
+			appendNoticeText(out, "你已完成第 ", prose);
+			appendRange(out, parts, m.start(3), m.end(3));
+			appendNoticeText(out, " 项任务！", prose);
+		} else {
+			appendNoticeText(out, all ? "你已完成今日所有任务！" : "连续任务进度已更新！", prose);
+		}
+		appendRange(out, parts, m.end(2), m.end(4));
+		appendNoticeText(out, " 颗红宝石", styleAt(parts, m.end(4) + 1));
+		appendNoticeText(out, "和 ", styleAt(parts, m.start(5) - 2));
+		appendRange(out, parts, m.start(5), m.end(5));
+		appendNoticeText(out, " 枚獾币", styleAt(parts, m.end(5) + 1));
+		appendRange(out, parts, raw.lastIndexOf('\n'), raw.length());
+		return out;
+	}
+
+	/** Known OR notices only. Never use LF or learn player text here. */
+	public static Component translateServerNotice(Component message) {
+		if (message == null || !translationOn() || rawMode()) return message;
+		String raw = message.getString();
+		if (raw.length() <= 4 || raw.length() > 280 || raw.indexOf('\r') >= 0) return message;
+		if (raw.indexOf('\n') >= 0) return taskPanel(message, raw);
+		boolean hasIcon = raw.startsWith("\uf821\ua45f\uf801 ") || raw.startsWith("\uf821\ua45c\uf801 ")
+			|| raw.startsWith("\uf821\ua460\uf801 ") || raw.startsWith("\uf821\ua461\uf801 ");
+		String rest = hasIcon ? raw.substring(4) : raw;
+		String body = rest.strip();
+		if (!hasIcon && !PLAIN_NOTICES.contains(body)) return message;
+		int prefix = raw.length() - rest.stripLeading().length();
+		// Only this specific warning has a colon followed by a link. Preserve the actual URL
+		// component and its interactions, without extending the link to the warning itself.
+		if (hasIcon && body.startsWith(RULES_WARNING)
+				&& (body.equals(RULES_WARNING + "www.originrealms.com/guides/rules")
+					|| body.equals(RULES_WARNING + "originrealms.com/guides/rules"))) {
+			var parts = noticeFragments(message);
+			var out = Component.empty();
+			appendRange(out, parts, 0, prefix);
+			appendNoticeText(out, "你的消息含有禁用词，已被拦截。请阅读服务器规则：",
+				styleAt(parts, prefix).withClickEvent(null).withHoverEvent(null));
+			appendRange(out, parts, prefix + RULES_WARNING.length(), raw.length());
+			return out;
+		}
+		if (!body.endsWith("!") && !body.endsWith(".") && !body.endsWith("?") && !body.endsWith("[ACCEPT]")
+				&& !body.endsWith("…") && !body.regionMatches(true, 0, "Your friend ", 0, 12)
+				&& !body.regionMatches(true, 0, "Friend ", 0, 7)) return message;
+		var fragments = noticeFragments(message);
+		if (!hasIcon) return fixedNotice(message, body, fragments, prefix);
 		for (NoticeRule rule : NOTICE_RULES) {
 			var match = rule.source().matcher(body);
 			if (!match.matches()) continue;
-			int base = match.start(1) == 0 ? 4 + match.end(1) : 4;
+			var out = Component.empty();
+			appendRange(out, fragments, 0, prefix);
+			int base = match.start(1) == 0 ? prefix + match.end(1) : prefix;
 			Style style = styleAt(fragments, base).withClickEvent(null).withHoverEvent(null);
 			for (int i = 0; i < rule.parts().length; i++) {
 				if (i > 0) {
-					int start = 4 + match.start(i);
+					int start = prefix + match.start(i);
 					boolean pet = rule.source().namedGroups().getOrDefault("pet", -1) == i;
 					if (pet || rule.source().namedGroups().getOrDefault("item", -1) == i) {
 						String span = match.group(i);
@@ -227,7 +334,7 @@ public final class Lang {
 						if (!containsCjk(name)) title = pet ? mobNameZh(name) : dictionaryExact(name);
 						if (title == null || title.equals(name)) {
 							// A translated component or a custom name can span multiple styles.
-							appendRange(out, fragments, start, 4 + match.end(i));
+							appendRange(out, fragments, start, prefix + match.end(i));
 						} else {
 							appendRange(out, fragments, start, start + cut);
 							appendNoticeText(out, title, styleAt(fragments, start + cut));
@@ -235,19 +342,26 @@ public final class Lang {
 					} else if (match.group(i).equals("[ACCEPT]")) {
 						appendNoticeText(out, "[接受]", styleAt(fragments, start + 1));
 					} else {
-						appendRange(out, fragments, start, 4 + match.end(i));
+						appendRange(out, fragments, start, prefix + match.end(i));
 					}
 				}
 				appendNoticeText(out, rule.parts()[i], style);
 			}
+			appendRange(out, fragments, prefix + body.length(), raw.length());
 			return out;
 		}
+		return fixedNotice(message, body, fragments, prefix);
+	}
+
+	private static Component fixedNotice(Component message, String body, List<Fragment> fragments, int prefix) {
 		// Only full dictionary sentences. Never spread a button's action across a whole sentence.
 		if (body.indexOf(':') >= 0 || body.indexOf('：') >= 0 || body.indexOf('→') >= 0) return message;
 		String zh = dictionaryExact(body);
-		if (zh == null || fragments.stream().anyMatch(f -> f.style().getClickEvent() != null
-				|| f.style().getHoverEvent() != null)) return message;
-		appendNoticeText(out, zh, styleAt(fragments, 4));
+		if (zh == null || interactive(fragments)) return message;
+		var out = Component.empty();
+		appendRange(out, fragments, 0, prefix);
+		appendNoticeText(out, zh, styleAt(fragments, prefix));
+		appendRange(out, fragments, prefix + body.length(), message.getString().length());
 		return out;
 	}
 
@@ -290,6 +404,8 @@ public final class Lang {
 		new NoticeRule("Congrats, " + NOTICE_PLAYER + " bought your ([\\d,]+)x (?<item>.+) for ([\\d,]+) rubies while you were offline!", "你离线期间，# 购买了你的 # 件#，成交价为 # 颗红宝石！"),
 		new NoticeRule(NOTICE_PLAYER + " bought your ([\\d,]+)x (?<item>.+) for ([\\d,]+) rubies!", "# 购买了你的 # 件#，成交价为 # 颗红宝石！"),
 		new NoticeRule("Your " + NOTICE_PET + " has returned to your inventory!", "你的#已回到背包！"),
+		new NoticeRule("Your " + NOTICE_PET + " was knocked out! Visit Peanut['’]s Pets on Origin Isles to wake them up\\.", "你的#被击倒了！请前往起源群岛的花生宠物店唤醒它。"),
+		new NoticeRule(NOTICE_PET + " is all better! Find them in (/pets)\\.", "#已恢复健康！输入 # 查看。"),
 		new NoticeRule(NOTICE_PET + " is all better!", "#已恢复健康！"),
 		new NoticeRule(NOTICE_PET + " is now your pet! Find them in (/pets)\\.", "#已成为你的宠物！输入 # 查看。"),
 		new NoticeRule(NOTICE_PET + " is now your pet! Open (/pets) any time to look after them\\.", "#已成为你的宠物！随时输入 # 即可照料它。"),
@@ -2713,6 +2829,12 @@ public final class Lang {
 		// 提示里的品质和怪物名可能被误判成称号或罗马数字。只信任完整词条。
 		if (com.linguafranca.TextTranslator.channel() == com.linguafranca.Channel.TOOLTIP
 				&& !PlayerNames.isKnown(stockText)) {
+			String label = PackText.tooltipLabel(stockText);
+			if (label != null) {
+				int from = rawText.indexOf(stockText);
+				return PackText.styled(sequence, rawText.substring(0, from) + label
+					+ rawText.substring(from + stockText.length()));
+			}
 			// The rarity sprite and its following space are separate from the item name.
 			if (rawText.length() > 2 && rawText.charAt(0) >= '\ua470' && rawText.charAt(0) <= '\ua47f'
 					&& rawText.charAt(1) == ' ') {
@@ -7789,6 +7911,28 @@ public final class Lang {
 	 * 硬换行后面又跟着同一串头像字形。所以译文必须自己把这层装饰原样拼回去——直接返回词典
 	 * 里的那句中文会把头像和名字行一起吞掉（上一次就是这样丢了头像）。
 	 */
+	// Each guide is a different clickable label. Reflowing them as one paragraph would
+	// drop the targets or make both lines open the same page.
+	private static Component guideLinks(Component input, String[] rows, int[] starts, int first) {
+		String[] expected = {"Cosmetics & furniture guides:", "Read the cosmetics guide", "Read the furniture guide"};
+		if (first < 0 || rows.length < first + expected.length) return null;
+		var parts = noticeFragments(input);
+		var out = Component.empty();
+		int cursor = 0;
+		for (int i = 0; i < expected.length; i++) {
+			String row = rows[first + i];
+			if (!row.substring(leadingSpriteGlyphs(row).length()).strip().equals(expected[i])) return null;
+			String zh = dictionaryExact(expected[i]);
+			if (zh == null) return null;
+			int start = starts[first + i] + row.indexOf(expected[i]);
+			appendRange(out, parts, cursor, start);
+			appendNoticeText(out, zh, styleAt(parts, start));
+			cursor = start + expected[i].length();
+		}
+		appendRange(out, parts, cursor, input.getString().length());
+		return out;
+	}
+
 	private static Component translateDialogBlock(Component input) {
 		String whole = input.getString();
 		String[] lines = whole.split("\n", -1);
@@ -7852,6 +7996,10 @@ public final class Lang {
 		String sentence = flat.toString();
 		if (sentence.isEmpty()) {
 			return null;
+		}
+		if (name.equalsIgnoreCase("0R-Bit") && sentence.equals(
+				"Cosmetics & furniture guides: Read the cosmetics guide Read the furniture guide")) {
+			return guideLinks(input, lines, starts, bodyLine);
 		}
 		DialogButton button = dialogButton(sentence);
 		String prose = button == null ? sentence : sentence.substring(0, button.start()).stripTrailing();

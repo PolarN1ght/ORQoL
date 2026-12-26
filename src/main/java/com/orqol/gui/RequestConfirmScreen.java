@@ -1,5 +1,6 @@
 package com.orqol.gui;
 
+import com.orqol.config.OrqolConfig;
 import com.orqol.gui.DialogLayout.Box;
 import com.orqol.gui.DialogUi.Tone;
 import com.orqol.render.avatar.AvatarTextureResolver;
@@ -9,12 +10,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.component.ResolvableProfile;
 
 /** 邀请叠在原界面上。只有点接受才能发送命令，忽略和 Esc 仅关闭本地浮层。 */
 public final class RequestConfirmScreen {
-	private static Invitation current;
+	private static final Invitation.Queue REQUESTS = new Invitation.Queue();
+	private static ClientPacketListener connection;
 	private static int[] avatarPixels;
 	private static long retryAvatarAt;
 	private static GateScreen gate;
@@ -23,24 +26,27 @@ public final class RequestConfirmScreen {
 
 	public static void offer(String title, String raw, String description, String acceptCommand) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.player == null || mc.getConnection() == null || acceptCommand.isBlank()) return;
-		current = new Invitation(title, Invitation.senderOf(raw), description, acceptCommand,
-			System.currentTimeMillis() + Invitation.LIFETIME_MS);
-		avatarPixels = null;
-		retryAvatarAt = 0;
+		if (mc == null || mc.player == null || mc.getConnection() == null) return;
+		if (connection != null && connection != mc.getConnection()) clear();
+		connection = mc.getConnection();
+		Invitation request = Invitation.received(title, raw, description, acceptCommand, System.currentTimeMillis());
+		if (!REQUESTS.offer(request)) {
+			remind(mc, request);
+			return;
+		}
 		ensureGate(mc);
 	}
 
 	// 连续收到邀请时复用当前 GateScreen，避免最后一次关闭后鼠标仍被空界面占用。
 	private static void ensureGate(Minecraft mc) {
-		if (mc.gui != null && mc.gui.screen() == null) {
+		if (mc.gui != null && mc.gui.screen() == null && mc.gui.overlay() == null) {
 			gate = new GateScreen();
 			mc.gui.setScreen(gate);
 		}
 	}
 
 	public static boolean active() {
-		return current != null;
+		return REQUESTS.size() > 0;
 	}
 
 	public static boolean isPausedScreen(Object screen) {
@@ -50,31 +56,45 @@ public final class RequestConfirmScreen {
 	public static boolean visible() {
 		if (!active()) return false;
 		Minecraft mc = Minecraft.getInstance();
-		return mc != null && mc.gui != null && !isPausedScreen(mc.gui.screen());
+		return mc != null && mc.gui != null && mc.player != null && connection == mc.getConnection()
+			&& mc.gui.overlay() == null && !isPausedScreen(mc.gui.screen());
 	}
 
 	public static void tick() {
-		Invitation request = current;
-		if (request == null) return;
+		if (!active()) return;
 		Minecraft mc = Minecraft.getInstance();
-		if (mc == null || mc.player == null || mc.getConnection() == null) {
+		if (mc == null || mc.player == null || mc.getConnection() != connection || !OrqolConfig.get().requestPopupEnabled) {
 			clear();
-		} else if (request.remaining(System.currentTimeMillis()) == 0) {
-			dismiss();
+			return;
+		}
+		long now = System.currentTimeMillis();
+		Invitation expired = REQUESTS.expire(now);
+		if (expired != null) {
+			if (REQUESTS.current() == null) resetAvatar();
+			remind(mc, expired);
+		}
+		if (active()) ensureGate(mc);
+		else closeGate();
+	}
+
+	private static void remind(Minecraft mc, Invitation request) {
+		if (OrqolConfig.get().interactionAlerts && mc.gui != null) {
 			SystemToast.add(mc.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
 				Component.literal(MenuText.tr(request.title())), Component.literal(MenuText.tr("弹窗已收起，可在聊天栏查看")));
-		} else {
-			ensureGate(mc);
 		}
 	}
 
 	public static void clear() {
-		dismiss();
+		REQUESTS.clear();
+		resetAvatar();
+		closeGate();
 	}
 
 	public static void renderOverlay(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		Invitation request = current;
-		if (request == null || !visible()) return;
+		if (!visible()) return;
+		long now = System.currentTimeMillis();
+		Invitation request = REQUESTS.display(now);
+		if (request == null) return;
 		Minecraft mc = Minecraft.getInstance();
 		Font font = mc.font;
 		if (mouseX < 0 && mc.mouseHandler != null && mc.getWindow() != null) {
@@ -82,12 +102,14 @@ public final class RequestConfirmScreen {
 			mouseY = (int) mc.mouseHandler.getScaledYPos(mc.getWindow());
 		}
 		var layout = DialogLayout.request(g.guiWidth(), g.guiHeight());
-		long now = System.currentTimeMillis();
 		int seconds = request.seconds(now);
 		g.nextStratum();
 		g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0x99000000);
 		DialogUi.panel(g, font, layout.panel(), request.title(), false);
 		DialogUi.icon(g, layout.panel(), NavigatorButtons.Slot.SOCIAL);
+		if (REQUESTS.size() > 1) {
+			DialogUi.label(g, font, layout.panel().at(27, 6, 19, 12), "+" + (REQUESTS.size() - 1), DialogUi.WHITE, false);
+		}
 		DialogUi.label(g, font, layout.timer(), seconds + " 秒", seconds <= 5 ? 0xFFFFB28E : 0xFFE3E3E3, true);
 		drawAvatar(g, font, layout.avatar(), request.sender(), now);
 		DialogUi.label(g, font, layout.name(), request.sender().isEmpty() ? "玩家名见聊天栏" : request.sender(),
@@ -146,15 +168,17 @@ public final class RequestConfirmScreen {
 		Minecraft mc = Minecraft.getInstance();
 		var window = mc.getWindow();
 		var layout = DialogLayout.request(window.getGuiScaledWidth(), window.getGuiScaledHeight());
-		Invitation request = current;
+		Invitation request = REQUESTS.current();
+		if (request == null) return true; // 尚未画过下一张时，不能误点接受。
 		switch (request.action(layout, mx, my, button, System.currentTimeMillis())) {
 			case NONE -> { }
 			case IGNORE -> dismiss();
 			case ACCEPT -> {
+				ClientPacketListener target = connection;
 				dismiss();
 				String command = request.accept();
-				if (mc.getConnection() != null) {
-					mc.getConnection().sendCommand(command.startsWith("/") ? command.substring(1) : command);
+				if (!command.isBlank() && target != null && mc.getConnection() == target) {
+					target.sendCommand(command.startsWith("/") ? command.substring(1) : command);
 				}
 			}
 		}
@@ -162,8 +186,17 @@ public final class RequestConfirmScreen {
 	}
 
 	public static void dismiss() {
-		current = null;
+		if (REQUESTS.dismiss() != null) resetAvatar();
+		if (!active()) closeGate();
+	}
+
+	private static void resetAvatar() {
 		avatarPixels = null;
+		retryAvatarAt = 0;
+	}
+
+	private static void closeGate() {
+		connection = null;
 		GateScreen previous = gate;
 		gate = null;
 		if (previous == null) return;

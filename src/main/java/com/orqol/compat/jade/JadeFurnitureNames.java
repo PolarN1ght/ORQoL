@@ -25,6 +25,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Interaction;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomModelData;
@@ -43,8 +44,12 @@ import net.minecraft.world.phys.Vec3;
 public final class JadeFurnitureNames {
 	// These bundled names also resolve placed rope blocks. Only server thresholds change on reload.
 	private static final Map<String, String> NAMES = Map.copyOf(readNames());
-	private static volatile NavigableMap<Integer, String> paperNames = Collections.emptyNavigableMap();
-	private static volatile NavigableMap<Integer, String> fireworkNames = Collections.emptyNavigableMap();
+	// Standalone props outside the furniture directories. The banker also carries the
+	// same bag in his hand. Neither prop should claim a neighboring barrier or hitbox.
+	private static final Set<String> FIXED_PROPS = Set.of(
+		"custom/entities/banker/banker_bag", "custom/minerals/ruby/ruby_crystal");
+	private static volatile NavigableMap<Integer, String> paperModels = Collections.emptyNavigableMap();
+	private static volatile NavigableMap<Integer, String> fireworkModels = Collections.emptyNavigableMap();
 	private static final Cache<Integer, CacheEntry> CACHE = CacheBuilder.newBuilder()
 		.maximumSize(512).expireAfterWrite(500, java.util.concurrent.TimeUnit.MILLISECONDS).build();
 	private static final Cache<Long, AnchorCache> ANCHOR_CACHE = CacheBuilder.newBuilder()
@@ -66,22 +71,22 @@ public final class JadeFurnitureNames {
 
 	public static synchronized void reload(ResourceManager manager) {
 		try {
-			paperNames = Collections.unmodifiableNavigableMap(readThresholds(manager, "paper", NAMES));
-			fireworkNames = Collections.unmodifiableNavigableMap(readThresholds(manager, "firework_star", NAMES));
+			paperModels = Collections.unmodifiableNavigableMap(readThresholds(manager, "paper", NAMES));
+			fireworkModels = Collections.unmodifiableNavigableMap(readThresholds(manager, "firework_star", NAMES));
 			CACHE.invalidateAll();
 			ANCHOR_CACHE.invalidateAll();
 			OrQol.LOGGER.info("[ORQoL][jade] furniture names: {} models, {} paper / {} firework thresholds",
-				NAMES.size(), countNames(paperNames), countNames(fireworkNames));
+				NAMES.size(), countModels(paperModels), countModels(fireworkModels));
 		} catch (Throwable t) {
-			paperNames = Collections.emptyNavigableMap();
-			fireworkNames = Collections.emptyNavigableMap();
+			paperModels = Collections.emptyNavigableMap();
+			fireworkModels = Collections.emptyNavigableMap();
 			CACHE.invalidateAll();
 			ANCHOR_CACHE.invalidateAll();
 			OrQol.LOGGER.warn("[ORQoL][jade] failed to build furniture names", t);
 		}
 	}
 
-	private static int countNames(NavigableMap<Integer, String> table) {
+	private static int countModels(NavigableMap<Integer, String> table) {
 		int count = 0;
 		for (String name : table.values()) {
 			if (name != null && !name.isEmpty()) {
@@ -116,8 +121,8 @@ public final class JadeFurnitureNames {
 		}
 	}
 
-	private static NavigableMap<Integer, String> readThresholds(ResourceManager manager, String item,
-			Map<String, String> modelNames) throws Exception {
+	static NavigableMap<Integer, String> readThresholds(ResourceManager manager, String item,
+			Map<String, ?> modelNames) throws Exception {
 		NavigableMap<Integer, String> found = new TreeMap<>();
 		Set<Integer> allThresholds = new HashSet<>();
 		var file = manager.getResource(Identifier.fromNamespaceAndPath("minecraft", "items/" + item + ".json"));
@@ -135,7 +140,7 @@ public final class JadeFurnitureNames {
 		return found;
 	}
 
-	private static void collectThresholds(JsonElement value, Map<String, String> modelNames,
+	private static void collectThresholds(JsonElement value, Map<String, ?> modelNames,
 			NavigableMap<Integer, String> found, Set<Integer> allThresholds) {
 		if (value == null) {
 			return;
@@ -159,10 +164,10 @@ public final class JadeFurnitureNames {
 				JsonElement modelId = model.getAsJsonObject().get("model");
 				if (modelId != null && modelId.isJsonPrimitive()
 						&& modelId.getAsJsonPrimitive().isString()) {
-					String name = modelNames.get(modelId.getAsString());
-					if (name != null) {
-						String previous = found.putIfAbsent(key, name);
-						if (previous != null && !previous.isEmpty() && !previous.equals(name)) {
+					String id = modelId.getAsString();
+					if (modelNames.containsKey(id)) {
+						String previous = found.putIfAbsent(key, id);
+						if (previous != null && !previous.isEmpty() && !previous.equals(id)) {
 							// Range dispatch silently takes one of duplicate thresholds; never guess.
 							found.put(key, "");
 						}
@@ -175,15 +180,15 @@ public final class JadeFurnitureNames {
 		}
 	}
 
-	public static String nameFromStack(ItemStack stack) {
+	private static String modelFromStack(ItemStack stack) {
 		if (stack == null || stack.isEmpty()) {
 			return null;
 		}
 		NavigableMap<Integer, String> table;
 		if (stack.is(Items.PAPER)) {
-			table = paperNames;
+			table = paperModels;
 		} else if (stack.is(Items.FIREWORK_STAR)) {
-			table = fireworkNames;
+			table = fireworkModels;
 		} else {
 			return null;
 		}
@@ -199,9 +204,23 @@ public final class JadeFurnitureNames {
 		return hit == null || hit.getValue().isEmpty() ? null : hit.getValue();
 	}
 
+	public static String nameFromStack(ItemStack stack) {
+		String model = modelFromStack(stack);
+		return model == null ? null : NAMES.get(model);
+	}
+
+	static String displayName(String model, ItemDisplayContext context) {
+		if (model == null || (FIXED_PROPS.contains(model) && context != ItemDisplayContext.FIXED)) return null;
+		return NAMES.get(model);
+	}
+
+	static String nameFromDisplay(Display.ItemDisplay display) {
+		return displayName(modelFromStack(display.getSlot(0).get()), display.getItemTransform());
+	}
+
 	public static String resolve(Entity entity) {
 		if (entity instanceof Display.ItemDisplay display) {
-			return nameFromStack(display.getSlot(0).get());
+			return nameFromDisplay(display);
 		}
 		if (entity instanceof Interaction interaction) {
 			return resolveInteraction(interaction);
@@ -230,11 +249,11 @@ public final class JadeFurnitureNames {
 	private static String uniqueFurniture(List<Display.ItemDisplay> displays) {
 		String found = null;
 		for (Display.ItemDisplay display : displays) {
-			String name = nameFromStack(display.getSlot(0).get());
-			if (name != null) {
-				if (found != null && !found.equals(name)) return null;
-				found = name;
-			}
+			String model = modelFromStack(display.getSlot(0).get());
+			if (model == null || FIXED_PROPS.contains(model)) continue;
+			String name = NAMES.get(model);
+			if (found != null && !found.equals(name)) return null;
+			found = name;
 		}
 		return found;
 	}
@@ -267,10 +286,9 @@ public final class JadeFurnitureNames {
 		Display.ItemDisplay best = null;
 		double bestDistance = Double.MAX_VALUE;
 		for (Display.ItemDisplay display : level.getEntitiesOfClass(Display.ItemDisplay.class, box)) {
-			String name = nameFromStack(display.getSlot(0).get());
-			if (name == null) {
-				continue;
-			}
+			String model = modelFromStack(display.getSlot(0).get());
+			if (displayName(model, display.getItemTransform()) == null) continue;
+			if (FIXED_PROPS.contains(model) && !display.blockPosition().equals(pos)) continue;
 			double distance = display.position().distanceToSqr(center);
 			if (distance < bestDistance) {
 				bestDistance = distance;

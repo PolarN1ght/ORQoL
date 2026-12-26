@@ -164,7 +164,7 @@ public final class JadeEntityNames {
 			// A recognised furniture display must stay furniture; only fall back to its
 			// sibling display parts when the stack is not furniture at all (some lower body
 			// parts are otherwise unnamed firework_star displays).
-			if (JadeFurnitureNames.nameFromStack(display.getSlot(0).get()) != null) {
+			if (JadeFurnitureNames.nameFromDisplay(display) != null) {
 				return null;
 			}
 			return speciesFromProxy(entity);

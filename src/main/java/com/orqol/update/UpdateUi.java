@@ -47,11 +47,11 @@ final class UpdateUi {
     }
 
     // Only the network worker waits. Slow startup or a custom menu cannot stall the check.
-    void announce(String current, Release release) throws InterruptedException {
+    void announce(String current, Release release, ReleaseSources.Site source) throws InterruptedException {
         from = current;
         target = release;
         Thread.ofPlatform().daemon(true).name("ORPlus release notes").start(() ->
-            notes = ReleaseNotes.read(release.version()));
+            notes = ReleaseNotes.read(release.version(), source));
         shown.await(25, TimeUnit.SECONDS);
     }
     void progress(int bytes) { received = bytes; }

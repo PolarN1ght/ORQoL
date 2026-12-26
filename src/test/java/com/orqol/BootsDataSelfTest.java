@@ -85,6 +85,28 @@ public final class BootsDataSelfTest {
 		expectEquals("polymer full",
 			RocketBootsData.parse(LEATHER, 5.0F, polymerTag(0, "originrealms:rocket_boots_30"), 360, 0).fuelRemaining(), 30.0);
 
+		// 26.3 live capture: the server now sends diamond boots, 288/360 durability.
+		String id = "originrealms:rocket_boots_30";
+		expectEquals("diamond winged sandals", RocketBootsData.parse(DIAMOND, 5.0F, polymerTag(72, id), 360, 72),
+			new RocketBootsData.Data(30, 24.0));
+		expectEquals("diamond recharge with changed model", RocketBootsData.parse(DIAMOND, 7.0F, polymerTag(70, id), 360, 70),
+			new RocketBootsData.Data(30, 24.2));
+		expectEquals("diamond full without model", RocketBootsData.parse(DIAMOND, null, polymerTag(0, id), 360, 0),
+			new RocketBootsData.Data(30, 30.0));
+		expectEquals("diamond drained still shows row", RocketBootsData.parse(DIAMOND, 5.0F, polymerTag(360, id), 360, 360),
+			new RocketBootsData.Data(30, 0.0));
+		expectEquals("diamond missing durability", RocketBootsData.parse(DIAMOND, 5.0F, polymerTag(0, id), 0, 0),
+			RocketBootsData.Data.NONE);
+		expectEquals("diamond model alone", RocketBootsData.parse(DIAMOND, 5.0F, null, 360, 72), RocketBootsData.Data.NONE);
+		CompoundTag unrelated = new CompoundTag();
+		unrelated.putString("description", id);
+		expectEquals("diamond unrelated text", RocketBootsData.parse(DIAMOND, 5.0F, unrelated, 360, 72), RocketBootsData.Data.NONE);
+		for (String other : new String[] {"other:rocket_boots_30", "originrealms:rocket_boots_30_skin",
+				"originrealms:rocket_boots_0", "originrealms:rocket_boots_99999999999", "originrealms:other_boots"}) {
+			expectEquals("diamond reject " + other, RocketBootsData.parse(DIAMOND, 5.0F, polymerTag(72, other), 360, 72),
+				RocketBootsData.Data.NONE);
+		}
+
 		// rejections
 		expectEquals("other boots", RocketBootsData.parse(DIAMOND, 5.0F, fuelTag("RocketFuel", 96.0, "rocket_boots_10")).fuelTotal(), 0);
 		expectEquals("no custom data", RocketBootsData.parse(LEATHER, 5.0F, null).fuelTotal(), 0);

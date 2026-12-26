@@ -2,8 +2,6 @@ package com.orqol;
 
 import com.orqol.blocks.OrqolBlockRegistry;
 import com.orqol.client.DisplaySafety;
-import com.orqol.client.BlockPlacePredictor;
-import com.orqol.client.BreakFlickerFilter;
 import com.orqol.client.CustomBlockItemPredictor;
 import com.orqol.command.OrqolCommand;
 import com.orqol.hud.RocketHud;
@@ -63,6 +61,7 @@ public class OrQol implements ClientModInitializer {
 					com.orqol.compat.jade.JadeEntityNames.reload(manager);
 					com.orqol.compat.jade.JadeFurnitureNames.reload(manager);
 					com.orqol.crafting.RecipeLookup.reload(manager);
+					com.orqol.render.TokenTryOn.reload(manager);
 				}
 			});
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE
@@ -81,7 +80,6 @@ public class OrQol implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.render.IrisProbe.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.lang.PlayerNames.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(LangHotkey::tick);
-		ClientTickEvents.END_CLIENT_TICK.register(BlockPlacePredictor::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CustomBlockItemPredictor::tick);
 		// 可选 Discord Rich Presence（需自备 Application ID；未配置时完全不连接）。
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.stash.DiscordRichPresence.tick());
@@ -99,6 +97,10 @@ public class OrQol implements ClientModInitializer {
 		com.orqol.keys.JackoHotkey.register();
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.keys.JackoHotkey::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.gui.RequestConfirmScreen.tick());
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			com.orqol.gui.RequestConfirmScreen.clear();
+			com.orqol.client.InteractionAlerts.disconnect();
+		});
 		// 快速上架：点拍卖行「+」后的开窗与确认步骤（换手 → 两次 /auction 价格）。
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.client.AuctionQuickList::tick);
 		com.orqol.keys.ConfigHotkey.register();

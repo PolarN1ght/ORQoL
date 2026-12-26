@@ -1,43 +1,32 @@
 package com.orqol.client;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.orqol.blocks.CustomBlockRules;
 import com.orqol.blocks.OrqolGate;
+import com.orqol.blocks.MiningMaterials;
 import com.orqol.config.OrqolConfig;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.NoteBlock;
-import net.minecraft.world.level.block.TripWireBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Keeps custom block breaking visually stable on a high latency connection.
- *
- * <p>Origin Realms custom blocks are note block states with a low hardness, so the client's own
- * {@code getDestroyProgress} for them is above {@code 1.0} per tick: a plain click looks like an
- * instant break. Vanilla then takes the instant branch of {@code startDestroyBlock}, removes the block
- * locally, and when the server turns out to take longer the 26.3 prediction rollback
- * ({@code BlockStatePredictionHandler.endPredictionsUpTo}) puts it back - which the player sees as
- * "it broke, it is back, now the bar restarts", plus a short fall when standing on it.
- *
- * <p>So for custom blocks only, the per tick progress is capped: the dig takes ~1.25 s on screen, the
- * client never removes a block on its own, and the removal the server sends is applied as it arrives.
- * A second guard skips the client's completion prediction in {@code continueDestroyBlock}.
- */
+/** Local mining references and conservative prediction checks. Server updates always run. */
 public final class BreakFlickerFilter {
 	private static final Logger LOGGER = LoggerFactory.getLogger("orqol");
-	/** Maximum destroy progress per tick for a custom block: fills the bar in 25 ticks. */
-	private static final float MAX_STEP = 0.04F;
 	/** How long {@code /orqol watch} keeps logging block updates. */
 	private static final long WATCH_MS = 20000L;
 	private static final double WATCH_RADIUS = 8.0;
 
 	private static long watchUntil;
-	private static long lastDeferLog;
-	private static BlockPos lastDeferPos;
+
+	private record Restored(WeakReference<Level> level, BlockState state) {}
+	private static final Cache<BlockPos, Restored> RESTORED = CacheBuilder.newBuilder()
+		.maximumSize(32).expireAfterAccess(1500, TimeUnit.MILLISECONDS).build();
 
 	private BreakFlickerFilter() {
 	}
@@ -50,45 +39,58 @@ public final class BreakFlickerFilter {
 		return System.currentTimeMillis() < watchUntil;
 	}
 
-	/** Whether the client should leave this break to the server instead of predicting it. */
-	public static boolean deferBreak(Minecraft minecraft, BlockPos pos) {
-		if (!enabled(minecraft)) {
-			return false;
-		}
-		return isCustomBlock(minecraft.level.getBlockState(pos));
+	public static boolean enabled(Minecraft client) {
+		return client.player != null && client.level != null && !client.player.getAbilities().instabuild
+			&& !client.player.isSpectator() && OrqolConfig.get().customBlockBreakSmooth
+			&& !OrqolConfig.get().safeMode && OrqolGate.isOriginRealms();
 	}
 
-	/**
-	 * Caps the client's own breaking speed for custom blocks so vanilla never takes its instant break
-	 * branch (see the class comment). Called for every destroy progress query.
-	 */
-	public static float capDestroyProgress(BlockState state, Player player, float progress) {
-		if (progress <= MAX_STEP) {
-			return progress;
-		}
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft.player == null || player != minecraft.player || !enabled(minecraft)) {
-			return progress;
-		}
-		if (!isCustomNoteBlock(state) || minecraft.player.getAbilities().instabuild) {
-			return progress;
-		}
-		return MAX_STEP;
+	public static boolean managed(Minecraft client, BlockState state) {
+		return (MiningMaterials.reference(state) != null || CustomBlockRules.family(state) != CustomBlockRules.Family.VANILLA)
+			&& enabled(client);
 	}
 
-	/** Diagnostic: logs the break state the client is in when we hold a custom block break back. */
-	public static void logDefer(BlockPos pos, float progress, boolean wasDestroying) {
-		if (!isWatching()) {
-			return;
+	/** The same state is used for the initial instant check and every subsequent tick.
+	 * Let Minecraft account for tool components, effects, attributes, water and footing. */
+	public static float progress(Minecraft client, BlockPos pos, float original) {
+		if (!(original > 0) || client.level == null) return original;
+		BlockState reference = MiningMaterials.reference(client.level.getBlockState(pos));
+		if (reference == null || !enabled(client)) return original;
+		float step = reference.getDestroyProgress(client.player, client.level, pos);
+		return Float.isFinite(step) && step >= 0 ? step : original;
+	}
+
+	// Only a sequence correction from air/fluid to a known material indicates a rollback.
+	// Placing another identical block after a confirmed break should remain responsive.
+	public static void observeRollback(Level level, BlockPos pos, BlockState verified) {
+		if (verified.is(net.minecraft.world.level.block.Blocks.NOTE_BLOCK) || MiningMaterials.reference(verified) == null) return;
+		Minecraft client = Minecraft.getInstance();
+		if (client.level != level || !enabled(client)) return;
+		BlockState local = level.getBlockState(pos);
+		if (local != verified && (local.isAir() || local == verified.getFluidState().createLegacyBlock())) {
+			RESTORED.put(pos.immutable(), new Restored(new WeakReference<>(level), verified));
+			if (isWatching()) LOGGER.info("[ORQoL] mining rollback {} -> {}", pos, verified);
 		}
-		long now = System.currentTimeMillis();
-		if (pos.equals(lastDeferPos) && now - lastDeferLog < 1000L) {
-			return;
-		}
-		lastDeferPos = pos.immutable();
-		lastDeferLog = now;
-		LOGGER.info("[ORQoL] holding break of {} progress={} isDestroying={} -> keeping the dig alive",
-			pos, progress, wasDestroying);
+	}
+
+	public static boolean restored(Level level, BlockPos pos, BlockState state) {
+		var record = RESTORED.getIfPresent(pos);
+		return record != null && record.level().get() == level && record.state() == state;
+	}
+
+	/** Avoid removing the player's support or a server-managed block before confirmation. */
+	public static boolean keepSolid(Minecraft client, BlockPos pos, BlockState state) {
+		if (state.is(net.minecraft.world.level.block.Blocks.NOTE_BLOCK)
+				|| MiningMaterials.reference(state) == null || state.hasBlockEntity() || !client.player.mayBuild()) return true;
+		var box = client.player.getBoundingBox();
+		double top = pos.getY() + 1.0;
+		return box.minY >= pos.getY() && box.minY <= top + 0.01
+			&& box.maxX > pos.getX() && box.minX < pos.getX() + 1.0
+			&& box.maxZ > pos.getZ() && box.minZ < pos.getZ() + 1.0;
+	}
+
+	public static void logCompletion(BlockPos pos, boolean deferred, boolean repeated) {
+		if (isWatching()) LOGGER.info("[ORQoL] break {} prediction={} serverRestored={}", pos, !deferred, repeated);
 	}
 
 	/**
@@ -103,7 +105,7 @@ public final class BreakFlickerFilter {
 		if (minecraft.player == null || minecraft.level != level) {
 			return;
 		}
-		if (minecraft.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 24.0 * 24.0) {
+		if (minecraft.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > WATCH_RADIUS * WATCH_RADIUS) {
 			return;
 		}
 		BlockState current = level.getBlockState(pos);
@@ -116,19 +118,35 @@ public final class BreakFlickerFilter {
 	}
 
 	/** Diagnostic: logs a fresh click on a custom block, with the numbers vanilla uses for instant break. */
-	public static void logStartDestroy(Minecraft minecraft, BlockPos pos, BlockState state) {
+	public static void logStartDestroy(Minecraft minecraft, BlockPos pos, BlockState state, int sequence) {
 		if (!isWatching() || minecraft.player == null || minecraft.level == null) {
 			return;
 		}
-		LOGGER.info("[ORQoL] start destroy {} {} oneTickProgress={} instabuild={}",
-			pos, describe(state),
-			state.getDestroyProgress(minecraft.player, minecraft.level, pos),
-			minecraft.player.getAbilities().instabuild);
+		float step = state.getDestroyProgress(minecraft.player, minecraft.level, pos);
+		LOGGER.info("[ORQoL] start destroy {} {} carrierStep={} reference={} effectiveStep={} managed={} sequence={} tick={}",
+			pos, describe(state), step, MiningMaterials.reference(state), progress(minecraft, pos, step), managed(minecraft, state),
+			sequence, minecraft.level.getGameTime());
+	}
+
+	public static void logCrack(MiningFeedback dig, int incoming, int shown) {
+		LOGGER.info("[ORQoL] mining crack tick={} sequence={} incoming={} shown={} pending={}",
+			dig.level.getGameTime(), dig.sequence, incoming, shown, dig.pending());
+	}
+
+	public static void logTick(Minecraft client, MiningFeedback dig, float carrier, float step, float applied, float actual) {
+		var player = client.player;
+		var fatigue = player.getEffect(net.minecraft.world.effect.MobEffects.MINING_FATIGUE);
+		LOGGER.info("[ORQoL] mining tick={} sequence={} pos={} item={} slot={} carrier={} material={} applied={} before={} "
+				+ "stage={} rate={} efficiency={} tool={} fatigue={} ground={}", client.level.getGameTime(), dig.sequence,
+			dig.pos, player.getMainHandItem().getItem(), dig.slot, carrier, step, applied, actual,
+			dig.stage(), player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.BLOCK_BREAK_SPEED),
+			player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MINING_EFFICIENCY),
+			player.getMainHandItem().getDestroySpeed(dig.reference), fatigue == null ? -1 : fatigue.getAmplifier(), player.onGround());
 	}
 
 	/** Logs a server block update while {@code /orqol watch} is active. */
 	public static void logServerUpdate(Minecraft minecraft, BlockPos pos, BlockState previous, BlockState incoming) {
-		if (!isWatching() || minecraft.player == null) {
+		if (!isWatching() || minecraft.player == null || previous == incoming) {
 			return;
 		}
 		if (minecraft.player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
@@ -136,27 +154,6 @@ public final class BreakFlickerFilter {
 			return;
 		}
 		LOGGER.info("[ORQoL] block update {} {} -> {}", pos, describe(previous), describe(incoming));
-	}
-
-	public static boolean isCustomBlock(BlockState state) {
-		if (!(state.getBlock() instanceof NoteBlock) && !(state.getBlock() instanceof TripWireBlock)) {
-			return false;
-		}
-		return state.getBlock() instanceof TripWireBlock
-			|| !CustomBlockRules.isVanillaDefaultState(state);
-	}
-
-	/**
-	 * Note block based custom blocks only: those are the ones with a low enough hardness to be broken in
-	 * a single client tick. Tripwire based customs keep their normal speed.
-	 */
-	private static boolean isCustomNoteBlock(BlockState state) {
-		return state.getBlock() instanceof NoteBlock && !CustomBlockRules.isVanillaDefaultState(state);
-	}
-
-	private static boolean enabled(Minecraft minecraft) {
-		return OrqolConfig.get().customBlockBreakSmooth && OrqolGate.isOriginRealms() && minecraft.level != null
-			&& minecraft.player != null;
 	}
 
 	private static String describe(BlockState state) {

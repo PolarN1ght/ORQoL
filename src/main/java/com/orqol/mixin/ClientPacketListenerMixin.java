@@ -1,7 +1,9 @@
 package com.orqol.mixin;
 
-import com.orqol.client.BlockPlacePredictor;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.orqol.client.BreakFlickerFilter;
+import com.orqol.client.MiningFeedback;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import com.orqol.client.CustomBlockItemPredictor;
 import com.orqol.client.StreakChestHighlights;
 import com.orqol.client.StreakTasks;
@@ -29,8 +31,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p>The server's block updates are applied untouched: they are the authority on whether a custom
  * block is still there, and swallowing one (as an earlier attempt did) leaves a block that can never be
- * broken. Anti flash work happens on the client prediction side instead
- * ({@link BreakFlickerFilter#capDestroyProgress}).
+ * broken. Only a verified state change can remove a custom note block during mining.
  *
  * <p>Section updates matter as much as single block updates here: a whole 16³ section can be re-sent,
  * so the block under the cursor may be corrected without any single block packet.
@@ -57,11 +58,21 @@ public abstract class ClientPacketListenerMixin {
 	@Unique
 	private BlockState orqol$watchedPrevious;
 
+	// Transform only this animation's stage before it reaches the renderer. Block
+	// updates and the original packet stay intact, including other players' cracks.
+	@ModifyExpressionValue(method = "handleBlockDestruction", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/network/protocol/game/ClientboundBlockDestructionPacket;getProgress()I"))
+	private int orqol$observeCrack(int stage, ClientboundBlockDestructionPacket packet) {
+		if (Minecraft.getInstance().gameMode instanceof MiningFeedback.Listener listener) {
+			return listener.orqol$serverCrack(packet.getId(), packet.getPos(), stage);
+		}
+		return stage;
+	}
+
 	@Inject(method = "handleBlockUpdate", at = @At("HEAD"))
 	private void orqol$capturePrevious(ClientboundBlockUpdatePacket packet, CallbackInfo ci) {
 		Minecraft minecraft = Minecraft.getInstance();
 		orqol$previousState = minecraft.level == null ? null : minecraft.level.getBlockState(packet.getPos());
-		BlockPlacePredictor.onServerBlockUpdate();
 	}
 
 	@Inject(method = "handleBlockUpdate", at = @At("RETURN"))
@@ -73,12 +84,11 @@ public abstract class ClientPacketListenerMixin {
 		}
 		BlockPos pos = packet.getPos();
 		BreakFlickerFilter.logServerUpdate(Minecraft.getInstance(), pos, previous, packet.getBlockState());
-		CustomBlockItemPredictor.onServerBlockUpdate(pos, packet.getBlockState());
+		CustomBlockItemPredictor.onServerBlockUpdate(Minecraft.getInstance().level, pos, packet.getBlockState());
 	}
 
 	@Inject(method = "handleChunkBlocksUpdate", at = @At("HEAD"))
 	private void orqol$captureSection(ClientboundSectionBlocksUpdatePacket packet, CallbackInfo ci) {
-		BlockPlacePredictor.onServerBlockUpdate();
 		Minecraft minecraft = Minecraft.getInstance();
 		orqol$watchedPos = null;
 		orqol$watchedPrevious = null;
@@ -90,6 +100,10 @@ public abstract class ClientPacketListenerMixin {
 
 	@Inject(method = "handleChunkBlocksUpdate", at = @At("RETURN"))
 	private void orqol$afterSection(ClientboundSectionBlocksUpdatePacket packet, CallbackInfo ci) {
+		var level = Minecraft.getInstance().level;
+		if (level != null && CustomBlockItemPredictor.pending()) {
+			packet.runUpdates((position, state) -> CustomBlockItemPredictor.onServerBlockUpdate(level, position, state));
+		}
 		BlockPos pos = orqol$watchedPos;
 		BlockState previous = orqol$watchedPrevious;
 		orqol$watchedPos = null;

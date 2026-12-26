@@ -1,112 +1,80 @@
 package com.orqol.blocks;
 
+import com.orqol.compat.jade.JadeBlockNames;
+import com.orqol.config.OrqolConfig;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.level.block.NoteBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 
-/**
- * Client-side interaction rules for Origin Realms custom blocks.
- *
- * <p>Origin Realms builds its decorative blocks out of note blocks; hitting one would normally play
- * a note, which is undesirable on furniture. The upstream custom block list marks the few blocks that
- * <em>are</em> meant to be clickable (e.g. {@code plant_box}).
- *
- * <p>Unlike the original mod, an untouched vanilla note block (default instrument/note/powered) keeps
- * normal behaviour, so player-placed note blocks still work.
- */
+/** Model identity is shared by mining and building. Never infer a custom block from a tuned note. */
 public final class CustomBlockRules {
-	private CustomBlockRules() {
-	}
+	private CustomBlockRules() {}
 
-	/**
-	 * @param knownCustom       the state was found in the custom block list
-	 * @param intractable       that entry is meant to be clickable
-	 * @param vanillaDefaultRef the state is exactly a vanilla default note block
-	 */
-	public static boolean shouldSwallowInteraction(boolean knownCustom, boolean intractable, boolean vanillaDefaultRef) {
-		if (knownCustom) {
-			return !intractable;
+	public enum Family {
+		VANILLA, INTERACTIVE, WOOD, STONE, DECOR;
+		public boolean building() {
+			return this == WOOD || this == STONE || this == DECOR;
 		}
-		return !vanillaDefaultRef;
 	}
 
-	/** Buckets that need the server's normal right-click on a fishing barrel. */
-	public static boolean isFishingBarrelBucket(ItemStack stack, String polymerId) {
-		// OR sends custom fish such as originrealms:bass_bucket as vanilla cod buckets.
-		if (stack.is(Items.WATER_BUCKET) || stack.is(Items.COD_BUCKET) || stack.is(Items.SALMON_BUCKET)
-				|| stack.is(Items.PUFFERFISH_BUCKET) || stack.is(Items.TROPICAL_FISH_BUCKET)) {
-			return true;
+	public static Family family(String model) {
+		if (model == null) return Family.VANILLA;
+		String path;
+		if (model.startsWith("originrealms:block/")) path = model.substring("originrealms:block/".length());
+		else if (model.startsWith("minecraft:custom/")) path = model.substring("minecraft:custom/".length());
+		else if (model.startsWith("custom/")) path = model.substring("custom/".length());
+		else return Family.VANILLA;
+		if (path.startsWith("misc_blocks/wood/") || path.startsWith("aether/natural/wood/")) return Family.WOOD;
+		if (path.startsWith("minerals/") || path.startsWith("aether/minerals/") || path.contains("holystone")
+			|| path.startsWith("misc_blocks/stone/") || path.startsWith("misc_blocks/concrete/")
+			|| path.startsWith("misc_blocks/terracotta/")) return Family.STONE;
+		if (path.startsWith("misc_blocks/earth/")) {
+			if (path.contains("dirt") || path.contains("mud") || path.contains("soil")
+					|| path.contains("sand") && !path.contains("sandstone") || path.contains("ash/")) return Family.DECOR;
+			return Family.STONE;
 		}
-		// A different custom item can use the empty bucket as a carrier.
-		if (polymerId == null) {
-			return stack.is(Items.BUCKET);
-		}
-		return polymerId.equals("minecraft:bucket") || polymerId.equals("originrealms:bucket")
-			|| polymerId.endsWith(":water_bucket") || polymerId.endsWith("/water_bucket");
+		if (path.startsWith("misc_blocks/quilted_wool/") || path.startsWith("misc_blocks/moss/")
+			|| path.startsWith("misc_blocks/ice/") || path.startsWith("misc_blocks/mushroom/")) return Family.DECOR;
+		// Workstations, barrels, planters and unclassified new models belong to the server.
+		return Family.INTERACTIVE;
 	}
 
-	/**
-	 * Whether a swallowed interaction should instead fall through to the held item.
-	 *
-	 * <p>Vanilla note blocks eat a right-click: {@code useWithoutItem} tunes the note and returns
-	 * {@code SUCCESS}, so the held block is never placed. On Origin Realms every decorative block is a
-	 * note block, which makes it impossible to place blocks against furniture. When the player holds
-	 * something, the interaction is passed through to the item ({@code BlockItem#useOn} and friends)
-	 * instead of being consumed.
-	 *
-	 * @param swallow    the interaction would normally be swallowed (a custom, non-clickable block)
-	 * @param holdingItem the interacting hand holds a non-empty stack
-	 * @param enabled    the user setting is on
-	 */
-	public static boolean shouldPassToHeldItem(boolean swallow, boolean holdingItem, boolean enabled) {
-		return enabled && swallow && holdingItem;
+	public static Family family(BlockState state) {
+		return state.is(Blocks.NOTE_BLOCK) ? family(JadeBlockNames.noteModel(state)) : Family.VANILLA;
 	}
 
-	/**
-	 * Whether the client's own answer to a right-click leaves room for a placement.
-	 *
-	 * <p>{@code SUCCESS} means a block took the click for itself - a chest or a workbench opened, a
-	 * note block played a note. Origin Realms's custom block items are Polymer sticks, so a click that
-	 * is really going to place something comes back as {@code PASS}: the client could not do it, the
-	 * server will. Predicting a block after {@code SUCCESS} is what put a ghost block next to every
-	 * menu.
-	 */
-	public static boolean resultAllowsPlacement(net.minecraft.world.InteractionResult result) {
-		return result == null || !result.consumesAction();
+	/** Require a counterpart in the active pack. A special log model alone is not evidence. */
+	public static String strippedModel(String model) {
+		if (model == null || !model.startsWith("originrealms:block/")) return null;
+		int start = model.lastIndexOf('/') + 1;
+		String name = model.substring(start);
+		if (name.startsWith("stripped_") || !(name.endsWith("_log") || name.endsWith("_log_1")
+				|| name.endsWith("_wood") || name.endsWith("_wood_1"))) return null;
+		return model.substring(0, start) + "stripped_" + name;
 	}
 
-	/**
-	 * Whether a right-click on this block can end with a block being placed, i.e. whether the instant
-	 * preview is allowed to draw anything.
-	 *
-	 * <p>Right-clicking a workbench, a chest or an Origin Realms workstation with a block in hand
-	 * <em>opens or uses</em> that block; nothing gets placed, and predicting a placement left a ghost
-	 * block floating next to the menu for a few seconds. A block that has a block entity is handled by
-	 * its own menu, and a note block furniture piece is only pass-through when it is decorative - the
-	 * clickable ones (workstations, plant boxes) consume it.
-	 *
-	 * @param hasBlockEntity   the clicked state owns a block entity (chest, furnace, ...)
-	 * @param noteBlock        the clicked state is a note block, i.e. possibly server furniture
-	 * @param knownCustom      that state is in the custom block list
-	 * @param intractable      that entry is meant to be clickable
-	 * @param vanillaDefaultRef the state is exactly a vanilla default note block
-	 */
-	public static boolean canPredictPlacement(boolean hasBlockEntity, boolean noteBlock, boolean knownCustom,
-			boolean intractable, boolean vanillaDefaultRef) {
-		if (hasBlockEntity) {
-			return false;
-		}
-		if (!noteBlock) {
-			return true;
-		}
-		return shouldSwallowInteraction(knownCustom, intractable, vanillaDefaultRef);
+	public static boolean canStrip(BlockState state) {
+		String stripped = strippedModel(JadeBlockNames.noteModel(state));
+		return stripped != null && JadeBlockNames.hasNoteModel(stripped);
 	}
 
-	public static boolean isVanillaDefaultState(BlockState state) {
-		return state.getValue(NoteBlock.INSTRUMENT) == NoteBlockInstrument.HARP
-			&& state.getValue(NoteBlock.NOTE) == 0
-			&& !state.getValue(NoteBlock.POWERED);
+	public static boolean buildingSurface(BlockState state) {
+		return family(state).building() && !OrqolBlockRegistry.find(state)
+			.map(OrqolBlockRegistry.CustomBlock::intractable).orElse(false);
+	}
+
+	public static boolean enabled() {
+		return OrqolConfig.get().customBlockItemPass && OrqolGate.isOriginRealms();
+	}
+
+	public static boolean vanillaBlock(ItemStack stack, String polymerId) {
+		return polymerId == null && !stack.isEmpty() && stack.getItem() instanceof BlockItem
+			&& !(stack.getItem() instanceof net.minecraft.world.item.DispensibleContainerItem);
+	}
+
+	public static boolean resultAllowsPlacement(InteractionResult result) {
+		return result == InteractionResult.PASS;
 	}
 }

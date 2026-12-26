@@ -2,54 +2,11 @@ package com.orqol.update;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
-import java.net.*;
-import java.io.*;
+import java.io.IOException;
 import java.nio.file.*;
-import java.time.Duration;
-import java.util.Set;
-import javax.net.ssl.HttpsURLConnection;
 
 public final class UpdateClient implements ClientModInitializer {
-    static final String ROOT="https://github.com/PolarN1ght/ORQoL/releases/";
-    static byte[] fetch(String relative,int limit) throws IOException {
-        return fetch(relative, limit, n -> {});
-    }
-    static byte[] fetch(String relative,int limit,java.util.function.IntConsumer progress) throws IOException {
-        URI url=URI.create(ROOT+relative);
-        long until=System.nanoTime()+Duration.ofSeconds(90).toNanos();
-        for (int hop=0;hop<5;hop++) {
-            if (!"https".equals(url.getScheme()) || url.getUserInfo()!=null ||
-                (url.getPort()!=-1 && url.getPort()!=443) ||
-                !Set.of("github.com","release-assets.githubusercontent.com","objects.githubusercontent.com").contains(url.getHost()))
-                throw new IOException("Unexpected redirect");
-            HttpsURLConnection conn=(HttpsURLConnection)url.toURL().openConnection();
-            conn.setConnectTimeout(7000);
-            conn.setReadTimeout(10000);
-            conn.setInstanceFollowRedirects(false);
-            conn.setUseCaches(false);
-            conn.setRequestProperty("User-Agent","ORPlus/10.2");
-            try {
-                int code=conn.getResponseCode();
-                if (code==301 || code==302 || code==303 || code==307 || code==308) {
-                    url=url.resolve(conn.getHeaderField("Location"));
-                    continue;
-                }
-                if (code!=200 || conn.getContentLengthLong()>limit) throw new IOException("HTTP "+code);
-                try(var in=conn.getInputStream(); var out=new ByteArrayOutputStream()) {
-                    byte[] chunk=new byte[32768];
-                    for(int n;(n=in.read(chunk))!=-1;) {
-                        if (out.size()+n>limit || System.nanoTime()>until) throw new IOException("Download limit");
-                        out.write(chunk,0,n);
-                        progress.accept(out.size());
-                    }
-                    return out.toByteArray();
-                }
-            } finally { conn.disconnect(); }
-        }
-        throw new IOException("Redirect limit");
-    }
     private static final String LEGACY_ID = "originrealmsplus_updates";
-    private static final String MANIFEST = "orqol-26.3.update";
 
     private static boolean hasControl(FabricLoader loader) {
         if (!loader.isModLoaded(LEGACY_ID)) return true;
@@ -72,7 +29,7 @@ public final class UpdateClient implements ClientModInitializer {
                 return known;
             }
         }
-        data = version.equals(latest.version()) ? latestData : fetch("download/v"+version+"/"+MANIFEST,512);
+        data = version.equals(latest.version()) ? latestData : ReleaseSources.LIVE.installed(version).receipt();
         Release current = Release.verify(data);
         if (!current.version().equals(version)) throw new IOException("Wrong local version");
         current.check(app.target);
@@ -100,8 +57,10 @@ public final class UpdateClient implements ClientModInitializer {
                 try (var channel=app.lockFile(); var lock=channel.tryLock()) {
                     if (lock==null) return;
                     System.out.println("[ORPlus Update] Built-in check: "+version);
-                    byte[] data=fetch("latest/download/"+MANIFEST,512);
-                    Release next=Release.verify(data);
+                    var selected = ReleaseSources.LIVE.latest();
+                    byte[] data = selected.receipt();
+                    Release next = selected.release();
+                    System.out.println("[ORPlus Update] Verified channel: " + selected.site() + " " + next.version());
                     if (!next.isNewerThan(version) && !next.version().equals(version)) {
                         System.out.println("[ORPlus Update] Installed version ahead of channel: "+version);
                         return;
@@ -111,10 +70,9 @@ public final class UpdateClient implements ClientModInitializer {
                         System.out.println("[ORPlus Update] Already current: "+old.version());
                         return;
                     }
-                    ui.announce(old.version(),next);
-                    byte[] bytes=fetch("download/v"+next.version()+"/ORPlus-"+next.version()+"-fabric-26.3.jar",next.size(),ui::progress);
+                    ui.announce(old.version(),next,selected.site());
+                    byte[] bytes = ReleaseSources.LIVE.payload(selected,ui::progress);
                     ui.status(UpdateUi.Phase.VERIFY);
-                    next.check(bytes);
                     app.save("ORPlus.pending",bytes);
                     app.save("pending.update",data);
                     Runtime.getRuntime().addShutdownHook(new Thread(()->{

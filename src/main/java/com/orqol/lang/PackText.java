@@ -3,6 +3,8 @@ package com.orqol.lang;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,7 +39,10 @@ public final class PackText {
 		+ "sells for:|each (?:cosmetic from this crate|purchase) has |days until streak resets:|"
 		+ "all \\d|waters a\\s*\\d|\\d+(?:\\.\\d+)?% off the full outfit|buy \\d+x or more of this bundle|"
 		+ "your planter box must be watered|(?:hard|challenging): \\(|fish:|queue:|fertilizer:\\s*\\d)");
-	private static final Pattern ANCHOR = Pattern.compile("[\ua470-\ua47f] |[\\p{Co}]|\\d+(?:,\\d{3})*(?:\\.\\d+)?|[$%]|/pets|[A-Z]{2,}");
+	private static final Pattern BALANCE = Pattern.compile("You have ([\ue000-\ue00f]) ([0-9][0-9,]*)");
+	private static final Pattern RESET = Pattern.compile("Next Reset: (\\d+) (hours?|minutes?) and (\\d+) (minutes?|seconds?)");
+	private static final Pattern MEASUREMENTS = Pattern.compile("\\d+(?:\\.\\d+)? cm(?: \\| \\d+(?:\\.\\d+)? cm){2}");
+	private static final Pattern ANCHOR = Pattern.compile("[\ua470-\ua47f] |[\\p{Co}]|\\d+(?:,\\d{3})*(?:\\.\\d+)?|[$%•✕→]|/(?:pets|friend|trade|navigator)|[A-Z]{2,}");
 
 	public static String offer(String text, Function<String, String> lookup) {
 		if (!text.regionMatches(true, 0, "Buy ", 0, 4)) return null;
@@ -62,6 +67,29 @@ public final class PackText {
 		return offer(key, lookup);
 	}
 
+	// The click prefix and its action can be adjacent components with no space between them.
+	private static final Pattern JOINED_ACTION = Pattern.compile(
+		"^(?:[\ue100-\ue103\ue200-\ue203] )?(?:- )?((?:Shift\\+)?(?:Left|Right|Shift)-Click to[A-Z].*)$");
+
+	// Structured rows need their marker and its original style even when a dictionary
+	// value only contains the prose. Do not generalize this to player names or song titles.
+	static String tooltipLabel(String raw) {
+		if (raw.length() <= 200 && raw.contains("-Click to")) {
+			Matcher action = JOINED_ACTION.matcher(raw);
+			if (action.matches()) {
+				String hint = Lang.patternTranslate(action.group(1));
+				if (hint != null && !hint.equals(action.group(1))) return raw.substring(0, action.start(1)) + hint;
+			}
+		}
+		if (raw.length() < 3 || raw.length() > 200 || raw.charAt(1) != ' '
+				|| "•✕→".indexOf(raw.charAt(0)) < 0) return null;
+		if (raw.startsWith("• ") && !(raw.endsWith(" first") || raw.endsWith(" (Default)") || raw.endsWith(" (ascending)")
+				|| raw.endsWith(" (descending)"))) return null;
+		String zh = Lang.dictionaryExact(raw);
+		if (zh == null) return null;
+		return zh.startsWith(raw.substring(0, 1)) ? zh : raw.substring(0, 2) + zh;
+	}
+
 	public static String formula(String text) {
 		if (text == null || text.length() > 320 || text.isEmpty()) return null;
 		String key = text.strip();
@@ -73,6 +101,20 @@ public final class PackText {
 		}
 		if (key.equalsIgnoreCase("or dresses up a pet in /pets")) return "也可以在 /pets 中给宠物换装。";
 		if (key.equalsIgnoreCase("1 hour ago")) return "1 小时前";
+		if (key.startsWith("You have ")) {
+			Matcher balance = BALANCE.matcher(key);
+			if (balance.matches()) return "你有 " + balance.group(1) + " " + balance.group(2);
+		}
+		if (key.startsWith("Next Reset: ")) {
+			Matcher reset = RESET.matcher(key);
+			if (reset.matches()) {
+				boolean hours = reset.group(2).startsWith("hour");
+				if (hours != reset.group(4).startsWith("minute")) return null;
+				return "下次重置：" + reset.group(1) + (hours ? "小时" : "分钟")
+					+ reset.group(3) + (hours ? "分钟" : "秒");
+			}
+		}
+		if (key.endsWith(" cm") && MEASUREMENTS.matcher(key).matches()) return key.replace(" cm", " 厘米");
 		boolean numeric = false;
 		for (int i = 0; i < key.length(); i++) {
 			char c = key.charAt(i);
@@ -209,7 +251,121 @@ public final class PackText {
 			return true;
 		}
 	}
-	private static final List<Wrap> WRAPS = List.of(
+	private static Map<String, List<Wrap>> wrapIndex(Wrap... phrases) {
+		var index = new TreeMap<String, List<Wrap>>(String.CASE_INSENSITIVE_ORDER);
+		for (Wrap w : phrases) index.computeIfAbsent(w.en[0], k -> new ArrayList<>()).add(w);
+		// Complete paragraphs must win over shorter descriptions with the same opening.
+		for (var rows : index.values()) rows.sort((a, b) -> Integer.compare(b.en.length, a.en.length));
+		return index;
+	}
+
+	private static final Map<String, List<Wrap>> WRAPS = wrapIndex(
+		new Wrap("Heavenly melodies once played with the|strum of this elegant instrument. It seemed,|for the time, the Aether was truly serene.",
+			"这件雅致的乐器曾奏响|天籁般的旋律。那时的天境，|仿佛真的一片安宁。"),
+		new Wrap("Use on two blocks to|hang garland between them",
+			"依次对两个方块使用，|即可在两者之间挂上花环。"),
+		new Wrap("The Iguanos too are capable of crafting|such fine tapestry and weaponry! Their|spears are carefully crafted; A crocodile's|tooth carved into a spearhead, attached to|a stick wrapped with moss.|Impressive handicraft!",
+			"鬣蜥人也能织出精美的挂毯，|打造精良的武器！他们制作长矛时|十分讲究，先把鳄鱼牙|雕成矛头，再绑到一根|缠着苔藓的木棍上。|真是好手艺！"),
+		new Wrap("The delicate ceramic pottery found|throughout the ancient villages of the|Overworld held high value in the past.|Often crafted by the most skilled artisans|of the old days- they are highly sought|after for their beautiful simplicity.",
+			"在主世界的古老村庄里，|随处可见这种精致的陶器。|它们当年可值钱了。|这些陶器大多出自当年的|能工巧匠之手，凭借简约之美|深受人们喜爱。"),
+		new Wrap("The remnants of a ruined industrial|structure. Ash from the deltas|falls like snow over the ruins, produced|long ago from an ancient volcanic|eruption. Since then, the factories remain|silent.",
+			"这里曾是一座工厂。|很久以前，一场火山喷发|留下的灰烬从三角洲飘来，|像雪一样落在废墟上。|从那以后，工厂便再也|没有响起过机器声。"),
+		new Wrap("These old banners used to act as beacons|for travelers to signify safe shelters and|hideouts during dark times. Considering the|banner's tattered state, it can only|assumed the locations in question aren't|so secure anymore.",
+			"在那段黑暗的岁月里，|这些旧旗帜曾为旅人指路，|标出安全的避难所和藏身处。|看着这些破烂的旗帜，|恐怕当年的那些地方|如今也不再安全了。"),
+		new Wrap("These wooden stakes, commonly found in|the ruins of ancient villages, were used|as a defense against monsters spoken of|in archaic writings. Seemingly, the|stakes only kept these unseen horrors|at bay for so long.",
+			"这些木桩常见于古老村庄的|废墟中，曾用来抵御|古籍中记载的怪物。|看来，这些木桩也只能|暂时挡住那些|看不见的威胁。"),
+		new Wrap("explorers used blazing torches like|this to guide them through the dead|of night and the depths of the|Overworld. Now that torch is passed|down to you, use it to embark on|your own journey!",
+			"探险者们曾用这样的烈焰火把|在漆黑的夜里照亮道路，|探索主世界的深处。|如今这支火把传到了你手中，|带上它，踏上|属于你自己的旅程吧！"),
+		new Wrap("Stored within these long-abandoned|caskets are the resources harvested from|a great excavation held ages ago.|Whoever left them for you to discover,|did not do so intentionally...",
+			"这些废弃已久的箱子里，|存放着很久以前一场|大规模挖掘的收获。|把东西留在这里的人，|可没打算让你找到它们……"),
+		new Wrap("The Iguanos too are capable of crafting|such fine tapestry and weaponry! Their|spears are carefully crafted; A crocodile's|tooth carved into a spearhead, attached to|a stick wrapped with moss.",
+			"鬣蜥人也能织出精美的挂毯，|打造精良的武器！他们制作长矛时|十分讲究，先把鳄鱼牙|雕成矛头，再绑到一根|缠着苔藓的木棍上。"),
+		new Wrap("These fascinating pottery pieces, crafted by|the claws of lizard artificers- are used for|more than simple storage. Though essential|for carrying water, these sacred ceramics|contained the belongings of bygone brethren.",
+			"蜥蜴工匠用利爪塑出了这些|精美的陶器。它们的用途|远不止储物。除了用来盛水，|这些神圣的陶器还曾装着|逝去同胞的遗物。"),
+		new Wrap("This age-old form of currency was once|used by my people, but it became obsolete|when the villagers of the Overworld|discovered opulent green and red gems.|One man's trash is another man's treasure!",
+			"我的族人曾用这种古老的货币。|后来，主世界的村民发现了|璀璨的绿色和红色宝石，|这种货币也就被淘汰了。|有人弃如敝屣，有人视若珍宝！"),
+		new Wrap("This prestigious cup was drank from the|wealthiest of the Overworld- but some might|have never envisioned that their demise|would arrive from the sip of a poisoned|refreshment.",
+			"主世界最富有的人曾用这只|名贵的杯子喝酒。|其中一些人或许从未想过，|一口被人下了毒的饮料|就会要了他们的命。"),
+		new Wrap("Eventually, they became obsolete after|the invention of the sturdy and|efficient Iron minecart- developed by an|innovative miner.",
+			"后来，一位富有创意的矿工|发明了铁矿车。|铁矿车既结实又高效，|这些木矿车也就被淘汰了。"),
+		new Wrap("These age-old torches illuminate many|archaic structures throughout the|Overworld- even the ancient ruins you|found these from.",
+			"这些古老的火把照亮了|主世界的许多古建筑，|也照亮了你发现它们的|那片远古遗迹。"),
+		new Wrap("This age-old form of currency was once|used by my people, but it became obsolete|when the villagers of the Overworld|discovered opulent green and red gems.",
+			"我的族人曾用这种古老的货币。|后来，主世界的村民发现了|璀璨的绿色和红色宝石，|这种货币也就被淘汰了。"),
+		new Wrap("such fine tapestry and weaponry! Their|spears are carefully crafted; A crocodile's|tooth carved into a spearhead, attached to|a stick wrapped with moss.",
+			"如此精美的挂毯和武器！|他们制作长矛时十分讲究，|把鳄鱼牙雕成矛头，|绑在缠着苔藓的木棍上。"),
+		new Wrap("Miners of the old days used these rickety|wooden minecarts for transportation|through caves deep within the Overworld.",
+			"过去，矿工们乘坐这些|摇摇晃晃的木矿车，|穿行于主世界深处的洞穴中。"),
+		new Wrap("Obtain a rare Relic by slaying|Wraiths, Toxic Sporents, or The|Marauder",
+			"击败幽魂、剧毒孢子兽或|以下首领，可获得稀有遗物：|Marauder"),
+		new Wrap("Often crafted by the most skilled artisans|of the old days- they are highly sought|after for their beautiful simplicity.",
+			"这些陶器大多出自当年的|能工巧匠之手，凭借简约之美|深受人们喜爱。"),
+		new Wrap("Shift-click a player or use|/friend to add them as a|friend",
+			"按住潜行键点击玩家，|或使用 /friend 命令|将其加为好友"),
+		new Wrap("Soil is consumed when the|crop begins to grow, and is|only required once per harvest.",
+			"作物开始生长时会消耗土壤，|每一轮种植|只需使用一次。"),
+		new Wrap("Stored within these long-abandoned|caskets are the resources harvested from|a great excavation held ages ago.",
+			"这些废弃已久的箱子里，|存放着很久以前一场|大规模挖掘的收获。"),
+		new Wrap("The delicate ceramic pottery found|throughout the ancient villages of the|Overworld held high value in the past.",
+			"在主世界的古老村庄里，|随处可见这种精致的陶器。|它们当年可值钱了。"),
+		new Wrap("This means spending money on our|webstore will guarantee you to get|ranks as a bonus reward.",
+			"也就是说，在我们的|网页商店消费，就会|额外获得 Rank 奖励。"),
+		new Wrap("Timeworn furnishings that, surprisingly,|remain adequate, due to their ancient,|yet sufficient carpentry techniques.",
+			"这些家具年头虽久，|用起来却还很趁手。|看来当年的木匠自有一套本事。"),
+		new Wrap("Trade items with another player|by Shift-Clicking them or with|/trade",
+			"按住潜行键点击其他玩家，|或输入以下命令与其交易：|/trade"),
+		new Wrap("Turn gestures you unlocked back|into tokens, which you can trade|or redeem again",
+			"将已解锁的动作还原为代币，|可用来交易，|也可以再次兑换"),
+		new Wrap("Using soil will allow your|planter box to grow higher|star quality crops.",
+			"在种植箱中加入土壤，|就能种出星级|更高的作物。"),
+		new Wrap("Watering can be done with|buckets, watering cans and|even sprinklers.",
+			"浇水时可以使用|水桶、浇水壶，|也可以用洒水器。"),
+		new Wrap("/friend to add them as a|friend",
+			"使用 /friend|加他们为好友"),
+		new Wrap("Allows walking on water|by freezing it momentarily",
+			"能让水面短暂结冰，|使你能在水上行走"),
+		new Wrap("Click a token in your inventory|to place it, then redeem it",
+			"点击背包中的代币放入此处，|然后兑换"),
+		new Wrap("Dash forward when|performing jab attacks",
+			"进行突刺攻击时|向前冲刺"),
+		new Wrap("Everything Origin Realms has|to offer, one click away",
+			"起源领域的一切，|一键直达"),
+		new Wrap("Incomplete - Put together fragments in an|Archeology Table to complete this Artifact.",
+			"尚未集齐。请在考古台|拼合碎片，还原这件神器。"),
+		new Wrap("Insert Fragments to|restore into Artifacts",
+			"放入碎片，|还原神器"),
+		new Wrap("Makes ore drops automatically get|smelted from mined blocks",
+			"挖掘矿石时，|掉落物会自动熔炼"),
+		new Wrap("Pose limbs, equip armor|and paint in any color",
+			"调整四肢姿势、穿戴盔甲，|还可以涂上任意颜色"),
+		new Wrap("Purchased from Jacko's market|or looted through the world.",
+			"可在 Jacko 的摊位购买，|也可在世界各地搜寻获得。"),
+		new Wrap("Purchased from Jeckyl's|market stall at Origin Isles.",
+			"可在起源群岛集市上|Jeckyl 的摊位购买。"),
+		new Wrap("Read the rules of|Origin Realms",
+			"阅读起源领域|服务器规则"),
+		new Wrap("Redeem tokens for cosmetics|and finishes",
+			"使用代币兑换|饰品和炫彩"),
+		new Wrap("Set your Realm chat|to private or global",
+			"将领域聊天设为|私密或全局"),
+		new Wrap("Techniques that I used to practice back|in the day when I was alive!",
+			"这些手艺，|我生前也常练习！"),
+		new Wrap("Travel to the Open World using|/navigator",
+			"使用以下命令前往开放世界：|/navigator"),
+		new Wrap("Travel to your Aether|to reset it",
+			"前往你的天境|进行重置"),
+		new Wrap("Travel to your Nether|to reset it",
+			"前往你的下界|进行重置"),
+		new Wrap("View your profile|and stats",
+			"查看个人资料|和统计数据"),
+		new Wrap("Whoever left them for you to discover,|did not do so intentionally...",
+			"把东西留在这里的人，|可没打算让你找到它们……"),
+		new Wrap("Wraiths, Toxic Sporents, or The|Marauder",
+			"幽魂、剧毒孢子兽或|Marauder"),
+		new Wrap("a stick wrapped with moss.|Impressive handicraft!",
+			"一根缠着苔藓的木棍。|真是好手艺！"),
+		new Wrap("Travel to your Overworld|to reset it",
+			"前往你的主世界|进行重置"),
 		new Wrap("You must defeat the Marauder|boss to wield this item's power",
 			"必须击败 Marauder，|才能发挥这件装备的力量。"),
 		new Wrap("In the past, villagers used these log|barricades to fortify their villages and|defend themselves from the monsters that|lurked in the night. Considering the state|you find them in now, we can only imagine|the horrors they faced.",
@@ -294,7 +450,7 @@ public final class PackText {
 				continue;
 			}
 			if (i + 1 == lines.size() || raw.length() < 14) continue;
-			for (Wrap w : WRAPS) {
+			for (Wrap w : WRAPS.getOrDefault(raw, List.of())) {
 				if (!w.matches(lines, i)) continue;
 				boolean safe = true;
 				for (int j = 0; j < w.en.length; j++) {

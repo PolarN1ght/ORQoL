@@ -39,7 +39,7 @@ public final class StreakChestHighlights {
 		else if (slot >= 0 && slot < 54) dirty |= allSlots & (1L << slot);
 	}
 
-	static boolean storage(int rows, String title) {
+	public static boolean storage(int rows, String title) {
 		// OR 的商店、图鉴等也使用 ChestMenu，面板标题以自定义偏移字形开头。
 		return (rows == 3 || rows == 6) && !title.startsWith("\ueff3");
 	}

@@ -122,9 +122,10 @@ public final class OrqolBlockRegistry {
 				continue;
 			}
 			boolean matched = true;
-			for (Object expected : candidate.state().values()) {
+			for (var property : candidate.state().entrySet()) {
+				Object expected = property.getValue();
 				Object wanted = expected instanceof Double d ? Integer.valueOf(d.intValue()) : expected;
-				if (!values.containsValue(wanted)) {
+				if (!java.util.Objects.equals(values.get(property.getKey()), wanted)) {
 					matched = false;
 					break;
 				}

@@ -2144,6 +2144,8 @@
     "originrealms:block/decorations/tall_torch": "高火把",
     "originrealms:block/furniture/park_bench": "公园长椅",
     "originrealms:item/decorations/mud_cover": "泥土块",
-    "originrealms:item/decorations/hay_cover": "干草覆盖层"
+    "originrealms:item/decorations/hay_cover": "干草覆盖层",
+    "custom/entities/banker/banker_bag": "银行家的红宝石袋",
+    "custom/minerals/ruby/ruby_crystal": "红宝石晶簇"
   }
 }

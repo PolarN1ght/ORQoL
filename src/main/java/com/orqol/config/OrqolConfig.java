@@ -222,41 +222,19 @@ public final class OrqolConfig {
 	public boolean largeGlyphs = true;
 	/** 额外强制保护的玩家名（大小写不敏感）。 */
 	public String[] protectedNames = new String[0];
-	/**
-	 * Origin Realms builds every decorative block out of a note block, and a note block eats the
-	 * right-click, so blocks can never be placed against furniture. With this on, right-clicking such
-	 * a block with something in hand runs the item instead (place the block, use the item).
-	 */
+	/** Master switch for custom right-click handling. Off restores vanilla input and previews. */
 	public boolean customBlockItemPass = true;
-	/**
-	 * The server decides whether a note block eats the click, so the client also tells it "I am
-	 * sneaking" for that one interaction (an input packet before the use packet, the real input right
-	 * after). Nothing else changes; {@code /orqol interact sneak off} keeps the spoof off.
-	 */
+	/** Resolve a verified tool/build conflict once, before vanilla tries either hand. */
+	public boolean smartBlockHands = true;
+	/** Simulate sneak only for verified placements against building surfaces. */
 	public boolean customBlockServerSneak = true;
-	/**
-	 * Latency compensation 1: place the block on the client immediately after a furniture click, even
-	 * if the client's own interaction did not change the world, so the block is visible at once. The
-	 * server's block update replaces it; an unconfirmed guess is rolled back after 5 s.
-	 */
+	/** Preview known Polymer blocks. Real BlockItems use vanilla prediction. */
 	public boolean customBlockInstantPlace = true;
-	/**
-	 * Latency compensation 2: skip the 4 tick right-click cooldown when placing blocks against
-	 * furniture, so holding the button keeps building.
-	 */
+	/** Skip the click delay only after a placement changed the target. */
 	public boolean customBlockFastPlace = true;
-	/**
-	 * Breaking a custom block sometimes makes the server answer "gone" (or "different state") first,
-	 * which shows as instant break + block reappearing + progress restarting. With this on, such an
-	 * answer is held back for a few frames while the attack button is held, so the progress keeps
-	 * running; the server state is applied right after.
-	 */
+	/** Use pack materials for mining feedback. The server removes custom note blocks. */
 	public boolean customBlockBreakSmooth = true;
-	/**
-	 * Origin Realms custom block items are sticks with a Polymer id, so the client cannot place
-	 * anything itself and the block only appears after a round trip. With this on the server's block
-	 * state is learned per item id and reused for an instant local preview.
-	 */
+	/** Learn custom item models from server replies at the matching placement position. */
 	public boolean customBlockPredict = true;
 	/**
 	 * Archaeology protection: while a shovel is held, suspicious sand / suspicious gravel is not broken,

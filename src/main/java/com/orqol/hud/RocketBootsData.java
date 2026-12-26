@@ -10,12 +10,13 @@ import net.minecraft.world.item.component.CustomModelData;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Reads the Origin Realms rocket boots charge data out of an item stack.
  *
- * <p>The server marks the boots as {@code minecraft:leather_boots}; historically with
- * {@code custom_model_data = 5} and the charge state in the Bukkit payload:
+ * <p>Current Winged Sandals are diamond boots identified by {@code $polymer:stack.id}.
+ * Older versions used leather boots with model 5 and the charge state in the Bukkit payload:
  * <ul>
  *     <li>{@code RocketFuel} - current fuel, 12 units per rocket charge</li>
  *     <li>{@code xcore:item-registry-key} - {@code "rocket_boots_<max>"}</li>
@@ -28,6 +29,8 @@ import java.util.List;
  * plausible nested names.
  */
 public final class RocketBootsData {
+	private static final Identifier DIAMOND_BOOTS = Identifier.withDefaultNamespace("diamond_boots");
+	private static final Pattern ROCKET_ID = Pattern.compile("originrealms:rocket_boots_([1-9][0-9]*)");
 	public static final Identifier ROCKET_BOOT_ITEM = Identifier.withDefaultNamespace("leather_boots");
 	/** Historical custom model data for the rocket boots model. */
 	public static final float ROCKET_BOOT_MODEL_DATA = 5.0F;
@@ -70,12 +73,26 @@ public final class RocketBootsData {
 	 * Pure parser: no registries, no items, just the inputs the server controls.
 	 *
 	 * <p>On 26.3 the rocket boots ("Winged Sandals") no longer carry a {@code RocketFuel} NBT value:
-	 * the charge is the item's durability (e.g. {@code 261 / 360}). So after trying every NBT layout
-	 * we fall back to durability, but only for the rocket boots model, so other leather boots are
-	 * never mistaken for rocket boots.
+	 * the charge is the item's durability. Only legacy leather boots may fall back to the model alone.
 	 */
 	public static Data parse(Identifier itemId, Float customModelData, CompoundTag itemCustomData,
 			int maxDamage, int damage) {
+		if (DIAMOND_BOOTS.equals(itemId)) {
+			// Never apply the legacy model or loose NBT heuristics to ordinary diamond boots.
+			if (itemCustomData == null) {
+				return Data.NONE;
+			}
+			String id = itemCustomData.getCompound("$polymer:stack").map(tag -> tag.getStringOr("id", "")).orElse("");
+			var match = ROCKET_ID.matcher(id);
+			if (!match.matches()) {
+				return Data.NONE;
+			}
+			try {
+				return fromDurability(Integer.parseInt(match.group(1)), maxDamage, damage);
+			} catch (NumberFormatException overflow) {
+				return Data.NONE;
+			}
+		}
 		if (!ROCKET_BOOT_ITEM.equals(itemId)) {
 			return Data.NONE;
 		}
@@ -98,17 +115,7 @@ public final class RocketBootsData {
 			}
 		}
 		if (total > 0) {
-			if (charges >= 0) {
-				return new Data(total, charges);
-			}
-			if (maxDamage > 0) {
-				// 26.3: the remaining charge is the item's remaining durability. The item id tells us
-				// how many charges the boots have ("originrealms:rocket_boots_30"), so one charge is
-				// maxDamage / total durability points.
-				double remaining = (double) (maxDamage - damage) * total / maxDamage;
-				return new Data(total, round1(Math.max(0.0, remaining)));
-			}
-			return Data.NONE;
+			return charges >= 0 ? new Data(total, charges) : fromDurability(total, maxDamage, damage);
 		}
 		if (usesDurabilityAsFuel(customModelData, maxDamage)) {
 			int remaining = Math.max(0, maxDamage - damage);
@@ -117,8 +124,12 @@ public final class RocketBootsData {
 		return Data.NONE;
 	}
 
-	private static double round1(double value) {
-		return Math.round(value * 10.0) / 10.0;
+	private static Data fromDurability(int total, int maxDamage, int damage) {
+		if (maxDamage <= 0) {
+			return Data.NONE;
+		}
+		double remaining = (maxDamage - Math.clamp(damage, 0, maxDamage)) * (double) total / maxDamage;
+		return new Data(total, Math.round(remaining * 10.0) / 10.0);
 	}
 
 	/** The 26.3 "Winged Sandals" store their charge in durability instead of NBT. */

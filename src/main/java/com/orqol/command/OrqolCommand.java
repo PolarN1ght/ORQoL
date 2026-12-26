@@ -163,6 +163,12 @@ public final class OrqolCommand {
 			.executes(context -> setInteract(context, true)));
 		interact.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
 			.executes(context -> setInteract(context, false)));
+		interact.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("hands")
+			.executes(OrqolCommand::interactStatus)
+			.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
+				.executes(context -> setSmartHands(context, true)))
+			.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("off")
+				.executes(context -> setSmartHands(context, false))));
 		interact.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("instant")
 			.executes(context -> setInstantPlace(context, !OrqolConfig.get().customBlockInstantPlace))
 			.then(LiteralArgumentBuilder.<FabricClientCommandSource>literal("on")
@@ -306,7 +312,7 @@ public final class OrqolCommand {
 			"discord on|off|appid <id> — 可选 Discord Rich Presence（Application ID 由你自己创建）",
 			"brush on|off|scale <0-10>|pos <left|crosshair|right> — 刷子大图预览开关 / 缩放 / 位置",
 			"macro list|on|off|set — 快捷命令宏（默认 N 导航 / G 动作菜单）",
-			"interact on|off|instant|fast|smooth|sneak|learned — 音符盒方块右键交互的兼容处理",
+			"interact on|off|hands|instant|fast|smooth|sneak|learned — 音符盒方块右键交互的兼容处理",
 			"cull on|off — 隐藏被遮挡方块面的剔除优化",
 			"safe on|off — 安全模式（出问题时关掉实验性注入）",
 			"skins on|off — 玩家头像皮肤缓存修复",
@@ -833,17 +839,21 @@ public final class OrqolCommand {
 	private static int interactStatus(CommandContext<FabricClientCommandSource> context) {
 		OrqolConfig config = OrqolConfig.get();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 自定义方块右键: "
-			+ (config.customBlockItemPass ? "交给手上的物品（可以贴上去放方块/用物品）" : "被方块吃掉（不播放音符，也不放置）")
+			+ (config.customBlockItemPass ? "优化开启" : "优化关闭，按原版处理")
 			+ "（用 /orqol interact on|off 切换）"));
+		context.getSource().sendFeedback(Component.literal("  智能主副手交互: "
+			+ (config.smartBlockHands ? "开" : "关") + "（/orqol interact hands on|off，主动潜行绕过）"));
 		context.getSource().sendFeedback(Component.literal("  服务器判定: "
-			+ (config.customBlockServerSneak ? "本次点击按潜行处理，服务端才会真正放置" : "按原样发送")
+			+ (config.customBlockServerSneak ? "仅确认能贴放的建筑操作模拟潜行" : "按原样发送")
 			+ "（用 /orqol interact sneak on|off 切换）"));
-		context.getSource().sendFeedback(Component.literal("  延迟补偿: 立刻本地放置 "
+		context.getSource().sendFeedback(Component.literal("  建筑设置: 自定义物品预览 "
 			+ (config.customBlockInstantPlace ? "开" : "关") + "，连续放置 " + (config.customBlockFastPlace ? "开" : "关")
 			+ "（/orqol interact instant|fast on|off）"));
-		context.getSource().sendFeedback(Component.literal("  已学习方块外观: "
-			+ com.orqol.client.CustomBlockItemPredictor.size()
-			+ " 种（放下一个就会自动记住，/orqol interact learned 查看）"));
+		context.getSource().sendFeedback(Component.literal("  平滑破坏（独立）: "
+			+ (config.customBlockBreakSmooth ? "开" : "关") + "（/orqol interact smooth on|off）"));
+		context.getSource().sendFeedback(Component.literal("  资源包自动匹配 "
+			+ com.orqol.compat.jade.JadeBlockNames.placementCount() + " 种方块物品，本地备用记录 "
+			+ com.orqol.client.CustomBlockItemPredictor.size() + " 条（/orqol interact learned 查看）"));
 		return 1;
 	}
 
@@ -851,7 +861,7 @@ public final class OrqolCommand {
 		OrqolConfig config = OrqolConfig.get();
 		config.customBlockInstantPlace = enabled;
 		config.save();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 本地立即放置已" + (enabled ? "开启" : "关闭")));
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 自定义方块即时预览已" + (enabled ? "开启" : "关闭")));
 		return 1;
 	}
 
@@ -868,7 +878,7 @@ public final class OrqolCommand {
 		OrqolConfig config = OrqolConfig.get();
 		config.customBlockBreakSmooth = enabled;
 		config.save();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 破坏防闪烁已"
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 平滑破坏已"
 			+ (enabled ? "开启" : "关闭")));
 		return 1;
 	}
@@ -876,23 +886,28 @@ public final class OrqolCommand {
 	private static int blockStates(CommandContext<FabricClientCommandSource> context) {
 		FabricClientCommandSource source = context.getSource();
 		var learned = com.orqol.client.CustomBlockItemPredictor.list();
-		if (learned.isEmpty()) {
-			source.sendFeedback(Component.literal(
-				"[ORQoL] 还没有学到自定义方块外观。拿着方块类物品放下一个，服务端回包后就会记住。"));
-			return 1;
-		}
-		source.sendFeedback(Component.literal("[ORQoL] 已学习 " + learned.size() + " 个自定义方块外观:"));
+		source.sendFeedback(Component.literal("[ORQoL] 已自动匹配 "
+			+ com.orqol.compat.jade.JadeBlockNames.placementCount() + " 种方块物品，主副手均可直接使用。"
+			+ "另有 " + learned.size() + " 条备用外观记录。"));
 		learned.forEach((item, state) -> source.sendFeedback(Component.literal("  " + item + " -> "
 			+ state.instrument() + " note=" + state.note() + (state.powered() ? " powered" : ""))));
 		return 1;
 	}
 
 
+	private static int setSmartHands(CommandContext<FabricClientCommandSource> context, boolean enabled) {
+		OrqolConfig config = OrqolConfig.get();
+		config.smartBlockHands = enabled;
+		config.save();
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 智能主副手交互已" + (enabled ? "开启" : "关闭")));
+		return 1;
+	}
+
 	private static int setSneak(CommandContext<FabricClientCommandSource> context, boolean sneak) {
 		OrqolConfig config = OrqolConfig.get();
 		config.customBlockServerSneak = sneak;
 		config.save();
-		context.getSource().sendFeedback(Component.literal("[ORQoL] 自定义方块右键的服务器潜行判定已"
+		context.getSource().sendFeedback(Component.literal("[ORQoL] 建筑放置模拟潜行已"
 			+ (sneak ? "开启" : "关闭")));
 		return 1;
 	}
@@ -902,7 +917,7 @@ public final class OrqolCommand {
 		config.customBlockItemPass = passThrough;
 		config.save();
 		context.getSource().sendFeedback(Component.literal("[ORQoL] 自定义方块右键已"
-			+ (passThrough ? "改为执行手上物品" : "改回吞掉交互（不播放音符）")));
+			+ (passThrough ? "开启交互优化" : "关闭交互优化，按原版处理")));
 		return 1;
 	}
 }

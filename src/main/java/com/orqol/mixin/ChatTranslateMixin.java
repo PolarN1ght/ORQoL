@@ -30,7 +30,7 @@ public abstract class ChatTranslateMixin {
 		TextTranslator.setChat((ChatComponent) (Object) this);
 		com.orqol.chat.ChatChannels.inspectFeedback(message.getString());
 		// 交互请求提醒：TP/TPA/@/交易/私聊，用原文匹配（译文可能改写措辞）。
-		com.orqol.client.InteractionAlerts.inspect(message);
+		com.orqol.client.InteractionAlerts.inspect(message, source);
 		// 拍卖成交提示音要在翻译之前用原文匹配（翻成中文后就认不出句式了）。
 		com.orqol.client.AuctionPing.inspect(message);
 		if (!Lang.isNpcDialogueBlock(message.getString()) && com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {

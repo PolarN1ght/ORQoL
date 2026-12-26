@@ -27,7 +27,10 @@ public abstract class ScreenOverlayMixin {
 	private void orqol$recipeProgress(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
 			float partialTick, CallbackInfo ci) {
 		if ((Object) this instanceof AbstractContainerScreen<?> container
-				&& RecipeLookup.renderProgress(container, graphics)) ci.cancel();
+				&& RecipeLookup.renderProgress(container, graphics)) {
+			com.orqol.gui.RequestConfirmScreen.renderOverlay(graphics, mouseX, mouseY);
+			ci.cancel();
+		}
 	}
 
 	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true, require = 0)

@@ -23,7 +23,7 @@ import org.joml.Vector4f;
  */
 public record FinishView(float ox, float oy, float oz,
 		float ux, float uy, float uz, float vx, float vy, float vz,
-		float nx, float ny, float nz) {
+		float nx, float ny, float nz) implements FinishViewKey {
 	private static final float POSITION_QUANT = 1024.0F;
 	private static final float AXIS_QUANT = 4096.0F;
 	private static final float NORMAL_QUANT = 4096.0F;

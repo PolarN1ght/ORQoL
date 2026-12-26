@@ -1,35 +1,33 @@
 package com.orqol.client;
 
+import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 
 import com.orqol.config.OrqolConfig;
+import com.orqol.gui.RequestConfirmScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.multiplayer.chat.GuiMessageSource;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 
-/**
- * 交互请求提醒：有人 TP 我 / 申请 TPA / TPAHERE / @我 / 发起交易 / 私聊我时，
- * 右上角弹一个和原版成就一样的提示框，并播两声明显的提示音。
- *
- * <p>为什么挂在聊天上：这些请求在 Origin Realms 都是**聊天里的系统消息**（没有独立数据包），
- * 所以只能在入站消息上做匹配。匹配用「英文 + 中文」两套关键词，并且要求消息**指向自己**
- * （TP/交易/私聊天然指向我，@提及要核对玩家名）。
- *
- * <p>节流：同一条消息 2 秒内只提醒一次，两次提醒之间至少间隔 800 ms，避免刷屏。
- */
+/** 聊天入站原文只判定一次。邀请和右上角提示共用识别，独立开关，独立分发。 */
 public final class InteractionAlerts {
-	private static final AtomicLong LAST_AT = new AtomicLong(0L);
-	private static volatile String lastText = "";
-	private static volatile long lastTextAt;
-
 	private static final long MIN_GAP_MS = 800L;
 	private static final long DEDUPE_MS = 2000L;
+	private static final Pattern ACCEPT = Pattern.compile("(?i)(?:\\[|【)\\s*(accept|接受|同意)\\s*(?:]|】)");
+	private static final Pattern BARE_ACCEPT = Pattern.compile("(?i)(\\baccept\\b|接受|同意)\\s*$");
+	private static final Pattern ACTION = Pattern.compile("(?i)^/?(friends?|trade|party|realm)\\s+accept(?:\\s|$)");
+	private static final Pattern CHAT_PREFIX = Pattern.compile("^(?:\\s|\\[[^\\]]{1,32}\\]|§.|[\\ue000-\\uf8ff\\ua000-\\uafff])+");
+	private static final Pattern DIRECT = Pattern.compile("(?i)^[~.]?([a-z0-9_]{1,16})\\s*(?:->|→|=>|»)\\s*([a-z0-9_]{1,16}|你)\\s*[:：]");
+	private static final Pattern WHISPER = Pattern.compile("(?i)^(?:[~.]?[a-z0-9_]{1,16}\\s*(?:whisper(?:s|ed) to you\\b|whispers:|悄悄对你说|私聊你)|(?:msg|private message) from\\s+[~.]?[a-z0-9_]{1,16}\\b)");
+	private static final Router ROUTER = new Router();
 
 	/** 提醒类别（决定标题与音高）。 */
-	private enum Kind {
+	enum Kind {
 		TELEPORT("传送请求", 1.0F, "想传送到你身边", "tpaccept"),
 		TELEPORT_HERE("传送到对方", 1.1F, "邀请你传送到对方身边", "tpaccept"),
 		MENTION("有人 @ 你", 1.25F, "", ""),
@@ -52,165 +50,191 @@ public final class InteractionAlerts {
 		}
 	}
 
-	private InteractionAlerts() {
+	private InteractionAlerts() {}
+
+	public static void inspect(Component message, GuiMessageSource source) {
+		inspect(message, source, ROUTER);
 	}
 
-	/** 入站聊天入口调用；不是交互请求就什么都不做（只做几次字符串包含判断）。 */
-	public static void inspect(Component message) {
+
+	private static void inspect(Component message, GuiMessageSource source, Router router) {
 		OrqolConfig config = OrqolConfig.get();
-		if (config == null || !config.interactionAlerts || message == null) {
-			return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc == null || config == null || message == null || (!config.interactionAlerts && !config.requestPopupEnabled)) return;
+		String self = mc.player == null ? "" : mc.player.getGameProfile().name();
+		Delivery delivery = router.route(message, source, self, config.interactionAlerts, config.requestPopupEnabled,
+			System.currentTimeMillis());
+		if (delivery == null) return;
+		Kind kind = delivery.kind();
+		if (delivery.popup()) {
+			RequestConfirmScreen.offer(kind.title, delivery.raw(), kind.prompt, router == ROUTER ? delivery.command() : "");
 		}
-		String raw = message.getString();
-		if (raw.isEmpty() || raw.length() > 400) {
-			return;
+		if (delivery.toast() || delivery.personal()) show(kind, delivery.toast());
+	}
+
+	record Delivery(Kind kind, String raw, String command, boolean popup, boolean toast) {
+		boolean personal() { return kind == Kind.MENTION || kind == Kind.MESSAGE; }
+	}
+	private record Key(Kind kind, String text, String command) {}
+
+	/** ChatComponent 在客户端线程调用。相同请求去重，800 ms 的间隔只用于音效和提示。 */
+	static final class Router {
+		private final LinkedHashMap<Key, Long> recent = new LinkedHashMap<>();
+		private long nextToast;
+
+		void reset() {
+			recent.clear();
+			nextToast = 0;
 		}
-		// 零分配预筛：绝大多数聊天行跟交互无关，先做几次大小写不敏感的包含判断就返回，
-		// 连 toLowerCase 的分配都省掉（主城聊天量下这是唯一有点成本的一步）。
-		// 自己发出的聊天会被本地回显，也会走这个入口：以「自己的名字 + 冒号/箭头」开头的一律不提醒。
-		if (isOwnMessage(raw)) {
-			return;
-		}
-		// 真正的申请行末尾都带 [ACCEPT]；只认这个标记，
-		// 避免把聊天里提到 tpahere / trade 之类的普通发言当成请求。
-		// 私聊（XXX -> You / whispers）没有 [ACCEPT]，单独放行。
-		boolean whisperLine = containsIgnoreCase(raw, "-> you") || containsIgnoreCase(raw, "→ you")
-			|| containsIgnoreCase(raw, "whispers to you") || containsIgnoreCase(raw, "whispered to you");
-		boolean realmInvite = containsIgnoreCase(raw, "join their realm")
-			|| containsIgnoreCase(raw, "join the realm")
-			|| (raw.contains("邀请你加入") && raw.contains("领域"));
-		if (!whisperLine && !realmInvite && !containsIgnoreCase(raw, "[accept]")) {
-			return;
-		}
-		String text = raw.toLowerCase(Locale.ROOT);
-		long now = System.currentTimeMillis();
-		if (text.equals(lastText) && now - lastTextAt < DEDUPE_MS) {
-			return;
-		}
-		Kind kind = classify(text, raw);
-		if (kind == null) {
-			return;
-		}
-		long last = LAST_AT.get();
-		if (now - last < MIN_GAP_MS) {
-			return;
-		}
-		LAST_AT.set(now);
-		lastText = text;
-		lastTextAt = now;
-		show(kind);
-		if (config.requestPopupEnabled && !kind.accept.isEmpty()) {
-			String accept = serverAcceptCommand(message);
-			Minecraft.getInstance().execute(() -> com.orqol.gui.RequestConfirmScreen.offer(
-				kind.title, raw, kind.prompt, accept == null ? kind.accept : accept));
+
+		Delivery route(Component message, GuiMessageSource source, String self, boolean alerts, boolean popup, long now) {
+			if ((!alerts && !popup) || source == GuiMessageSource.SYSTEM_CLIENT) return null;
+			String raw = message.getString();
+			if (raw.isEmpty() || raw.length() > 400 || isOwnMessage(raw, self)) return null;
+			boolean mention = alerts && mentions(raw, self);
+			boolean whisper = false;
+			if (alerts && (mention || raw.contains("->") || raw.contains("→") || raw.contains("=>") || raw.contains("»")
+					|| containsIgnoreCase(raw, "whisper") || containsIgnoreCase(raw, "msg from")
+					|| containsIgnoreCase(raw, "private message from") || raw.contains("悄悄对你说") || raw.contains("私聊你"))) {
+				String line = CHAT_PREFIX.matcher(raw).replaceFirst("");
+				if (isOwnMessage(line, self) || line.regionMatches(true, 0, "You whisper to ", 0, "You whisper to ".length())
+						|| (!self.isEmpty() && line.regionMatches(true, 0, "<" + self + ">", 0, self.length() + 2))) return null;
+				var direct = DIRECT.matcher(line);
+				if (direct.find()) {
+					String to = direct.group(2);
+					if (direct.group(1).equalsIgnoreCase("You") || (!to.equalsIgnoreCase("You")
+							&& !to.equalsIgnoreCase(self) && !to.equals("你"))) return null;
+					whisper = true;
+				} else {
+					whisper = WHISPER.matcher(line).find();
+				}
+			}
+			boolean candidate = source == GuiMessageSource.SYSTEM_SERVER && !whisper
+				&& (containsIgnoreCase(raw, "accept") || raw.contains("接受") || raw.contains("同意")
+					|| containsIgnoreCase(raw, "realm") || raw.contains("领域"));
+			if (!candidate && !whisper && !mention) return null;
+
+			String lower = raw.toLowerCase(Locale.ROOT);
+			Request request = candidate && !ChatOrigin.isPlayerSpeech(message) ? request(message, raw, lower) : null;
+			Kind kind = request == null ? null : request.kind;
+			String command = request == null ? "" : request.command;
+			if (kind == null) {
+				if (!alerts || (!whisper && !mention)) return null;
+				kind = whisper ? Kind.MESSAGE : Kind.MENTION;
+			}
+
+			Key key = new Key(kind, lower, command);
+			while (!recent.isEmpty() && recent.firstEntry().getValue() <= now) recent.pollFirstEntry();
+			if (recent.containsKey(key)) return null;
+			if (recent.size() >= 128) recent.pollFirstEntry();
+			recent.put(key, now + DEDUPE_MS);
+			boolean toast = alerts && now >= nextToast;
+			if (toast) nextToast = now + MIN_GAP_MS;
+			boolean confirm = popup && !command.isEmpty();
+			// 即使提示音被限流，个人消息仍要进入同一条挂机提醒。
+			if (!confirm && !toast && kind != Kind.MESSAGE && kind != Kind.MENTION) return null;
+			return new Delivery(kind, raw, command, confirm, toast);
 		}
 	}
 
-	private static Kind classify(String lower, String raw) {
-		// 实测原文（截图）："PhilotesANNA is requesting you teleport to them! [ACCEPT]"
-		if (raw.contains("请求你传送到") || containsAny(lower, "tpahere", "tphere", "wants you to teleport", "requests you to teleport",
-				"requesting you teleport", "requesting you to teleport",
-				"asking you to teleport", "asked you to teleport", "requesting you go to")) {
-			return Kind.TELEPORT_HERE;
-		}
-		// 反向：对方要传送过来（TPA）。
-		if (containsAny(lower, "requesting to teleport to you", "requested to teleport to you",
-				"requests to teleport to you", "wants to teleport to you", "teleport request")) {
-			return Kind.TELEPORT;
-		}
-		if (raw.contains("请求传送到你") || raw.contains("申请传送到你")
-				|| raw.contains("传送请求")) {
-			return Kind.TELEPORT;
-		}
-		// 交易
-		// 组队邀请（截图原文：PolarHLight invited you to a Party, you have 60 seconds to accept! [ACCEPT]）
-		if (containsAny(lower, "invited you to a party", "invite you to a party",
-				"party invite", "to join a party", "you have 60 seconds to accept")) {
-			return Kind.PARTY_INVITE;
-		}
-		if (raw.contains("邀请你加入队伍") || raw.contains("组队邀请") || raw.contains("加入你的队伍")) {
-			return Kind.PARTY_INVITE;
-		}
-		// 领域邀请（截图原文：PolarHLight invited you to join their Realm! [ACCEPT]）
-		if (containsAny(lower, "join their realm", "join the realm", "realm invite",
-				"invited you to join", "invited you to their realm")) {
-			return Kind.REALM;
-		}
-		if (raw.contains("邀请你加入") && raw.contains("领域")) {
-			return Kind.REALM;
-		}
-		if (containsAny(lower, "wants to trade with you", "trade request", "sent you a trade",
-				"requested to trade", "trade with you?")) {
-			return Kind.TRADE;
-		}
-		if (raw.contains("交易请求") || raw.contains("想与你交易") || raw.contains("向你发起交易")) {
-			return Kind.TRADE;
-		}
-		// 加好友
-		if (containsAny(lower, "friend request", "sent you a friend", "wants to be your friend",
-				"has requested to be your friend", "requested to be your friend",
-				"added you as a friend", "friend invite")) {
-			return Kind.FRIEND;
-		}
-		if (raw.contains("好友请求") || raw.contains("加你为好友") || raw.contains("加你好友")
-				|| raw.contains("想加你") || raw.contains("请求加你") || raw.contains("添加你为好友")) {
-			return Kind.FRIEND;
-		}
-		// 私聊
-		if (containsAny(lower, " whispers to you", "whispered to you", "whispers:",
-				"-> you", "→ you", "msg from", "private message from")) {
-			return Kind.MESSAGE;
-		}
-		if (raw.contains("悄悄对你说") || raw.contains("私聊你")) {
-			return Kind.MESSAGE;
-		}
-		// @我
-		String name = selfName();
-		if (name != null && !name.isEmpty()) {
-			String at = "@" + name.toLowerCase(Locale.ROOT);
-			if (lower.contains(at)) {
-				return Kind.MENTION;
+	private record Request(Kind kind, String command) {}
+
+	private static Request request(Component message, String raw, String lower) {
+		Kind kind = classify(lower, raw);
+		var marker = ACCEPT.matcher(raw);
+		boolean brackets = marker.find();
+		if (!brackets) marker = BARE_ACCEPT.matcher(raw);
+		if (brackets || marker.find()) {
+			String command = buttonCommand(message, marker.start(1), marker.end(1));
+			// 文案变动时可由明确的接受命令识别类型。tpaccept 本身无法区分传送方向。
+			var action = ACTION.matcher(command);
+			if (action.find()) {
+				Kind target = switch (action.group(1).toLowerCase(Locale.ROOT)) {
+					case "friend", "friends" -> Kind.FRIEND;
+					case "party" -> Kind.PARTY_INVITE;
+					case "realm" -> Kind.REALM;
+					case "trade" -> Kind.TRADE;
+					default -> throw new IllegalStateException();
+				};
+				if (kind != null && kind != target) return null;
+				kind = target;
 			}
-			if (raw.contains("@" + name)) {
-				return Kind.MENTION;
-			}
+			if (kind != null && !command.isEmpty()) return new Request(kind, command);
+			if (kind != null && brackets) return new Request(kind, kind.accept);
 		}
+		// 兼容早期没有 [ACCEPT] 的明确领域邀请。
+		if (kind == Kind.REALM && (lower.contains("join their realm") || lower.contains("join the realm")
+				|| raw.contains("邀请你加入"))) return new Request(kind, kind.accept);
 		return null;
 	}
 
-	/** 测试用：清掉节流状态，让连续的 /orqol alert test 都能立刻触发。 */
-	public static void resetThrottle() {
-		LAST_AT.set(0L);
-		lastText = "";
-		lastTextAt = 0L;
+	// 单独识别目的地。组队和领域都可能包含 invited you to join 或相同的倒计时。
+	private static Kind classify(String lower, String raw) {
+		if (containsAny(lower, "tpahere", "tphere", "wants you to teleport", "requests you to teleport",
+				"requesting you teleport", "requesting you to teleport", "asking you to teleport",
+				"asked you to teleport", "requesting you go to", "would like you to teleport",
+				"请求你传送到", "邀请你传送到")) return Kind.TELEPORT_HERE;
+		if (containsAny(lower, "requesting to teleport to you", "requested to teleport to you",
+				"requests to teleport to you", "wants to teleport to you", "would like to teleport to you",
+				"teleport request", "请求传送到你", "申请传送到你", "想传送到你", "传送请求")) return Kind.TELEPORT;
+		if (containsAny(lower, "invited you to a party", "invite you to a party", "invited you to their party",
+				"party invite", "party invitation", "join a party", "join their party", "join the party",
+				"邀请你加入队伍", "邀请你组队", "组队邀请", "邀请你加入小队")) return Kind.PARTY_INVITE;
+		if (containsAny(lower, "join their realm", "join the realm", "realm invite", "realm invitation",
+				"invited you to their realm") || (raw.contains("邀请你加入") && raw.contains("领域"))) return Kind.REALM;
+		if (containsAny(lower, "wants to trade with you", "would like to trade with you", "trade request",
+				"sent you a trade", "requested to trade", "trade with you?", "交易请求", "想与你交易",
+				"向你发起交易")) return Kind.TRADE;
+		if (containsAny(lower, "friend request", "sent you a friend", "wants to be your friend", "wants to be friends",
+				"requested to be your friend", "would like to be your friend", "add you as a friend",
+				"added you as a friend", "friend invite", "好友请求", "好友申请", "加你为好友", "加你好友",
+				"想加你", "请求加你", "添加你为好友")) return Kind.FRIEND;
+		return null;
 	}
 
-	/** 这条消息是不是自己发出去的（本地回显）：以自己名字开头并紧跟分隔符。 */
-	private static boolean isOwnMessage(String raw) {
-		String name = selfName();
-		if (name == null || name.isEmpty()) {
-			return false;
+	/** 按按钮在原文中的区间读取最终样式。名字上的命令不能冒充子节点按钮，按钮文字可跨组件。 */
+	private static String buttonCommand(Component message, int start, int end) {
+		int offset = 0;
+		for (Component part : message.toFlatList()) {
+			int next = offset + part.getString().length();
+			if (next > start && offset < end) {
+				var click = part.getStyle().getClickEvent();
+				String cmd = click instanceof ClickEvent.RunCommand run ? run.command()
+					: click instanceof ClickEvent.SuggestCommand suggest ? suggest.command() : "";
+				if (!cmd.isBlank()) return cmd.strip();
+			}
+			offset = next;
+			if (offset >= end) break;
 		}
+		return "";
+	}
+
+	public static void disconnect() {
+		ROUTER.reset();
+		PersonalMessageToast.clear();
+	}
+
+	private static boolean mentions(String text, String self) {
+		if (self.isEmpty()) return false;
+		for (int at = text.indexOf('@'); at >= 0; at = text.indexOf('@', at + 1)) {
+			int end = at + 1 + self.length();
+			if (text.regionMatches(true, at + 1, self, 0, self.length())
+					&& (at == 0 || !nameChar(text.charAt(at - 1)))
+					&& (end == text.length() || !nameChar(text.charAt(end)))) return true;
+		}
+		return false;
+	}
+
+	private static boolean nameChar(char c) {
+		return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z';
+	}
+
+	private static boolean isOwnMessage(String raw, String name) {
+		if (name.isEmpty()) return false;
 		String trimmed = raw.strip();
-		if (trimmed.length() <= name.length()) {
-			return false;
-		}
-		if (!trimmed.regionMatches(true, 0, name, 0, name.length())) {
-			return false;
-		}
+		if (trimmed.length() <= name.length() || !trimmed.regionMatches(true, 0, name, 0, name.length())) return false;
 		char sep = trimmed.charAt(name.length());
-		return !Character.isLetterOrDigit(sep);   // "Name: ..." / "Name » ..." / "<Name> ..."
-	}
-
-	/** 便宜的预筛：只看几条“可能相关”的片段，避免每条聊天都做小写转换。 */
-	private static boolean couldBeInteraction(String raw) {
-		return raw.indexOf('@') >= 0 || containsIgnoreCase(raw, "@")
-			|| containsIgnoreCase(raw, "eleport") || containsIgnoreCase(raw, "tpa") || containsIgnoreCase(raw, "tphere")
-			|| containsIgnoreCase(raw, "rade") || containsIgnoreCase(raw, "riend")
-			|| containsIgnoreCase(raw, "hispers") || containsIgnoreCase(raw, "msg ") || containsIgnoreCase(raw, "message from") || containsIgnoreCase(raw, "invite")
-			|| containsIgnoreCase(raw, "-> ") || raw.indexOf('→') >= 0
-			|| raw.contains("传送") || raw.contains("交易") || raw.contains("好友")
-			|| raw.contains("私聊") || raw.contains("悄悄");
+		return sep != '_' && !Character.isLetterOrDigit(sep);
 	}
 
 	/** 大小写不敏感的 contains，不产生临时小写字符串。 */
@@ -233,73 +257,20 @@ public final class InteractionAlerts {
 		return false;
 	}
 
-	private static String selfName() {
-		Minecraft minecraft = Minecraft.getInstance();
-		return minecraft.player == null ? null : minecraft.player.getGameProfile().name();
-	}
-
-	/** 从整行组件里找出 [ACCEPT] 的点击命令（服务器给什么就用什么）。 */
-	private static String serverAcceptCommand(net.minecraft.network.chat.Component message) {
-		try {
-			java.util.ArrayDeque<net.minecraft.network.chat.Component> queue = new java.util.ArrayDeque<>();
-			queue.add(message);
-			while (!queue.isEmpty()) {
-				net.minecraft.network.chat.Component part = queue.poll();
-				var click = part.getStyle().getClickEvent();
-				queue.addAll(part.getSiblings());
-				if (click == null || !containsIgnoreCase(part.getString(), "accept")
-						&& !part.getString().contains("接受") && !part.getString().contains("同意")) continue;
-				if (click instanceof net.minecraft.network.chat.ClickEvent.RunCommand run && !run.command().isBlank()) {
-					return run.command();
-				}
-				if (click instanceof net.minecraft.network.chat.ClickEvent.SuggestCommand sug && !sug.command().isBlank()) {
-					return sug.command();
-				}
-			}
-		} catch (Throwable ignored) {
-		}
-		return null;
-	}
-
-	/** 弹提示框 + 播放提示音（都在客户端线程执行）。 */
-	private static Kind lastKind;
-
-	/** 超时未处理时重新弹出右上角提示，让它保持可见。 */
-	public static void repostToast() {
-		Kind k = lastKind;
-		if (k != null) {
-			showSilent(k);
-		}
-	}
-
-	/** 超时后重弹：只画提示，不播音效（避免持续噪音）。 */
-	private static void showSilent(Kind kind) {
+	private static void show(Kind kind, boolean sound) {
 		Minecraft minecraft = Minecraft.getInstance();
 		if (minecraft == null) {
 			return;
 		}
 		minecraft.execute(() -> {
 			try {
-				SystemToast.add(minecraft.gui.toastManager(),
-					SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-					Component.literal(kind.title), Component.literal("有人正在找你（点击聊天栏查看）"));
-			} catch (Throwable ignored) {
-			}
-		});
-	}
-
-	private static void show(Kind kind) {
-		lastKind = kind;
-		Minecraft minecraft = Minecraft.getInstance();
-		if (minecraft == null) {
-			return;
-		}
-		minecraft.execute(() -> {
-			try {
-				Component title = Component.literal(kind.title);
-				Component body = Component.literal("有人正在找你（点击聊天栏查看）");
-				SystemToast.add(minecraft.gui.toastManager(),
-					SystemToast.SystemToastId.PERIODIC_NOTIFICATION, title, body);
+				if (kind == Kind.MESSAGE || kind == Kind.MENTION) {
+					PersonalMessageToast.receive(minecraft.gui.toastManager(), kind == Kind.MENTION);
+				} else {
+					SystemToast.add(minecraft.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+						Component.literal(kind.title), Component.literal("有人正在找你（点击聊天栏查看）"));
+				}
+				if (!sound) return;
 				// 原版成就提示音 + 一声高音，保证在嘈杂环境里也听得到。
 				minecraft.getSoundManager().play(
 					SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_IN, 1.0F, kind.pitch));

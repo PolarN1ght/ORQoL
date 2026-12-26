@@ -73,7 +73,7 @@ public final class OrqolConfigScreen extends RealmsScreen {
 		list.add(new Toggle("Jacko 收购提示", "从 Twiggy 获得情报后，在右上角显示五天的收购顺序。隐藏或到期后恢复提交清单。", () -> OrqolConfig.get().jackoHudEnabled, () -> flip(cfg -> cfg.jackoHudEnabled = !cfg.jackoHudEnabled)));
 		list.add(new Toggle("命令宏", "允许通过绑定的快捷键执行你保存的命令。命令会发送给服务器。", () -> OrqolConfig.get().commandMacrosEnabled, () -> flip(cfg -> cfg.commandMacrosEnabled = !cfg.commandMacrosEnabled)));
 		list.add(new Toggle("背包导航栏", "在背包界面显示常用菜单的快捷入口。", () -> OrqolConfig.get().inventoryNavigator, () -> flip(cfg -> cfg.inventoryNavigator = !cfg.inventoryNavigator)));
-		list.add(new Toggle("配方快捷查询", "在容器内将鼠标移到物品上，默认按 R 查配方、按 U 查用途。", () -> OrqolConfig.get().recipeLookup, () -> flip(cfg -> cfg.recipeLookup = !cfg.recipeLookup)));
+		list.add(new Toggle("配方快捷查询", "加载 JEI 或 REI 时使用其快捷键。两者都未加载时，默认 R 向服务器查配方、U 查用途。此开关也控制 REI 的起源图鉴入口。", () -> OrqolConfig.get().recipeLookup, () -> flip(cfg -> cfg.recipeLookup = !cfg.recipeLookup)));
 		list.add(new Toggle("OR+ 主菜单", "使用 OR+ 的游戏主菜单。关闭后恢复原有主菜单。", () -> OrqolConfig.get().beyondMainMenu, () -> flip(cfg -> cfg.beyondMainMenu = !cfg.beyondMainMenu)));
 		list.add(new Toggle("OR+ 暂停菜单", "按 Esc 时显示 OR+ 暂停菜单及内置设置页。", () -> OrqolConfig.get().beyondPauseMenu, () -> flip(cfg -> cfg.beyondPauseMenu = !cfg.beyondPauseMenu)));
 		list.add(new Toggle("OR+ 加载画面", "使用 OR+ 的资源加载画面。", () -> OrqolConfig.get().beyondLoadingScreen, () -> flip(cfg -> cfg.beyondLoadingScreen = !cfg.beyondLoadingScreen)));
@@ -90,8 +90,12 @@ public final class OrqolConfigScreen extends RealmsScreen {
 		list.add(new Toggle("社交菜单过滤", "在社交菜单中隐藏 NPC、表情等占用玩家列表的虚拟角色。", () -> OrqolConfig.get().socialMenuFilter, () -> flip(cfg -> cfg.socialMenuFilter = !cfg.socialMenuFilter)));
 		list.add(new Toggle("过场动画增强", "在以雕刻南瓜触发的过场中锁定鼠标并将视野固定为 70。", () -> OrqolConfig.get().cutsceneEnhancements, () -> flip(cfg -> cfg.cutsceneEnhancements = !cfg.cutsceneEnhancements)));
 		list.add(new Toggle("自定义物品 ID", "开启高级物品提示（F3+H）后显示服务器物品的真实 ID，方便区分使用相同原版物品的不同道具。", () -> OrqolConfig.get().customItemIds, () -> flip(cfg -> cfg.customItemIds = !cfg.customItemIds)));
-		list.add(new Toggle("原版放置逻辑", "未潜行时，手持方块右键点不可交互的音符盒装饰方块，可尝试贴着它放置。手持其他物品时会尝试使用。关闭后装饰方块会拦下右键，仍不会调音。模拟潜行和快速放置由其他开关控制。", () -> OrqolConfig.get().customBlockItemPass, () -> flip(cfg -> cfg.customBlockItemPass = !cfg.customBlockItemPass)));
-		list.add(new Toggle("自定义方块平滑破坏", "减少网络延迟导致的自定义方块破坏后短暂重现或闪烁。", () -> OrqolConfig.get().customBlockBreakSmooth, () -> flip(cfg -> cfg.customBlockBreakSmooth = !cfg.customBlockBreakSmooth)));
+		list.add(new Toggle("起源方块右键优化", "自定义方块右键总开关。关闭后按原版交互，停止模拟潜行、即时预览和快速放置。平滑破坏单独控制。", () -> OrqolConfig.get().customBlockItemPass, () -> flip(cfg -> cfg.customBlockItemPass = !cfg.customBlockItemPass)));
+		list.add(new Toggle("智能主副手交互", "工具和建筑方块冲突时优先剥皮、刷取、鱼桶存取或家具编辑。长按不转为放置，松开重按可重新选择，主动潜行绕过。", () -> OrqolConfig.get().smartBlockHands, () -> flip(cfg -> cfg.smartBlockHands = !cfg.smartBlockHands)));
+		list.add(new Toggle("建筑放置模拟潜行", "只在确认能贴着起源建筑方块放置时模拟潜行。工具、桶和工作站按原样交互。", () -> OrqolConfig.get().customBlockServerSneak, () -> flip(cfg -> cfg.customBlockServerSneak = !cfg.customBlockServerSneak)));
+		list.add(new Toggle("自定义方块即时预览", "进服时自动匹配音符盒方块外观，主副手均可首次预览。未知外观按服务器放置结果学习。", () -> OrqolConfig.get().customBlockInstantPlace, () -> flip(cfg -> cfg.customBlockInstantPlace = !cfg.customBlockInstantPlace)));
+		list.add(new Toggle("快速连续放置", "贴着起源建筑方块成功放置或显示预览后缩短右键间隔。", () -> OrqolConfig.get().customBlockFastPlace, () -> flip(cfg -> cfg.customBlockFastPlace = !cfg.customBlockFastPlace)));
+		list.add(new Toggle("自定义方块平滑破坏", "按材质和工具显示挖掘裂纹。自定义音符盒等服务器确认后才消失，进度为零时仅估算裂纹。关闭后使用原版逻辑。", () -> OrqolConfig.get().customBlockBreakSmooth, () -> flip(cfg -> cfg.customBlockBreakSmooth = !cfg.customBlockBreakSmooth)));
 		list.add(new Toggle("交互请求提醒", "收到传送、交易、私聊或被人提及时，在右上角显示通知并播放提示音。", () -> OrqolConfig.get().interactionAlerts, () -> flip(cfg -> cfg.interactionAlerts = !cfg.interactionAlerts)));
 		list.add(new Toggle("聊天频道固定", "记住选中的聊天频道或私聊对象，发言时自动补上对应的命令前缀。", () -> OrqolConfig.get().chatChannelsEnabled, () -> flip(cfg -> cfg.chatChannelsEnabled = !cfg.chatChannelsEnabled)));
 		list.add(new Toggle("邀请确认弹窗", "收到传送、交易、好友、领域或组队邀请时显示确认窗口。", () -> OrqolConfig.get().requestPopupEnabled, () -> flip(cfg -> cfg.requestPopupEnabled = !cfg.requestPopupEnabled)));

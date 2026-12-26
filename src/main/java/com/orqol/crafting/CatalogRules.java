@@ -15,12 +15,14 @@ final class CatalogRules {
 		Action(int button) { this.button = button; }
 	}
 
-	record Identity(String id, Float model) {
+	record Identity(String id, Float model, Object variant) {
+		Identity(String id, Float model) { this(id, model, null); }
 		boolean matches(Identity other) {
 			if (!id.equals(other.id)) return false;
 			// Many unrelated custom stacks share the same vanilla carrier. A Polymer ID
 			// distinguishes those stacks; for plain carriers also require identical model data.
-			return id.startsWith("originrealms:") || java.util.Objects.equals(model, other.model);
+			return (id.startsWith("originrealms:") || java.util.Objects.equals(model, other.model))
+				&& java.util.Objects.equals(variant, other.variant);
 		}
 	}
 
@@ -69,6 +71,12 @@ final class CatalogRules {
 		if (text == null || text.length() > 256) return "";
 		String label = GLYPHS.matcher(text).replaceAll("").strip().replaceAll(" +", " ");
 		return NAME.matcher(label).matches() ? label : "";
+	}
+
+	static String itemName(String id) {
+		// Cosmetic tokens are listed by the cosmetic's name, without the internal suffix.
+		return pretty(id.startsWith("originrealms:") && id.endsWith("_token")
+			? id.substring(0, id.length() - 6) : id);
 	}
 
 	static String pretty(String id) {

@@ -1,6 +1,7 @@
 package com.orqol;
 
 import com.orqol.hud.RocketHudLayout;
+import com.orqol.hud.RocketHudLayout.GravityRow;
 import com.orqol.hud.RocketIcon;
 
 import java.util.List;
@@ -12,6 +13,10 @@ public final class LogicSelfTest {
 	public static void main(String[] args) {
 		// 60 charge item, 45 charges left -> 75% -> 7 full, 1 half, 2 empty
 		expectCounts("75% of 60", RocketHudLayout.compute(60, 45, 400, 300, 1, 10, false, 0, 0), 7, 1, 2);
+		expectCounts("50% of 30", RocketHudLayout.compute(30, 15, 400, 300, 1, 10, true, 0, 0), 5, 0, 5);
+		expectCounts("last half", RocketHudLayout.compute(30, 1.5, 400, 300, 1, 10, true, 0, 0), 0, 1, 9);
+		expectCounts("over half", RocketHudLayout.compute(30, 1.6, 400, 300, 1, 10, true, 0, 0), 1, 0, 9);
+		expectCounts("last sliver", RocketHudLayout.compute(30, 0.1, 400, 300, 1, 10, true, 0, 0), 0, 1, 9);
 
 		// drained
 		expectCounts("empty", RocketHudLayout.compute(60, 0, 400, 300, 1, 10, false, 0, 0), 0, 0, 10);
@@ -51,6 +56,22 @@ public final class LogicSelfTest {
 		expectTrue("row offset", shifted.getFirst().y() == base.getFirst().y() - 20);
 		expectTrue("x offset", shifted.getFirst().x() == base.getFirst().x() + 7);
 
+		var upper = RocketHudLayout.compute(30, 21.8, 400, 300, 2, 10, true, 0, 0, GravityRow.UPPER);
+		expectTrue("above upper flight icons", upper.getFirst().y() == 300 - 79);
+		expectCounts("live 262/360", upper, 7, 1, 2);
+		expectTrue("above lower flight icons",
+			RocketHudLayout.compute(30, 15, 400, 300, 1, 11, true, 0, 0, GravityRow.LOWER).getFirst().y() == 300 - 69);
+		expectTrue("already clear vertically",
+			RocketHudLayout.compute(30, 15, 400, 300, 2, 10, true, 1, 0, GravityRow.UPPER).equals(
+				RocketHudLayout.compute(30, 15, 400, 300, 2, 10, true, 1, 0)));
+		expectTrue("already clear horizontally",
+			RocketHudLayout.compute(30, 15, 400, 300, 2, 10, true, 0, 100, GravityRow.UPPER).equals(
+				RocketHudLayout.compute(30, 15, 400, 300, 2, 10, true, 0, 100)));
+		expectTrue("compressed health rows leave 1px",
+			RocketHudLayout.compute(30, 15, 400, 300, 3, 9, true, 0, 0, GravityRow.UPPER).getFirst().y() == 300 - 79);
+		expectTrue("expired flight icons restore original row",
+			RocketHudLayout.compute(30, 15, 400, 300, 2, 10, true, 0, 0, GravityRow.NONE).getFirst().y() == 300 - 69);
+
 		// Icon templates: 9x9, known pixels only, all three states the same silhouette so the row
 		// never jitters while a charge drains.
 		for (RocketHudLayout.State state : RocketHudLayout.State.values()) {
@@ -70,12 +91,25 @@ public final class LogicSelfTest {
 			expectTrue(state + " pixels", knownOk);
 			expectTrue(state + " not empty", filled > 20 && filled < 60);
 		}
+		int bright = 0, dark = 0, blend = 0;
 		for (int row = 0; row < RocketIcon.SIZE; row++) {
 			expectTrue("silhouette matches on row " + row,
 				silhouette(RocketIcon.FULL[row]).equals(silhouette(RocketIcon.HALF[row]))
 					&& silhouette(RocketIcon.FULL[row]).equals(silhouette(RocketIcon.EMPTY[row])));
+			for (int col = 0; col < RocketIcon.SIZE; col++) {
+				char full = RocketIcon.FULL[row].charAt(col), empty = RocketIcon.EMPTY[row].charAt(col);
+				char half = RocketIcon.HALF[row].charAt(col);
+				if (full == empty) continue;
+				if (half == full) bright++;
+				else if (half == empty) dark++;
+				else blend++;
+			}
 		}
-
+		expectTrue("half feather has filled, empty and blended pixels", bright > 0 && dark > 0 && blend > 0);
+		expectTrue("diagonal charge fades toward the tip", RocketIcon.HALF[2].charAt(6) == RocketIcon.EMPTY[2].charAt(6)
+			&& RocketIcon.HALF[4].charAt(6) != RocketIcon.EMPTY[4].charAt(6)
+			&& RocketIcon.HALF[4].charAt(6) != RocketIcon.FULL[4].charAt(6)
+			&& RocketIcon.HALF[5].charAt(2) == RocketIcon.FULL[5].charAt(2));
 
 		if (failures > 0) {
 			System.out.println("FAILED: " + failures + " check(s)");
@@ -107,7 +141,8 @@ public final class LogicSelfTest {
 		return shape.toString();
 	}
 
-	private static void expectTrue(String name, boolean condition) {		if (condition) {
+	private static void expectTrue(String name, boolean condition) {
+		if (condition) {
 			System.out.println("ok   " + name);
 		} else {
 			failures++;

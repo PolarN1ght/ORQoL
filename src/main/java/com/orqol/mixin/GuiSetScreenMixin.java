@@ -25,23 +25,7 @@ public abstract class GuiSetScreenMixin {
 		com.orqol.gui.NavigatorReturn.screenChanged();
 	}
 
-	/**
-	 * 邀请弹窗活动时，任何“关闭当前界面”的请求都先被我们接管：
-	 * 关掉弹窗本身并保持当前界面（背包/箱子）不关，而不是让 ESC 把背包关掉。
-	 */
-	@Inject(method = "setScreen", at = @At("HEAD"), cancellable = true, require = 0)
-	private void orqol$popupKeepScreen(Screen screen, CallbackInfo ci) {
-		if (screen != null || !com.orqol.gui.RequestConfirmScreen.active()) {
-			return;
-		}
-		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-		Screen current = mc == null || mc.gui == null ? null : mc.gui.screen();
-		if (current == null || current instanceof com.orqol.gui.RequestConfirmScreen.GateScreen) {
-			return;
-		}
-		com.orqol.gui.RequestConfirmScreen.dismiss();
-		ci.cancel();
-	}
+	// 邀请的 Esc 由按键入口消费。退出暂停、服务端关容器等 setScreen(null) 不代表忽略邀请。
 
 	/**
 	 * 快速上架窗口显示期间，服务器 GUI（关拍卖行时服务端会重新打开上一层界面）不要再顶掉窗口：
