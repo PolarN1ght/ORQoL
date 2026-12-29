@@ -27,6 +27,22 @@ public final class PlaceNames {
 	private PlaceNames() {
 	}
 
+	/** The enhanced channel sends local landmarks instead of the island name in town. */
+	public static boolean isOriginIsles(String value) {
+		return switch (value) {
+			case "Origin Isles", "Founders Fountain", "Air Balloon Platform", "Marketplace",
+				"Peanut's Pets", "Cosmo's Cosmetics", "Fabrick Furniture", "The Broken Record",
+				"Badger's Cabin", "Badger's Camp", "Ruby Exchange", "The Cemetery", "Greenhouse",
+				"Bundle Bazaar", "The Mines", "Museum of Artifacts", "Fracture Forge", "Auction House" -> true;
+			case null, default -> false;
+		};
+	}
+
+	public static boolean isPlayerRealm(String value) {
+		return value != null && value.endsWith(" Realm")
+			&& (POSSESSIVE.matcher(value).matches() || POSSESSIVE_S.matcher(value).matches());
+	}
+
 	/**
 	 * @return 中文句式；不是「名字 + 's + 地点」就返回 null（调用方继续查词典）
 	 */

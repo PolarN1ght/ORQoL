@@ -10,6 +10,12 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** 仅由背包下方的按钮和它们的搜索框发起。所有状态都在客户端主线程更新。 */
 public final class NavigatorReturn {
@@ -67,12 +73,39 @@ public final class NavigatorReturn {
 		return ROUTE.parent() != null && ROUTE.returned(closed, Minecraft.getInstance().gui.screen());
 	}
 
-	/** 服务器切页时可能先补发上一页的关闭包。此时没有打开的服务器容器，保留正在等待的背包。 */
-	public static boolean waitingInInventory() {
+	public static void slotClicked(AbstractContainerScreen<?> screen, Slot slot, int button, ContainerInput input) {
+		if (ROUTE.closeTarget(screen) == null || !(screen.getMenu() instanceof ChestMenu menu)) return;
+		// 原版已把鼠标右键转换为容器按钮 1。Shift 右键是 QUICK_MOVE，不能触发预览。
+		boolean preview = input == ContainerInput.PICKUP && button == 1 && slot != null
+			&& isArtPreview(slot.getItem(), slot.container == menu.getContainer());
+		ROUTE.slotClicked(screen, menu.containerId, preview, System.nanoTime());
+	}
+
+	static boolean isArtPreview(ItemStack stack, boolean menuSlot) {
+		// 乐谱也有相同的预览提示。只读画框的原始操作行，不依赖作品名、译文或资源包模型号。
+		if (!stack.is(Items.ITEM_FRAME)) return false;
+		var lore = stack.get(DataComponents.LORE);
+		if (lore == null) return false;
+		// 服务器也会借用玩家槽位展示挂单，此处还须有打开或撤回挂单的操作。
+		boolean listing = false;
+		boolean preview = false;
+		for (var line : lore.lines()) {
+			String text = line.getString().stripTrailing();
+			if (text.endsWith("Right-Click to Preview")) preview = true;
+			if (AuctionListing.openOrRemove(text)) listing = true;
+		}
+		return preview && (menuSlot || listing);
+	}
+
+	public static boolean keepInventoryOnServerClose(int containerId) {
 		if (ROUTE.parent() == null) return false;
 		Minecraft mc = Minecraft.getInstance();
-		return valid(mc) && mc.player.containerMenu == mc.player.inventoryMenu
-			&& ROUTE.awaitingMenu(mc.gui.screen(), System.nanoTime());
+		if (!valid(mc)) return false;
+		long now = System.nanoTime();
+		Screen screen = mc.gui.screen();
+		ROUTE.serverClosing(screen, containerId, now);
+		// 服务器切页时可能补发上一页的关闭包。此时保留正在等待的背包。
+		return mc.player.containerMenu == mc.player.inventoryMenu && ROUTE.awaitingMenu(screen, now);
 	}
 
 	/** 只挡住长按退出键产生的自动重复，下一次主动按键仍可立即关闭背包。 */

@@ -76,8 +76,6 @@ final class NotePlacementIndex {
 			states.computeIfAbsent(path, k -> new EnumMap<>(Direction.class)).putIfAbsent(face, state);
 		}
 		states.entrySet().removeIf(e -> !e.getValue().containsKey(Direction.UP));
-		Map<Item, Map<Integer, String>> carriers = new HashMap<>();
-		Map<String, Map<Integer, String>> byName = new HashMap<>();
 		// An item icon can itself point at the horizontal variant (e.g. a paper
 		// lantern). Normalize that path before joining it to the item's ID.
 		Map<String, String> modelKeys = new HashMap<>();
@@ -85,6 +83,57 @@ final class NotePlacementIndex {
 			modelKeys.put(key, key);
 			if (paths.contains(key + "_1")) modelKeys.put(key + "_1", key);
 		}
+		return join(manager, states, modelKeys);
+	}
+
+	// Keep the ordinary block predictor and its safety rules note-only. The leaf extension belongs
+	// only to the two schematic integrations. Resolve actual item thresholds, including inventory models.
+	NotePlacementIndex forProjections(ResourceManager manager, Map<String, Map<Direction, BlockState>> leaves,
+			Map<BlockState,String> notes, Map<BlockState,Direction> horizontal) {
+		leaves.values().removeIf(faces -> !faces.containsKey(Direction.UP));
+		Map<String,String> keys = new HashMap<>();
+		for (String path : leaves.keySet()) {
+			keys.put(path, path);
+			String inventory = "custom/" + path.substring("originrealms:block/".length());
+			keys.put(inventory + (path.endsWith("/liana") ? "_vertical_item" : "_inventory"), path);
+		}
+		var extra = leaves.isEmpty() ? EMPTY : join(manager, leaves, keys);
+		var merged = new HashMap<Item,Map<Integer,String>>();
+		for (Item item : List.of(Items.PAPER, Items.STICK, Items.FIREWORK_STAR)) {
+			var table = new HashMap<>(carriers.getOrDefault(item, Map.of()));
+			extra.carriers.getOrDefault(item, Map.of()).forEach((cmd, path) ->
+				table.merge(cmd, path, (a, b) -> a.equals(b) ? a : null));
+			merged.put(item, Map.copyOf(table));
+		}
+		var ids = new HashMap<>(items);
+		extra.items.forEach((id, path) -> ids.merge(id, path, (a, b) -> a.equals(b) ? a : null));
+		var combined = new HashMap<>(states);
+		combined.putAll(extra.states);
+		// Copper pillars have two identical side models. The pack allocates Y, Z, X in
+		// consecutive states. Require both identical neighbors before using this convention.
+		for (var entry : states.entrySet()) {
+			String path=entry.getKey();
+			if (!path.startsWith("originrealms:block/minerals/copper/copper_pillar") || entry.getValue().size()!=2) continue;
+			var up=entry.getValue().get(Direction.UP);
+			int n=up.getValue(net.minecraft.world.level.block.NoteBlock.NOTE);
+			if (n>22) continue;
+			var z=up.setValue(net.minecraft.world.level.block.NoteBlock.NOTE,n+1);
+			var x=up.setValue(net.minecraft.world.level.block.NoteBlock.NOTE,n+2);
+			if ((path+"_1").equals(notes.get(z)) && (path+"_1").equals(notes.get(x)))
+				combined.put(path, Map.of(Direction.UP,up,Direction.NORTH,z,Direction.EAST,x));
+		}
+		var fronts = new HashMap<String, Map<Direction, BlockState>>();
+		horizontal.forEach((state,face) -> fronts.computeIfAbsent(notes.get(state),k -> new EnumMap<>(Direction.class)).put(face,state));
+		fronts.forEach((path,group) -> {
+			if (group.size()==4) combined.put(path,Map.copyOf(group));
+		});
+		return new NotePlacementIndex(Map.copyOf(merged), Map.copyOf(ids), Map.copyOf(combined));
+	}
+
+	private static NotePlacementIndex join(ResourceManager manager, Map<String, Map<Direction, BlockState>> states,
+			Map<String,String> modelKeys) {
+		Map<Item, Map<Integer, String>> carriers = new HashMap<>();
+		Map<String, Map<Integer, String>> byName = new HashMap<>();
 		Set<String> available = new HashSet<>();
 		for (Item carrier : List.of(Items.PAPER, Items.STICK, Items.FIREWORK_STAR)) {
 			String name = BuiltInRegistries.ITEM.getKey(carrier).getPath();
@@ -159,6 +208,10 @@ final class NotePlacementIndex {
 		var choices = states.get(model);
 		// Placement identity is independent of what right-clicking the placed
 		// block does. The caller still checks the actual surface and tool.
+		if (choices.size()==4 && !choices.containsKey(Direction.UP)) {
+			var player=net.minecraft.client.Minecraft.getInstance().player;
+			return player==null || player.getDirection()==null ? null : choices.get(player.getDirection().getOpposite());
+		}
 		if (choices.containsKey(face)) return choices.get(face);
 		if (choices.containsKey(face.getOpposite())) return choices.get(face.getOpposite());
 		if (face.getAxis().isHorizontal() && choices.size() == 2 && choices.containsKey(Direction.NORTH))

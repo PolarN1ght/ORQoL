@@ -45,43 +45,37 @@ public abstract class PlayerSkinFallbackMixin implements com.orqol.api.SkinCache
 	private static final java.util.Set<String> REPORTED = ConcurrentHashMap.newKeySet();
 	private static final int REPORT_LIMIT = 20;
 
-	/**
-	 * 开着光影时不要做皮肤兜底：光影会重新加载贴图，兜底用的默认皮肤条目常常同样已失效，
-	 * 结果是把还能正常画的名字雕像变成「什么都不画」（实测：具名雕像在光影下消失，未命名正常）。
-	 * 这里用反射查 Iris，避免硬依赖。
-	 */
-	private static boolean orqol$irisShadersActive() {
-		try {
-			Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-			Object instance = api.getMethod("getInstance").invoke(null);
-			Object inUse = api.getMethod("isShaderPackInUse").invoke(instance);
-			return Boolean.TRUE.equals(inUse);
-		} catch (Throwable ignored) {
-			return false;
-		}
-	}
+	@org.spongepowered.asm.mixin.Unique
+	private final com.orqol.util.RetryGuard<ResolvableProfile> orqol$skinFailures = new com.orqol.util.RetryGuard<>(2048);
 
 	@Inject(method = "getOrDefault", at = @At("RETURN"), cancellable = true)
 	private void orqol$replaceDeadSkin(ResolvableProfile profile,
 			CallbackInfoReturnable<PlayerSkinRenderCache.RenderInfo> cir) {
 		if (!com.orqol.config.OrqolConfig.get().skinCacheRepair) {
-			// 默认关闭：关掉 OR+ 后领域界面头像不再消失，说明这段修复本身就是触发点。
+			// 尊重用户手动关闭皮肤修复。
 			return;
 		}
 		PlayerSkinRenderCache.RenderInfo info = cir.getReturnValue();
-		if (info == null || !orqol$isDead(info)) {
+		if (info == null || profile == null) return;
+		if (!orqol$isDead(info)) {
+			// A temporary default skin during an async load is not a successful repair.
+			if (!orqol$skinFailures.empty() && defaultSkinCache.getIfPresent(profile) != info)
+				orqol$skinFailures.success(profile);
 			return;
 		}
-		if (orqol$irisShadersActive()) {
-			// 光影下：只把失效条目丢掉、强制重新解析，不返回默认皮肤兜底。
-			// 雕像/头颅用的是动态玩家皮肤，光影重载过贴图后这条缓存常已失效；
-			// 丢掉后下一帧会重新请求纹理，画面上就不会一直空着。
-			renderInfoCache.invalidate(profile);
-			defaultSkinCache.invalidate(profile);
+		boolean shaders = com.orqol.render.finish.ExternalShaderPipeline.activeOr(false);
+		if (orqol$skinFailures.blocked(profile)) {
+			if (!shaders) {
+				var cached = defaultSkinCache.getIfPresent(profile);
+				if (cached != null && !orqol$isDead(cached)) cir.setReturnValue(cached);
+			}
 			return;
 		}
+		orqol$skinFailures.fail(profile);
 		renderInfoCache.invalidate(profile);
 		defaultSkinCache.invalidate(profile);
+		// Under Iris never replace a named statue with a default skin.
+		if (shaders) return;
 		PlayerSkinRenderCache.RenderInfo fallback;
 		try {
 			fallback = defaultSkinCache.getUnchecked(profile);
@@ -138,6 +132,8 @@ public abstract class PlayerSkinFallbackMixin implements com.orqol.api.SkinCache
 		if (profile == null || !com.orqol.config.OrqolConfig.get().skinCacheRepair) {
 			return;
 		}
+		if (orqol$skinFailures.blocked(profile)) return;
+		orqol$skinFailures.fail(profile);
 		renderInfoCache.invalidate(profile);
 		defaultSkinCache.invalidate(profile);
 		try {

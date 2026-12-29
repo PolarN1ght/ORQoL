@@ -113,6 +113,37 @@ public final class JadeBlockNames {
 		return Map.copyOf(result);
 	}
 
+	// Projection uses only dry, fully identified leaf states. Exclude vanilla foliage and barriers.
+	static void collectLeaves(Block block, JsonObject variants, Map<String, Map<Direction, BlockState>> leaves) {
+		for (var entry : variants.entrySet()) {
+			var props = variantProperties(entry.getKey());
+			if (props == null || !props.keySet().containsAll(Set.of("distance", "persistent"))) continue;
+			var paths = modelsOf(entry.getValue());
+			if (paths.isEmpty()) continue;
+			String path = paths.getFirst();
+			if (!path.startsWith("originrealms:block/") || path.endsWith("/barrier")) continue;
+			Direction axis = Direction.UP;
+			if (path.contains("/leaves/liana/")) {
+				var choices = entry.getValue().isJsonArray() ? entry.getValue().getAsJsonArray() : null;
+				var first = choices == null ? entry.getValue().getAsJsonObject() : choices.get(0).getAsJsonObject();
+				int y = first.has("y") ? first.get("y").getAsInt() : 0;
+				String base = path.replaceFirst("_[0-9]+$", "");
+				if (paths.stream().anyMatch(m -> !m.replaceFirst("_[0-9]+$", "").equals(base))) continue;
+				if (base.endsWith("horizontal")) axis = y % 180 == 0 ? Direction.NORTH : Direction.EAST;
+				path = "originrealms:block/misc_blocks/leaves/liana/liana";
+			} else {
+				// The randomized leaf texture inserts "1" before the color suffix.
+				String canonical = path.replaceFirst("(leaves|flowers|transition)1(?=_|$)", "$1");
+				if (!paths.stream().allMatch(m -> m.replaceFirst("(leaves|flowers|transition)1(?=_|$)", "$1").equals(canonical))) continue;
+				path = canonical;
+			}
+			for (var state : block.getStateDefinition().getPossibleStates()) {
+				if (!state.getValue(LeavesBlock.WATERLOGGED) && matches(state, props))
+					leaves.computeIfAbsent(path, k -> new java.util.EnumMap<>(Direction.class)).put(axis, state);
+			}
+		}
+	}
+
 	private JadeBlockNames() {
 	}
 
@@ -146,6 +177,8 @@ public final class JadeBlockNames {
 		Map<String, Boolean> geometry = new HashMap<>();
 		int files = 0;
 		Map<BlockState, String> notes = Map.of();
+		Map<String, Map<Direction, BlockState>> leaves = new HashMap<>();
+		Map<BlockState, Direction> horizontal = new HashMap<>();
 		Map<BlockState, Direction> faces = new HashMap<>();
 		for (var file : STATE_FILES.entrySet()) {
 			Identifier id = file.getKey();
@@ -156,7 +189,21 @@ public final class JadeBlockNames {
 				try (Reader reader = resource.get().openAsReader()) {
 					var variants = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonObject("variants");
 					if (variants == null) continue;
-					if (block == Blocks.NOTE_BLOCK) notes = parseNoteModels(variants, faces);
+					if (block == Blocks.NOTE_BLOCK) {
+						notes = parseNoteModels(variants, faces);
+						for (var row : notes.entrySet()) {
+							if (!row.getValue().endsWith("/carved_gourd") && !row.getValue().endsWith("/ghoul_o_lantern")) continue;
+							var state=row.getKey();
+							String key="instrument="+state.getValue(NoteBlock.INSTRUMENT).getSerializedName()+",note="+
+								state.getValue(NoteBlock.NOTE)+",powered="+state.getValue(NoteBlock.POWERED);
+							var model=variants.get(key);
+							if (model==null || !model.isJsonObject()) continue;
+							var yaw=model.getAsJsonObject().get("y");
+							int deg=yaw==null?0:yaw.getAsInt();
+							if (deg%90==0) horizontal.put(state,Direction.fromYRot(deg+180));
+						}
+					}
+					if (block instanceof LeavesBlock) collectLeaves(block, variants, leaves);
 					rebuilt.putAll(parseVariants(block, variants, catalog, upper,
 						model -> geometry.computeIfAbsent(model, key -> extendsBelow(manager, key))));
 					files++;
@@ -174,7 +221,7 @@ public final class JadeBlockNames {
 		notesIndex = new Notes(notes, paths, Set.copyOf(items), NotePlacementIndex.build(manager, notes, faces, paths));
 		MiningMaterials.reload(manager);
 		index = new Index(Map.copyOf(rebuilt), Set.copyOf(upper));
-		ProjectionMaterials.reload(notesIndex.placements());
+		ProjectionMaterials.reload(notesIndex.placements().forProjections(manager, leaves, notes, horizontal), manager);
 		OrQol.LOGGER.info("[ORQoL][jade] block names: {} states from {} state files, {} upper plant states",
 			rebuilt.size(), files, upper.size());
 	}

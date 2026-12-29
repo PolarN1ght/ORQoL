@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import com.mojang.math.Transformation;
 import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.PlayerSkinRenderCache.RenderInfo;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.ItemDisplayEntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
@@ -24,7 +23,6 @@ import net.minecraft.world.level.block.PlayerHeadBlock;
 import org.joml.Vector3f;
 
 import java.util.Map;
-import java.util.function.Supplier;
 
 /**
  * 把服务端动作系统生成的 {@code item_display}（玩家头颅）改画成玩家模型部件。
@@ -35,6 +33,25 @@ import java.util.function.Supplier;
  * 那个头颅物品来画。识别不到的一律走原路径，不会影响普通展示实体。
  */
 public final class GestureRenderHelper {
+	private static final com.orqol.util.RetryGuard<ResolvableProfile> skinErrors = new com.orqol.util.RetryGuard<>(1024);
+
+	// Resolve once per extraction, before altering the transform. A broken lookup
+	// leaves the original display intact; unrelated profiles keep animating.
+	private static PlayerSkin skinFor(ResolvableProfile profile) {
+		if (!skinErrors.empty() && skinErrors.blocked(profile)) return null;
+		try {
+			PlayerSkin skin = Minecraft.getInstance().playerSkinRenderCache().createLookup(profile).get().playerSkin();
+			if (skin != null) {
+				skinErrors.success(profile);
+				return skin;
+			}
+		} catch (Throwable ignored) {
+			// A profile may be temporarily unavailable across resource reloads.
+		}
+		skinErrors.fail(profile);
+		return null;
+	}
+
 	private static final double SPACING = 1024.0;
 	private static final double ORIGIN = 512.0;
 	public static final RenderStateDataKey<GestureRenderData> GESTURE_KEY =
@@ -84,9 +101,8 @@ public final class GestureRenderHelper {
 			return false;
 		}
 		int shaderPart = partIndex + 1;
-		Supplier<RenderInfo> skinLookup = Minecraft.getInstance().playerSkinRenderCache()
-			.createLookup(profile);
-		PlayerSkin skin = skinLookup.get().playerSkin();
+		PlayerSkin skin = skinFor(profile);
+		if (skin == null) return false;
 		boolean slim = skin.model() == PlayerModelType.SLIM;
 		int modelId = mapShaderPartToModelId(shaderPart, slim);
 		if (modelId == -1) {
@@ -115,7 +131,7 @@ public final class GestureRenderHelper {
 			transform = item.layers[0].itemTransform;
 		}
 		renderState.setData(GESTURE_KEY,
-			new GestureRenderData(gesture, skinLookup, transform, item.displayContext));
+			new GestureRenderData(gesture, skin, transform, item.displayContext));
 		return true;
 	}
 
@@ -175,6 +191,8 @@ public final class GestureRenderHelper {
 		if (slot < 0) {
 			return false;
 		}
+		PlayerSkin skin = skinFor(profile);
+		if (skin == null) return false;
 		float correctedY = (float) (translationY + STONE_START + STONE_SPACING * slot);
 		Transformation corrected = new Transformation(
 			new Vector3f(transformation.translation().x(), correctedY,
@@ -191,8 +209,7 @@ public final class GestureRenderHelper {
 		int part = slot % STONE_PARTS;
 		int palette = Math.min(slot / STONE_PARTS,
 			com.orqol.render.statue.StonePalette.PALETTE_COUNT - 1);
-		renderState.setData(STATUE_KEY, new StatuePart(part, palette,
-			Minecraft.getInstance().playerSkinRenderCache().createLookup(profile)));
+		renderState.setData(STATUE_KEY, new StatuePart(part, palette, skin));
 		return true;
 	}
 
@@ -211,18 +228,16 @@ public final class GestureRenderHelper {
 		if (data == null) {
 			return true;
 		}
-		PlayerSkin skin;
-		try {
-			skin = data.skinSupplier().get().playerSkin();
-		} catch (Throwable t) {
-			return true;
-		}
+		PlayerSkin skin = data.skin();
 		boolean slim = skin.model() == PlayerModelType.SLIM;
 		int modelId = statueModelId(data.part(), slim);
 		GesturePartBase part = modelId == -1 ? null : GestureModels.models().get(modelId);
 		if (part == null) {
 			return true;
 		}
+		Identifier texture = com.orqol.render.statue.StoneTextureCache.stone(
+			skin.body().texturePath(), data.palette());
+		if (texture == null) return true;
 		ItemStackRenderState item = renderState.item;
 		ItemTransform original = ItemTransform.NO_TRANSFORM;
 		if (item.activeLayerCount > 0 && item.layers.length > 0) {
@@ -234,12 +249,6 @@ public final class GestureRenderHelper {
 		// 所以这里也必须乘 0.9375，否则比无光影时整体偏大几像素。
 		new ItemTransform(original.rotation(), original.translation(),
 			new Vector3f(0.9375F, 0.9375F, 0.9375F)).apply(item.displayContext.leftHand(), poseStack.last());
-		// 雕像材质：按槽位推出的调色板复刻 rigStoneColor，同一张皮肤 × 同一材质只烘焙一次。
-		Identifier texture = com.orqol.render.statue.StoneTextureCache.stone(
-			skin.body().texturePath(), data.palette());
-		if (texture == null) {
-			return true;
-		}
 		part.submit(texture, poseStack, collector, packedLight,
 			OverlayTexture.NO_OVERLAY, renderState.outlineColor);
 		poseStack.popPose();
@@ -260,7 +269,7 @@ public final class GestureRenderHelper {
 	}
 
 	/** 石像部件：部位 + 材质调色板 + 皮肤来源。 */
-	public record StatuePart(int part, int palette, Supplier<RenderInfo> skinSupplier) {
+	public record StatuePart(int part, int palette, PlayerSkin skin) {
 	}
 
 	/**
@@ -300,14 +309,14 @@ public final class GestureRenderHelper {
 		ItemTransform scaled = new ItemTransform(original.rotation(), original.translation(),
 			new Vector3f(0.9375F, 0.9375F, 0.9375F));
 		scaled.apply(data.displayContext().leftHand(), poseStack.last());
-		Identifier texture = data.skinSupplier().get().playerSkin().body().texturePath();
+		Identifier texture = data.skin().body().texturePath();
 		data.gesture().submit(texture, poseStack, collector, packedLight,
 			OverlayTexture.NO_OVERLAY, renderState.outlineColor);
 		poseStack.popPose();
 		return false;
 	}
 
-	public record GestureRenderData(GesturePartBase gesture, Supplier<RenderInfo> skinSupplier,
+	public record GestureRenderData(GesturePartBase gesture, PlayerSkin skin,
 			ItemTransform transform, ItemDisplayContext displayContext) {
 	}
 }

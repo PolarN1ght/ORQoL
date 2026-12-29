@@ -354,7 +354,7 @@ public final class DialogOverlay {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.font == null || mc.gui == null || !(mc.gui.screen() instanceof DialogScreen<?>)) {
+        if (mc == null || mc.font == null || mc.gui == null || !(mc.gui.screen() instanceof DialogScreen<?> screen)) {
             return false;
         }
         LinguaConfig cfg = TextTranslator.configRef();
@@ -365,10 +365,11 @@ public final class DialogOverlay {
         }
         try {
             Font font = mc.font;
+            boolean dj = DjBoothText.active(screen);
             if (containsDialogPuaFont(seq)) {
-                return renderDialogPuaLine(collector, font, align, x, y, params, seq, cfg.useDefaultFontForChinese);
+                return renderDialogPuaLine(collector, font, align, x, y, params, seq, cfg.useDefaultFontForChinese, dj);
             }
-            return renderPlainDialogLine(collector, font, align, x, y, params, seq, cfg.useDefaultFontForChinese);
+            return renderPlainDialogLine(collector, font, align, x, y, params, seq, cfg.useDefaultFontForChinese, dj);
         } catch (Throwable ignored) {
             return false;
         }
@@ -382,7 +383,8 @@ public final class DialogOverlay {
             int y,
             ActiveTextCollector.Parameters params,
             FormattedCharSequence seq,
-            boolean useDefaultFont
+            boolean useDefaultFont,
+            boolean dj
     ) {
         ParsedComposer parsed = getOrParse(font, seq);
         if (parsed == null || parsed.spans.isEmpty()) {
@@ -395,7 +397,14 @@ public final class DialogOverlay {
             int drawY = y + (VANILLA_ASCENT - span.strip.ascent);
             float spanCenterX = left + (span.minX + span.maxX) * 0.5f;
             String zh;
-            if (span.strip.font == DialogFont.COMPOSER) {
+            boolean djLabel = dj && span.strip.font == DialogFont.COMPOSER;
+            if (djLabel) {
+                zh = DjBoothText.label(span.text);
+                if (zh == null && isTranslatableLabel(span.text)) {
+                    zh = lookupDialogTerm(span.text.toLowerCase(Locale.ROOT));
+                }
+            } else if (span.strip.font == DialogFont.COMPOSER) {
+                if (!isTranslatableLabel(span.text)) continue;
                 updateSectionFrame(drawY);
                 recordSectionHeader(span.text, spanCenterX, drawY);
                 zh = translateComposerLabel(span.text, sectionContext(spanCenterX, drawY));
@@ -424,7 +433,9 @@ public final class DialogOverlay {
             for (int slot : span.slots) {
                 maskedSlots.set(slot);
             }
-            boolean centerAlign = shouldCenterSpan(span, parsed.petsCenteredRow);
+            // DJ tracks share a left edge just beside the coloured stripe, even the two-letter FX row.
+            boolean centerAlign = !(djLabel && DjBoothText.isTrack(span.text))
+                    && shouldCenterSpan(span, parsed.petsCenteredRow);
             int drawX = centerAlign
                     ? Math.round(left + span.minX + (visualWidth - zhWidth) * 0.5f)
                     : Math.round(left + span.minX);
@@ -465,7 +476,8 @@ public final class DialogOverlay {
             int y,
             ActiveTextCollector.Parameters params,
             FormattedCharSequence seq,
-            boolean useDefaultFont
+            boolean useDefaultFont,
+            boolean dj
     ) {
         StringBuilder sb = new StringBuilder();
         Style[] firstStyle = {null};
@@ -487,10 +499,11 @@ public final class DialogOverlay {
         }
         String raw = sb.toString();
         String trimmed = raw.trim();
-        if (!isTranslatableLabel(trimmed)) {
+        if (!isTranslatableLabel(trimmed) && !(dj && DjBoothText.shortLabel(trimmed))) {
             return false;
         }
-        String zh = translateDialogLabel(trimmed);
+        String zh = dj ? DjBoothText.label(trimmed) : translateDialogLabel(trimmed);
+        if (dj && zh == null) zh = lookupDialogTerm(trimmed.toLowerCase(Locale.ROOT));
         if (zh == null || zh.isBlank() || zh.equalsIgnoreCase(trimmed)) {
             return false;
         }
@@ -876,7 +889,7 @@ public final class DialogOverlay {
 
     private static void finishSpan(SpanBuilder b, List<ComposerSpan> out) {
         String text = b.text.toString().trim();
-        if (!isTranslatableLabel(text)) {
+        if (!isTranslatableLabel(text) && !(b.strip.font == DialogFont.COMPOSER && DjBoothText.shortLabel(text))) {
             return;
         }
         int[] slotArr = new int[b.slots.size()];

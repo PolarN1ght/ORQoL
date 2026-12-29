@@ -71,6 +71,7 @@ public final class StreakTasks {
 	/** 连续多少次扫描没找到材料（用来区分“服务端还没下发”与“真的没有”）。 */
 	private static int emptyScans;
 	private static long lastScan;
+	private static final com.orqol.util.RetryGuard<Screen> scanErrors = new com.orqol.util.RetryGuard<>(1);
 
 	private StreakTasks() {
 	}
@@ -226,6 +227,7 @@ public final class StreakTasks {
 	}
 
 	public static void disconnect() {
+		scanErrors.clear();
 		refresh = new RoundRefresh();
 		pendingScans = 0;
 		silentCapture = false;
@@ -273,11 +275,13 @@ public final class StreakTasks {
 			pendingScans--;
 		}
 		lastScan = now;
+		if (scanErrors.blocked(current)) return;
 		try {
 			Screen screen = current;
 			// NPC 对话（26.3 dialog）里也可能直接摆着要提交的物品；先试这条路，省掉手动 /streaks。
 			if (screen instanceof net.minecraft.client.gui.screens.dialog.DialogScreen<?> dialogScreen) {
 				fromDialog(minecraft, dialogScreen);
+				scanErrors.success(current);
 				// 自动请求回来的若是对话界面（而不是容器），也要按节拍关掉，
 				// 否则「进服闪现几秒后关不掉」的就是它。
 				if (awaitingAutoClose && ++autoCloseScans >= 8) {
@@ -329,7 +333,7 @@ public final class StreakTasks {
 				}
 			}
 		} catch (Throwable t) {
-			OrQol.LOGGER.warn("[ORQoL] 读取提交清单失败", t);
+			if (scanErrors.fail(current)) OrQol.LOGGER.warn("[ORQoL] 读取提交清单失败", t);
 		}
 	}
 
@@ -717,6 +721,7 @@ public final class StreakTasks {
 
 	/** 界面打开事件：只在这里排几次补扫，界面稳定后不再常态遍历槽位。 */
 	public static void onScreenOpened(Screen screen) {
+		scanErrors.clear();
 		// 普通箱子与双箱不会是四行的 Streaks 菜单，不为它们反复解析全箱名字和 lore。
 		if (screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen chest
 				&& (chest.getMenu().getRowCount() == 3 || chest.getMenu().getRowCount() == 6)) {

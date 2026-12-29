@@ -216,7 +216,8 @@ public final class BlockTooltipOverlay {
                                 if (isJukebox(titleCtx) && trimmed.equalsIgnoreCase("Playing:")) {
                                     zh = "正在播放：";
                                 } else {
-                                    zh = TextTranslator.translateTooltipSegment(trimmed, protect);
+                                    zh = com.orqol.lang.HudText.worldPart(rowCtxText, trimmed);
+                                    if (zh == null) zh = TextTranslator.translateTooltipSegment(trimmed, protect);
                                 }
                             if (zh != null && !zh.equals(trimmed)) {
                                 rendered = preserveEdgeSpaces(original, trimmed, zh);
@@ -288,6 +289,13 @@ public final class BlockTooltipOverlay {
             }
             if (stockRowZh == null) {
                 stockRowZh = com.orqol.lang.Lang.otherFormulaTranslation(rowText.trim());
+            }
+            // A split row can miss on every part. Resolve only a known whole label,
+            // and do not join protected fields, song information or obfuscated runs.
+            if (stockRowZh == null && rowStillHasEnglish && !rowAlreadyTranslated && !isJukebox(titleCtx)
+                    && row.parts.stream().noneMatch(p -> p instanceof TextPart t &&
+                        (t.obfuscated || protect.contains(t.text.trim()) || NameGuard.isKnownName(t.text.trim())))) {
+                stockRowZh = com.orqol.lang.HudText.worldRow(rowText.trim());
             }
             if ((rowStillHasEnglish && rowAlreadyTranslated
                     && !com.orqol.lang.Lang.isCatchSizeLine(rowCtxText))

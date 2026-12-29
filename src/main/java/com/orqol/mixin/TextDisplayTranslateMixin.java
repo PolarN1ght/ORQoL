@@ -41,6 +41,11 @@ public abstract class TextDisplayTranslateMixin {
 			return;
 		}
 		try {
+			Component labelled = com.orqol.lang.HudText.world(original);
+			if (labelled != original) {
+				cir.setReturnValue(labelled);
+				return;
+			}
 			// A stock line can be split across sibling runs; resolve the whole component
 			// first so the per-node pass cannot translate the lone LEFT as 左手.
 			if (Lang.containsStockLine(original.getString())) {

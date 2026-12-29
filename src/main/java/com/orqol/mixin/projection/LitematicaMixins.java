@@ -7,7 +7,9 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.orqol.compat.projection.CoralCare;
 import com.orqol.compat.projection.LitematicaOptions;
+import com.orqol.compat.projection.LitematicaRecipes;
 import com.google.common.collect.ImmutableList;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
@@ -20,6 +22,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
@@ -65,17 +68,17 @@ abstract class LtCounts {
 		at=@At(value="INVOKE",target="Lfi/dy/masa/malilib/util/data/ItemType;<init>(Lnet/minecraft/world/item/ItemStack;ZZ)V"))
 	private static void orqol$key(Args args) {
 		ItemStack stack=args.get(0);
-		if (!LitematicaOptions.blocks() || !ProjectionMaterials.compareComponents(stack)) return;
-		ItemStack key=ProjectionMaterials.key(stack);
+		if (!LitematicaOptions.blocks() || !LitematicaRecipes.compare(stack)) return;
+		ItemStack key=LitematicaRecipes.key(stack);
 		if (!key.isEmpty()) args.set(0,key);
 		args.set(2,true);
 	}
 }
 @Pseudo @Mixin(targets="fi.dy.masa.litematica.materials.MaterialListEntry",remap=false)
-abstract class LtEntry {
+abstract class LtEntry implements LitematicaRecipes.Entry {
 	@ModifyArgs(method="<init>",at=@At(value="INVOKE",target="Lfi/dy/masa/malilib/util/data/ItemType;<init>(Lnet/minecraft/world/item/ItemStack;ZZ)V"))
 	private void orqol$distinct(Args args) {
-		if (LitematicaOptions.blocks() && ProjectionMaterials.compareComponents(args.get(0))) args.set(2,true);
+		if (LitematicaOptions.blocks() && LitematicaRecipes.compare(args.get(0))) args.set(2,true);
 	}
 }
 
@@ -101,7 +104,12 @@ abstract class LtPlace {
 			if (coral.get()==null) cir.setReturnValue(InteractionResult.FAIL);
 			return;
 		}
-		if (!LitematicaOptions.blocks() || !ProjectionMaterials.mapped(desired)) return;
+		if (!LitematicaOptions.blocks()) return;
+		if (ProjectionMaterials.previewOnly(desired)) {
+			cir.setReturnValue(InteractionResult.FAIL);
+			return;
+		}
+		if (!ProjectionMaterials.mapped(desired)) return;
 		var result=ProjectionPlacement.act(Minecraft.getInstance(),pos,desired,false,true);
 		cir.setReturnValue(result==ProjectionPlacement.Result.PLACED ? InteractionResult.SUCCESS : InteractionResult.FAIL);
 	}
@@ -122,6 +130,12 @@ abstract class LtTurn {
 		var result=original.call(state,turn);
 		return LitematicaOptions.blocks() ? ProjectionMaterials.rotate(result,turn) : result;
 	}
+	@WrapOperation(method={"placeBlocksWithinChunk","placeBlocksToProtoChunk","getUntransformedBlockState"},
+		at=@At(value="INVOKE",target="Lnet/minecraft/world/level/block/state/BlockState;mirror(Lnet/minecraft/world/level/block/Mirror;)Lnet/minecraft/world/level/block/state/BlockState;"))
+	private static BlockState orqol$mirror(BlockState state,Mirror turn,Operation<BlockState> original) {
+		var result=original.call(state,turn);
+		return LitematicaOptions.blocks() ? ProjectionMaterials.mirror(result,turn) : result;
+	}
 }
 @Pseudo @Mixin(targets="fi.dy.masa.litematica.schematic.LitematicaSchematic",remap=false)
 abstract class LtWorld {
@@ -130,5 +144,29 @@ abstract class LtWorld {
 	private BlockState orqol$turn(BlockState state,Rotation turn,Operation<BlockState> original) {
 		var result=original.call(state,turn);
 		return LitematicaOptions.blocks() ? ProjectionMaterials.rotate(result,turn) : result;
+	}
+	@WrapOperation(method="placeBlocksToWorld",
+		at=@At(value="INVOKE",target="Lnet/minecraft/world/level/block/state/BlockState;mirror(Lnet/minecraft/world/level/block/Mirror;)Lnet/minecraft/world/level/block/state/BlockState;"))
+	private BlockState orqol$mirror(BlockState state,Mirror turn,Operation<BlockState> original) {
+		var result=original.call(state,turn);
+		return LitematicaOptions.blocks() ? ProjectionMaterials.mirror(result,turn) : result;
+	}
+}
+
+// Only bridge a direct level change. Login/logout and an inactive HUD retain
+// native behaviour. Never carry placements or renderer registrations across.
+@Pseudo @Mixin(targets="fi.dy.masa.litematica.event.WorldLoadListener",remap=false)
+abstract class LtGathering {
+	@WrapOperation(method="onWorldLoadPost",at=@At(value="INVOKE",target="Lfi/dy/masa/litematica/data/DataManager;load()V"))
+	private void orqol$load(Operation<Void> original,@Local(argsOnly=true,ordinal=0) ClientLevel before,
+			@Local(argsOnly=true,ordinal=1) ClientLevel after) {
+		Object active=null;
+		if (before!=null && after!=null && before.dimension()!=after.dimension()
+				&& ((LtSession)before).orqol$connection()!=null
+				&& ((LtSession)before).orqol$connection()==((LtSession)after).orqol$connection()) {
+			active=LitematicaRecipes.activeHud();
+		}
+		original.call();
+		if (active!=null) LitematicaRecipes.restoreHud(active);
 	}
 }

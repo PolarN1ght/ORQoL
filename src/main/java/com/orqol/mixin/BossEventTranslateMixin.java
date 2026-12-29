@@ -36,6 +36,11 @@ public abstract class BossEventTranslateMixin {
 		if (config != null && config.translationEnabled() && BossBarOverlay.containsBossBarFont(scrubbed)) {
 			return;
 		}
+		Component labelled = com.orqol.lang.HudText.boss(scrubbed);
+		if (labelled != scrubbed) {
+			cir.setReturnValue(labelled);
+			return;
+		}
 		Component translated = TextTranslator.withChannel(Channel.BOSS_BAR,
 			() -> Lang.translate(scrubbed));
 		if (translated != scrubbed) {

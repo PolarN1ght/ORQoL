@@ -17,6 +17,7 @@ public final class BuildPrintOptions {
 	public interface Values {
 		boolean orqol$blocks();
 		boolean orqol$coral();
+		boolean orqol$axe();
 		void orqol$blocks(boolean value);
 		void orqol$coral(boolean value);
 	}
@@ -44,10 +45,11 @@ public final class BuildPrintOptions {
 	}
 	public static boolean blocks() { var c=config();return c!=null && c.orqol$blocks(); }
 	public static boolean coral() { var c=config();return c!=null && c.orqol$coral(); }
+	public static boolean axe() { var c=config();return c!=null && c.orqol$blocks() && c.orqol$axe(); }
 	public static boolean mapped(BlockState state) { return ProjectionMaterials.mapped(state) && blocks(); }
 	public static String material(Object value) {
 		String id=((ProjectionMaterials.Ref)value).id();
-		return "minecraft:note_block".equals(id) && blocks() ? ProjectionMaterials.material(value) : id;
+		return ("minecraft:note_block".equals(id) || id.endsWith("_leaves")) && blocks() ? ProjectionMaterials.material(value) : id;
 	}
 	public static void add(Object tab,Values cfg) {
 		try {

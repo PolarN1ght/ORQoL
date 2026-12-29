@@ -1,6 +1,6 @@
 package com.orqol.render;
 
-import java.lang.reflect.Method;
+import com.orqol.render.finish.ExternalShaderPipeline;
 
 /**
  * 光影是否正在使用（Iris 着色器包生效中）。
@@ -14,9 +14,6 @@ import java.lang.reflect.Method;
  * 缓存值，取用时只有一次静态读取；未安装 Iris 时第一次解析失败后永久返回 false，不抛异常。
  */
 public final class IrisProbe {
-	private static boolean resolved;
-	private static Method isShaderPackInUse;
-	private static Object apiInstance;
 	private static volatile boolean inUse;
 
 	private IrisProbe() {
@@ -29,30 +26,10 @@ public final class IrisProbe {
 
 	/** 每个客户端 tick 调一次，刷新缓存。 */
 	public static void tick() {
-		if (!resolved) {
-			resolve();
-		}
-		if (isShaderPackInUse == null || apiInstance == null) {
-			return;
-		}
-		try {
-			inUse = Boolean.TRUE.equals(isShaderPackInUse.invoke(apiInstance));
-		} catch (Throwable ignored) {
-			// 取不到就当作没开光影：退回原版行为，绝不影响渲染。
-			inUse = false;
-		}
+		inUse = ExternalShaderPipeline.activeOr(false);
 	}
 
-	private static void resolve() {
-		resolved = true;
-		try {
-			Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-			apiInstance = api.getMethod("getInstance").invoke(null);
-			isShaderPackInUse = api.getMethod("isShaderPackInUse");
-		} catch (Throwable ignored) {
-			// 没有 Iris（或 API 变了）：保持 false，不注册任何补偿。
-			isShaderPackInUse = null;
-			apiInstance = null;
-		}
+	public static void reset() {
+		inUse = false;
 	}
 }

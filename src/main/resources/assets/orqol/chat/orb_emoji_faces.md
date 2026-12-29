@@ -1,6 +1,6 @@
 | [뜜](click:smiley) | [뜧](click:excited) | [뜄](click:laugh) | [뜃](click:sweat_smile) | [뜂](click:lol) | [띣](click:lmao) | [롙](click:sly_right) | [롚](click:sly_left) | [렯](click:deadpan) | [롕](click:pain) |
 | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| [띳](click:baby_cry) | [뜒](click:sob) | [뜐](click:wink) | [렭](click:chefs_kiss) | [뜼](click:kiss) | [뜇](click::kissing_heart) | [렾](click:mwah) | [뜶](click:smiling_hearts) | [띲](click:angry_plead) | [뜆](click:heart_eyes) |
+| [띳](click:baby_cry) | [뜒](click:sob) | [뜐](click:wink) | [렭](click:chefs_kiss) | [뜼](click:kiss) | [뜇](click:kissing_heart) | [렾](click:mwah) | [뜶](click:smiling_hearts) | [띲](click:angry_plead) | [뜆](click:heart_eyes) |
 | [뜸](click:star_struck) | [띩](click:party) | [롔](click:melt) | [뜅](click:upside_down) | [뜖](click:smile) | [띫](click:smile_cry) | [렺](click:teary) | [뜁](click:blush) | [렪](click:bashful) | [롖](click:offended) |
 | [렮](click:mega_uwu) | [뜾](click:uwu) | [띤](click:smirk) | [띑](click:drool) | [롒](click:yum) | [뜈](click:tongue_out) | [롑](click:tease) | [뜉](click:tongue_wink) | [뜊](click:crazy_face) | [렻](click:devious) |
 | [렚](click:shock) | [렬](click:mega_flushed) | [띢](click:pensive) | [뜕](click:plead) | [뜛](click:grimacing) | [띰](click:expressionless) | [뜚](click:neutral) | [띨](click:no_mouth) | [띴](click:zipped) | [렕](click:salute) |

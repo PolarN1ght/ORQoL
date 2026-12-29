@@ -2,6 +2,7 @@ package com.orqol.client;
 
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import net.minecraft.network.chat.Component;
 
@@ -30,8 +31,76 @@ public final class ChatOrigin {
 		"staff", "mod", "mods", "admin", "admins", "helper", "owner", "broadcast", "warning", "info");
 
 	private static final String[] ARROWS = {"→", "»", "->", "=>"};
+	// OR 的段位图标夹在两枚间距字形之间，图标本身并不总是私用区字符。
+	private static final Pattern CHAT_PREFIX = Pattern.compile("^(?:\\s|\\[[^\\]]{1,32}\\]|§.|\\uf821.\\uf801|[\\ue000-\\uf8ff\\ua000-\\uafff])++");
+	private static final Pattern DIRECT = Pattern.compile("(?i)^[~.]?([a-z0-9_]{1,16})\\s*(?:->|→|=>|»)\\s*([a-z0-9_]{1,16}|你)\\s*[:：]");
+	private static final Pattern WHISPER = Pattern.compile("(?i)^(?:[~.]?([a-z0-9_]{1,16})\\s*(?:whisper(?:s|ed) to you\\b|whispers:|悄悄对你说|私聊你)|(?:msg|private message) from\\s+[~.]?([a-z0-9_]{1,16})\\b)");
+	private static final Pattern SPEECH = Pattern.compile("^(?:<([A-Za-z0-9_]{2,16})>|[~.]?([A-Za-z0-9_]{2,16})\\s*(?:[:：](?!//)|->|→|=>|»))\\s*\\S");
 
 	private ChatOrigin() {
+	}
+
+	static String stripChatPrefix(String raw) {
+		return CHAT_PREFIX.matcher(raw).replaceFirst("");
+	}
+
+	record DirectMessage(String from, boolean incoming) {}
+
+	/** 名单和提醒共用方向判定。识别到其他方向的私聊时也要阻止回退到公聊。 */
+	static DirectMessage directMessage(String line, String self) {
+		var direct = DIRECT.matcher(line);
+		if (direct.find()) {
+			String from = direct.group(1);
+			String to = direct.group(2);
+			boolean incoming = !from.equalsIgnoreCase("You") && !from.equalsIgnoreCase(self)
+				&& (to.equalsIgnoreCase("You") || to.equalsIgnoreCase(self) || to.equals("你"));
+			return new DirectMessage(from, incoming);
+		}
+		var whisper = WHISPER.matcher(line);
+		if (!whisper.find()) return null;
+		String from = whisper.group(1) != null ? whisper.group(1) : whisper.group(2);
+		return new DirectMessage(from, !from.equalsIgnoreCase(self) && !from.equalsIgnoreCase("You"));
+	}
+
+	public record Speaker(String name, boolean incomingDm) {}
+
+	public record NameSpan(String name, int start) {}
+	private static final Pattern SENT_WHISPER = Pattern.compile("(?i)^You whisper to [~.]?([a-z0-9_]{2,16})\\s*[:：]");
+
+	/** 接收和公聊只认发言者。自己发出的私聊只允许点对方名字，不写入来信名单。 */
+	public static NameSpan clickName(String raw, String self) {
+		String line = stripChatPrefix(raw);
+		int base = raw.length() - line.length();
+		var direct = DIRECT.matcher(line);
+		if (direct.find() && (direct.group(1).equalsIgnoreCase("You") || direct.group(1).equalsIgnoreCase(self))) {
+			return recipient(direct.group(2), base + direct.start(2), self);
+		}
+		var sent = SENT_WHISPER.matcher(line);
+		if (sent.find()) return recipient(sent.group(1), base + sent.start(1), self);
+		Speaker speaker = speaker(raw, self);
+		if (speaker == null) return null;
+		var whisper = WHISPER.matcher(line);
+		int start = whisper.find() && whisper.group(2) != null ? whisper.start(2) : line.indexOf(speaker.name());
+		return new NameSpan(speaker.name(), base + start);
+	}
+
+	private static NameSpan recipient(String name, int start, String self) {
+		if (!isPlayerName(name) || name.equalsIgnoreCase("You") || name.equalsIgnoreCase(self)) return null;
+		return new NameSpan(name, start);
+	}
+
+	/** 只解析行首，避免把聊天正文中的名字、箭头或网址当作发言人。 */
+	public static Speaker speaker(String raw, String self) {
+		String line = stripChatPrefix(raw);
+		DirectMessage dm = directMessage(line, self);
+		if (dm != null) {
+			return dm.incoming() && isPlayerName(dm.from()) ? new Speaker(dm.from(), true) : null;
+		}
+		var speech = SPEECH.matcher(line);
+		if (!speech.find()) return null;
+		String name = speech.group(1) != null ? speech.group(1) : speech.group(2);
+		if (name.equalsIgnoreCase(self) || name.equalsIgnoreCase("You") || !isPlayerName(name)) return null;
+		return new Speaker(name, false);
 	}
 
 	public static boolean isPlayerSpeech(Component message) {

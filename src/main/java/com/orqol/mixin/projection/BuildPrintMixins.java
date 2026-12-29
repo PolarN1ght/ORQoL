@@ -7,8 +7,11 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import com.orqol.compat.projection.CoralCare;
+import com.orqol.compat.projection.ProjectionStrip;
 import com.orqol.compat.projection.BuildPrintOptions;
+import com.orqol.compat.projection.BuildPrintRecipes;
 import com.orqol.compat.projection.BuildPrintHints;
+import com.orqol.compat.projection.PrintArea;
 import com.google.gson.annotations.SerializedName;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -35,6 +38,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Pseudo @Mixin(targets="com.buildprint.config.BuildprintConfig",remap=false)
 abstract class BpConfig implements BuildPrintOptions.Values {
+	@Shadow public boolean assistUseAxe;
+	public boolean orqol$axe() {return assistUseAxe;}
 	@Unique @SerializedName("orplusOriginBlocks") private volatile boolean orqol$blocks=true;
 	@Unique @SerializedName("orplusCoralCare") private volatile boolean orqol$coral=true;
 	public boolean orqol$blocks() { return orqol$blocks; }
@@ -94,7 +99,13 @@ abstract class BpTallies {
 	private String orqol$tally(@Coerce Object ref) { return BuildPrintOptions.material(ref); }
 }
 @Pseudo @Mixin(targets="com.buildprint.client.render.SchematicGhostCells",remap=false)
-abstract class BpGhost {
+abstract class BpGhost implements PrintArea.Ghost {
+	@Unique private PrintArea.View orqol$view;
+	@Override public void orqol$area(PrintArea.View view) { orqol$view=view; }
+	@Inject(method="absent",at=@At("HEAD"),cancellable=true)
+	private void orqol$areaFilter(int x,int y,int z,@Coerce Object ref,CallbackInfoReturnable<Boolean> cir) {
+		if (orqol$view!=null && !orqol$view.local(x,y,z)) cir.setReturnValue(true);
+	}
 	@Redirect(method="absent",at=@At(value="INVOKE",target="Lcom/buildprint/schematic/model/BlockStateRef;id()Ljava/lang/String;"))
 	private String orqol$focus(@Coerce Object ref) { return BuildPrintOptions.material(ref); }
 }
@@ -180,6 +191,10 @@ abstract class BpAdjust {
 
 @Pseudo @Mixin(targets="com.buildprint.client.render.LookAtInfoHud",remap=false)
 abstract class BpLook {
+	@Inject(method="locate",at=@At("HEAD"),cancellable=true)
+	private static void orqol$area(String dim,BlockPos pos,CallbackInfoReturnable<Object> cir) {
+		if (!PrintArea.allows(pos)) cir.setReturnValue(null);
+	}
 	@Redirect(method="raycast",at=@At(value="INVOKE",target="Lcom/buildprint/schematic/model/BlockStateRef;id()Ljava/lang/String;"))
 	private static String orqol$aim(@Coerce Object ref) { return BuildPrintOptions.material(ref); }
 	// World and ghost HUD lines converge here, after BuildPrint resolves the original icon.
@@ -199,7 +214,7 @@ abstract class BpLook {
 abstract class BpTurn {
 	@ModifyReturnValue(method="turn",at=@At("RETURN"))
 	private static BlockState orqol$turn(BlockState value,BlockState original,Rotation rotation,Mirror mirror) {
-		return BuildPrintOptions.blocks() ? ProjectionMaterials.rotate(value,rotation) : value;
+		return BuildPrintOptions.blocks() ? ProjectionMaterials.rotate(ProjectionMaterials.mirror(value,mirror),rotation) : value;
 	}
 }
 
@@ -208,13 +223,13 @@ abstract class BpRows {
 	@Inject(method="stack",at=@At("HEAD"),cancellable=true)
 	private static void orqol$icon(String id,CallbackInfoReturnable<ItemStack> cir) {
 		if (!BuildPrintOptions.blocks()) return;
-		var stack=ProjectionMaterials.icon(id);
+		var stack=BuildPrintRecipes.icon(id);
 		if (!stack.isEmpty()) cir.setReturnValue(stack);
 	}
 	@Inject(method="name(Ljava/lang/String;)Ljava/lang/String;",at=@At("HEAD"),cancellable=true)
 	private static void orqol$name(String id,CallbackInfoReturnable<String> cir) {
 		if (!BuildPrintOptions.blocks()) return;
-		String name=ProjectionMaterials.name(id);
+		String name=BuildPrintRecipes.name(id);
 		if (name!=null) cir.setReturnValue(name);
 	}
 	@Inject(method="name(Ljava/lang/String;Lnet/minecraft/world/item/ItemStack;)Ljava/lang/String;",at=@At("HEAD"),cancellable=true)
@@ -228,17 +243,17 @@ abstract class BpInventory {
 	@WrapOperation(method="ofPlayer",at=@At(value="INVOKE",target="Lcom/buildprint/client/gui/InventoryTally;add(Ljava/util/Map;Ljava/util/Map;Lnet/minecraft/world/item/Item;Lnet/minecraft/world/level/block/entity/BannerPatternLayers;I)V"),require=2)
 	private static void orqol$separate(Map<Item,Integer> vanilla,Map<String,Integer> designs,Item item,BannerPatternLayers patterns,
 			int count,Operation<Void> original,@Local(ordinal=0) ItemStack stack) {
-		String id=BuildPrintOptions.blocks() ? ProjectionMaterials.stockId(stack) : null;
-		if (id!=null) designs.merge(id,count,Integer::sum);
-		else original.call(vanilla,designs,item,patterns,count);
+		String id=BuildPrintRecipes.stock(stack);
+		if (id==null) original.call(vanilla,designs,item,patterns,count);
+		else if (!id.isEmpty()) designs.merge(id,count,Integer::sum);
 	}
 	@Inject(method="totalForBlock",at=@At("HEAD"),cancellable=true)
 	private void orqol$total(String id,CallbackInfoReturnable<Integer> cir) {
-		if (BuildPrintOptions.blocks() && ProjectionMaterials.name(id)!=null) cir.setReturnValue(looseDesigns.getOrDefault(id,0)+packedDesigns.getOrDefault(id,0));
+		if (BuildPrintOptions.blocks() && BuildPrintRecipes.name(id)!=null) cir.setReturnValue(looseDesigns.getOrDefault(id,0)+packedDesigns.getOrDefault(id,0));
 	}
 	@Inject(method="packedForBlock",at=@At("HEAD"),cancellable=true)
 	private void orqol$packed(String id,CallbackInfoReturnable<Integer> cir) {
-		if (BuildPrintOptions.blocks() && ProjectionMaterials.name(id)!=null) cir.setReturnValue(packedDesigns.getOrDefault(id,0));
+		if (BuildPrintOptions.blocks() && BuildPrintRecipes.name(id)!=null) cir.setReturnValue(packedDesigns.getOrDefault(id,0));
 	}
 }
 
@@ -260,15 +275,26 @@ abstract class BpPlace {
 	@Inject(method="onLeave",at=@At("HEAD"))
 	private static void orqol$leave(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
 		java.util.Arrays.fill(orqol$managed,null);
+		ProjectionPlacement.reset();
+		PrintArea.clear();
+		ProjectionStrip.clear();
 	}
 	@Inject(method="place(Lnet/minecraft/client/Minecraft;Lcom/buildprint/client/assist/PlaceTargeter$Target;Z)Lcom/buildprint/client/assist/PlaceExecutor$Result;",
 		at=@At(value="INVOKE",target="Lcom/buildprint/client/assist/PlaceExecutor;buildsAs(Lnet/minecraft/client/player/LocalPlayer;Lcom/buildprint/client/assist/PlaceTargeter$Target;)Lnet/minecraft/world/level/block/state/BlockState;"),cancellable=true)
 	private static void orqol$place(Minecraft mc,@Coerce Object value,boolean faceOnly,CallbackInfoReturnable<Object> cir,
 			@Share("coral") LocalRef<CoralCare.Attempt> coral) {
 		var target=(ProjectionPlacement.Target)value;
+		if (!PrintArea.allows(target.pos()) || ProjectionStrip.busy()) {
+			cir.setReturnValue(ProjectionPlacement.waitForMaterial());
+			return;
+		}
 		if (CoralCare.applies(target.desired()) && BuildPrintOptions.coral()) {
 			coral.set(CoralCare.prepare(mc,target.pos(),target.desired(),true));
 			if (coral.get()==null) cir.setReturnValue(ProjectionPlacement.waitForMaterial());
+			return;
+		}
+		if (BuildPrintOptions.blocks() && ProjectionMaterials.previewOnly(target.desired())) {
+			cir.setReturnValue(ProjectionPlacement.waitForMaterial());
 			return;
 		}
 		if (BuildPrintOptions.mapped(target.desired())) cir.setReturnValue(
@@ -294,7 +320,7 @@ abstract class BpAssist {
 	private static List<Item> orqol$pick(BlockState state,Operation<List<Item>> original,@Share("custom") LocalBooleanRef handled) {
 		if (!BuildPrintOptions.mapped(state)) return original.call(state);
 		handled.set(true);
-		ProjectionPlacement.act(Minecraft.getInstance(),null,state,true,false);
+		ProjectionStrip.pick(Minecraft.getInstance(),state);
 		return List.of();
 	}
 	@ModifyReturnValue(method="pickBlock",at=@At("RETURN"))

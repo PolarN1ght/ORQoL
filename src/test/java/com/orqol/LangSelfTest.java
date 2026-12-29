@@ -1438,6 +1438,7 @@ public final class LangSelfTest {
 			net.minecraft.network.chat.Component.literal(glyphLabel(0xE300, "100 BPM"))
 				.withStyle(net.minecraft.network.chat.Style.EMPTY.withFont(composerFont))).getString()),
 			"composer glyph label 100 BPM missing");
+		com.linguafranca.DjBoothTextTest.run();
 		// 乐谱播放页的纯 ASCII 标签不在 OR+ 主词典里，只能走 DialogOverlay 的作曲台白名单。
 		Class<?> dialogOverlay = Class.forName("com.linguafranca.DialogOverlay");
 		java.lang.reflect.Method composerLabel = dialogOverlay

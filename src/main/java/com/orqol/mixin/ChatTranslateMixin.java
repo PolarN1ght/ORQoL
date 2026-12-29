@@ -27,13 +27,15 @@ public abstract class ChatTranslateMixin {
 	private void orqol$anyMessage(Component message, net.minecraft.network.chat.MessageSignature signature,
 			net.minecraft.client.multiplayer.chat.GuiMessageSource source,
 			net.minecraft.client.multiplayer.chat.GuiMessageTag tag, CallbackInfo ci) {
-		TextTranslator.setChat((ChatComponent) (Object) this);
-		com.orqol.chat.ChatChannels.inspectFeedback(message.getString());
+		String raw = message.getString();
+		boolean npc = Lang.isNpcDialogueBlock(raw);
+		com.orqol.chat.ChatChannels.inspectFeedback(raw);
+		if (!npc) com.orqol.chat.ChatChannels.observeMessage(raw, source);
 		// 交互请求提醒：TP/TPA/@/交易/私聊，用原文匹配（译文可能改写措辞）。
 		com.orqol.client.InteractionAlerts.inspect(message, source);
 		// 拍卖成交提示音要在翻译之前用原文匹配（翻成中文后就认不出句式了）。
 		com.orqol.client.AuctionPing.inspect(message);
-		if (!Lang.isNpcDialogueBlock(message.getString()) && com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
+		if (!npc && com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
 			TextTranslator.onChat((ChatComponent) (Object) this, message);
 		}
 	}
@@ -54,7 +56,6 @@ public abstract class ChatTranslateMixin {
 			com.orqol.client.JackoTrades.onDialogue(raw);
 			return Lang.translateNpcChat(message);
 		}
-		TextTranslator.setChat((ChatComponent) (Object) this);
 		com.orqol.chat.ChatChannels.inspectFeedback(raw);
 		// 这条入口本身就是玩家发言，无需再判定。
 		TextTranslator.onChat((ChatComponent) (Object) this, message);
@@ -68,7 +69,6 @@ public abstract class ChatTranslateMixin {
 			com.orqol.client.JackoTrades.onDialogue(raw);
 			return Lang.translateNpcChat(message);
 		}
-		TextTranslator.setChat((ChatComponent) (Object) this);
 		com.orqol.chat.ChatChannels.inspectFeedback(raw);
 		if (com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
 			TextTranslator.onChat((ChatComponent) (Object) this, message);
@@ -81,7 +81,6 @@ public abstract class ChatTranslateMixin {
 		if (Lang.isNpcDialogueBlock(message.getString())) {
 			return Lang.translateNpcChat(message);
 		}
-		TextTranslator.setChat((ChatComponent) (Object) this);
 		com.orqol.chat.ChatChannels.inspectFeedback(message.getString());
 		if (com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
 			TextTranslator.onChat((ChatComponent) (Object) this, message);

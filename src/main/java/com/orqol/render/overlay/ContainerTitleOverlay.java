@@ -285,6 +285,8 @@ public final class ContainerTitleOverlay {
 		if (text == null || text.isEmpty()) {
 			return null;
 		}
+		String title = com.orqol.lang.PackText.menuTitle(text);
+		if (title != null) return title;
 		String exact = Lang.dictionaryExact(text);
 		if (exact != null && !exact.equals(text) && Lang.hasCjk(exact)) {
 			return exact;
@@ -344,7 +346,7 @@ public final class ContainerTitleOverlay {
 			}
 			// 不能依赖「行」：这些面板的行只靠字体 ascent 区分，段与段之间没有任何回退标记
 			// （`Each cosmetic from this` 后面只跟两个填充字形，光标不会回到左边），
-			// 所以按「段」递增拼串，命中哪条词条就用哪条。同时记下这一段前面是否跨过
+			// 所以按「段」拼串，完整长句优先于相同开头的短句。同时记下这一段前面是否跨过
 			// 图标/填充段——那就是服务端的换行处，拼句时要在那里补一个空格。
 			java.util.List<Run> block = new ArrayList<>();
 			java.util.List<Boolean> gaps = new ArrayList<>();
@@ -370,7 +372,7 @@ public final class ContainerTitleOverlay {
 			// 整句有十来段，卡在 6 段永远拼不全（这一版之前的失败原因）。
 			int hitLen = 0;
 			String zh = null;
-			for (int len = 2; len <= block.size() && zh == null; len++) {
+			for (int len = block.size(); len >= 2 && zh == null; len--) {
 				String cand = joinGap(block, gaps, len);
 				if (cand.isEmpty() || cand.length() > 400) {
 					continue;
@@ -384,7 +386,7 @@ public final class ContainerTitleOverlay {
 			// 兜底：短块再穷举「补/不补空格」的组合（应对行内被拆段且没有间隙标记的写法）。
 			if (zh == null && block.size() <= 6) {
 				int maxLen = block.size();
-				for (int len = 2; len <= maxLen && zh == null; len++) {
+				for (int len = maxLen; len >= 2 && zh == null; len--) {
 					int combos = 1 << (len - 1);
 					for (int mask = 0; mask < combos && zh == null; mask++) {
 						String cand = joinRuns(block, len, mask);

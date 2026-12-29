@@ -72,7 +72,7 @@ public final class TranslationEngine implements Closeable {
     /** 同时在途请求上限：防止极端情况（大量新文本）把内存和队列堆爆。 */
     private static final int MAX_INFLIGHT = 400;
     private final ConcurrentHashMap<String, CompletableFuture<Result>> inflight = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<String, Long> failedUntil = new ConcurrentHashMap<>();
+    private volatile TranslationFailures failures = new TranslationFailures();
     private final Set<String> batchInflight = ConcurrentHashMap.newKeySet();
 
     private final AtomicLong lookups = new AtomicLong();
@@ -234,12 +234,8 @@ public final class TranslationEngine implements Closeable {
             }
         }
 
-        Long backoff = failedUntil.get(key);
-        if (backoff != null) {
-            if (System.currentTimeMillis() < backoff) {
-                return new Result(clean, null, Source.NONE, millis(t0), false);
-            }
-            failedUntil.remove(key);
+        if (failures.blocked(key)) {
+            return new Result(clean, null, Source.NONE, millis(t0), false);
         }
 
         // 4. 数字模板复用（如 "You earned 250 Coins" 复用 "You earned # Coins"），零 token
@@ -313,7 +309,7 @@ public final class TranslationEngine implements Closeable {
     }
 
     public void clearApiBackoff() {
-        failedUntil.clear();
+        failures = new TranslationFailures();
     }
 
     private void submitWorker(Result quick, String key, CompletableFuture<Result> created) {
@@ -328,20 +324,22 @@ public final class TranslationEngine implements Closeable {
             lane = pool;
         }
         final ExecutorService target = lane;
+        TranslationFailures service = failures;
         target.submit(() -> {
             try {
                 String machine = backend.translate(key);
-                if (machine == null) {
-                    failedUntil.put(key, System.currentTimeMillis() + 60_000L);
+                if (machine == null || machine.isBlank()) {
+                    service.fail(key);
                     created.complete(new Result(quick.original(), null, Source.NONE, millis(t0), false));
                     return;
                 }
-                failedUntil.remove(key);
+                service.success(key);
                 cache.put(key, machine, backend.id());
                 saveTemplateIfAligned(key, machine, backend.id());
                 machineHits.incrementAndGet();
                 created.complete(new Result(quick.original(), machine, Source.MACHINE, millis(t0), false));
             } catch (Exception e) {
+                service.fail(key);
                 created.complete(new Result(quick.original(), null, Source.NONE, millis(t0), false));
             } finally {
                 inflight.remove(key, created);
@@ -366,7 +364,6 @@ public final class TranslationEngine implements Closeable {
         if (!aiAllowed() || backend == null || raws == null || raws.isEmpty()) {
             return;
         }
-        long now = System.currentTimeMillis();
         List<String> batch = new ArrayList<>();
         List<String> claimedKeys = new ArrayList<>();
         for (String raw : raws) {
@@ -382,8 +379,7 @@ public final class TranslationEngine implements Closeable {
                 continue;
             }
             String key = Normalizer.cacheKey(clean);
-            Long until = failedUntil.get(key);
-            if (until != null && now < until) {
+            if (failures.blocked(key)) {
                 continue;
             }
             if (inflight.containsKey(key)) {
@@ -397,32 +393,43 @@ public final class TranslationEngine implements Closeable {
         if (batch.isEmpty()) {
             return;
         }
+        TranslationFailures service = failures;
         contentPool.submit(() -> {
             try {
-                Map<String, String> done = backend.translateBatch(batch);
-                if (done != null) {
-                    for (Map.Entry<String, String> e : done.entrySet()) {
-                        String val = e.getValue();
-                        if (val != null && !val.isBlank()) {
-                            String k = Normalizer.cacheKey(e.getKey());
-                            cache.put(k, val, backend.id());
-                            saveTemplateIfAligned(k, val, backend.id());
-                            machineHits.incrementAndGet();
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
+                translateBatch(batch, claimedKeys, service, true);
             } finally {
                 batchInflight.removeAll(claimedKeys);
             }
         });
     }
 
+    private void translateBatch(List<String> batch, Collection<String> keys,
+                                TranslationFailures service, boolean templates) {
+        Set<String> missing = new LinkedHashSet<>(keys);
+        try {
+            Map<String, String> done = backend.translateBatch(batch);
+            if (done == null) return;
+            for (var entry : done.entrySet()) {
+                String val = entry.getValue();
+                if (val == null || val.isBlank()) continue;
+                String key = Normalizer.cacheKey(entry.getKey());
+                cache.put(key, val, backend.id());
+                missing.remove(key);
+                service.success(key);
+                if (templates) saveTemplateIfAligned(key, val, backend.id());
+                machineHits.incrementAndGet();
+            }
+        } catch (Exception ignored) {
+            // A failed or partial response must not send the same misses every frame.
+        } finally {
+            for (String key : missing) service.fail(key);
+        }
+    }
+
     /** 一批文本一起翻（如聊天批量）：先走本地词表/缓存/模板，仅把真正未命中的合并成一次请求。 */
     public CompletableFuture<java.util.Map<String, String>> translateMany(java.util.List<String> raws) {
         java.util.Map<String, String> done = new java.util.LinkedHashMap<>();
         java.util.Map<String, String> missesByKey = new java.util.LinkedHashMap<>();
-        long now = System.currentTimeMillis();
         for (String raw : raws) {
             String clean = Normalizer.clean(raw);
             if (clean.isEmpty() || !Normalizer.hasLatinLetter(clean) || Normalizer.isMostlyCjk(clean)) {
@@ -434,8 +441,7 @@ public final class TranslationEngine implements Closeable {
                 continue;
             }
             String key = Normalizer.cacheKey(clean);
-            Long until = failedUntil.get(key);
-            if (until != null && now < until) {
+            if (failures.blocked(key)) {
                 continue;
             }
             missesByKey.putIfAbsent(key, clean);
@@ -445,22 +451,10 @@ public final class TranslationEngine implements Closeable {
             return CompletableFuture.completedFuture(done);
         }
         java.util.List<String> batch = new java.util.ArrayList<>(missesByKey.values());
+        TranslationFailures service = failures;
         return CompletableFuture.supplyAsync(() -> {
             java.util.Map<String, String> out = new java.util.LinkedHashMap<>(done);
-            try {
-                java.util.Map<String, String> translated = backend.translateBatch(batch);
-                if (translated != null) {
-                    for (java.util.Map.Entry<String, String> e : translated.entrySet()) {
-                        String val = e.getValue();
-                        if (val != null && !val.isBlank()) {
-                            String k = Normalizer.cacheKey(e.getKey());
-                            cache.put(k, val, backend.id());
-                            machineHits.incrementAndGet();
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-            }
+            translateBatch(batch, missesByKey.keySet(), service, false);
             for (String raw : raws) {
                 if (out.containsKey(raw)) {
                     continue;

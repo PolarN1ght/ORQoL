@@ -16,12 +16,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(LoadingOverlay.class)
 public abstract class LoadingOverlayMixin {
+	@org.spongepowered.asm.mixin.Unique
+	private boolean orqol$started;
+
 	@Shadow
 	private float currentProgress;
 
 	@Inject(method = "extractRenderState", at = @At("TAIL"))
 	private void orqol$renderBeyondLoadingScreen(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
 			float partialTick, CallbackInfo ci) {
+		if (!orqol$started) {
+			orqol$started = true;
+			BeyondLoadingOverlay.beginLoad();
+		}
 		if (BeyondLoadingOverlay.enabled()) {
 			BeyondLoadingOverlay.render(graphics, this.currentProgress);
 		}

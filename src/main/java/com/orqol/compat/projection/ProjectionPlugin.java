@@ -12,7 +12,7 @@ public final class ProjectionPlugin implements IMixinConfigPlugin {
 	public void onLoad(String pkg) {}
 	public String getRefMapperConfig() { return null; }
 	public boolean shouldApplyMixin(String target,String mixin) {
-		boolean bp = target.startsWith("com.buildprint.");
+		boolean bp = target.startsWith("com.buildprint.") || mixin.contains(".BpStorage");
 		return FabricLoader.getInstance().getModContainer(bp?"buildprint":"litematica")
 			.map(mod -> mod.getMetadata().getVersion().getFriendlyString().equals(bp?"0.5.0+26.3":"0.29.2")).orElse(false);
 	}

@@ -1,5 +1,7 @@
 package com.orqol.chat;
 
+import com.mojang.blaze3d.platform.cursor.CursorTypes;
+import com.orqol.config.OrqolConfig;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +14,7 @@ import net.minecraft.resources.Identifier;
 /**
  * 画 ORB 聊天栏快捷设家 / 表情选择器。
  *
- * <p>素材全部是 ORB 的：sethome(_hover).png、emoji(_hover).png、chat_background.png；
+ * <p>快捷按钮沿用起源菜单的像素边框，表情面板保留 ORB 的 chat_background.png；
  * Faces / Symbols 两个页签是 FancyMenu custom_button 在没有自定义背景时用的原版按钮贴图
  * （widget/button、widget/button_highlighted）。文字、空格与真实 26.3 ORB 客户端截图对齐。
  *
@@ -20,18 +22,10 @@ import net.minecraft.resources.Identifier;
  * translate → scale），字体、贴图、格子一起缩放；命中检测在 mixin 里把屏幕坐标反变换回设计坐标。
  */
 public final class ChatOrbRenderer {
-	private static final String NS = "orqol";
+	private enum Icon { HOME, EMOJI }
 
-	private static final Identifier SET_HOME =
-		Identifier.fromNamespaceAndPath(NS, "textures/gui/chat/sethome.png");
-	private static final Identifier SET_HOME_HOVER =
-		Identifier.fromNamespaceAndPath(NS, "textures/gui/chat/sethome_hover.png");
-	private static final Identifier EMOJI =
-		Identifier.fromNamespaceAndPath(NS, "textures/gui/chat/emoji.png");
-	private static final Identifier EMOJI_HOVER =
-		Identifier.fromNamespaceAndPath(NS, "textures/gui/chat/emoji_hover.png");
 	private static final Identifier PANEL =
-		Identifier.fromNamespaceAndPath(NS, "textures/gui/chat/chat_background.png");
+		Identifier.fromNamespaceAndPath("orqol", "textures/gui/chat/chat_background.png");
 
 	/** chat_background.png 的原始尺寸（布局里按 137×141 显示）。 */
 	private static final int PANEL_SRC_W = 144;
@@ -48,12 +42,13 @@ public final class ChatOrbRenderer {
 	/**
 	 * @param homeActive    /orqol config 的「快捷设家」且当前在 Origin Realms
 	 * @param emojiActive   「表情选择器」且当前在 Origin Realms
-	 * @param homeLabel     ChatOrbLayout.homeLabel(...)（如 home1）
 	 */
 	public static void render(GuiGraphicsExtractor g, Font font, ChatOrbLayout.Geometry geo,
-			int mouseX, int mouseY, boolean homeActive, boolean emojiActive, String homeLabel) {
+			int mouseX, int mouseY, boolean homeActive, boolean emojiActive, OrqolConfig config) {
 		boolean hoverHome = homeActive && geo.hit(geo.setHome(), mouseX, mouseY);
 		boolean hoverEmoji = emojiActive && geo.hit(geo.emojiButton(), mouseX, mouseY);
+		boolean pickerOpen = emojiActive && OrbChatState.isPickerOpen();
+		String homeLabel = homeActive ? config.quickHomeLabel() : null;
 
 		if (homeActive || emojiActive) {
 			var pose = g.pose();
@@ -62,11 +57,12 @@ public final class ChatOrbRenderer {
 			pose.scale(geo.scale(), geo.scale());
 			try {
 				if (homeActive) {
-					blit(g, hoverHome ? SET_HOME_HOVER : SET_HOME, geo.setHome());
+					quickButton(g, geo.setHome(), Icon.HOME, hoverHome);
+					drawHomeTag(g, font, geo, homeLabel, pickerOpen);
 				}
 				if (emojiActive) {
-					blit(g, hoverEmoji ? EMOJI_HOVER : EMOJI, geo.emojiButton());
-					if (OrbChatState.isPickerOpen()) {
+					quickButton(g, geo.emojiButton(), Icon.EMOJI, hoverEmoji);
+					if (pickerOpen) {
 						renderPicker(g, font, geo, geo.designX(mouseX), geo.designY(mouseY));
 					}
 				}
@@ -82,6 +78,24 @@ public final class ChatOrbRenderer {
 		}
 	}
 
+	private static void drawHomeTag(GuiGraphicsExtractor g, Font font, ChatOrbLayout.Geometry geo,
+			String label, boolean pickerOpen) {
+		int width = font.width(label);
+		ChatOrbLayout.Box tag = geo.homeTag(width, pickerOpen);
+		g.fill(tag.x(), tag.y(), tag.x() + tag.width(), tag.y() + tag.height(), 0xB0000000);
+		// 仅在自定义名称超出画布时缩小，保留末尾编号。
+		float scale = Math.min(1F, (tag.width() - 6F) / Math.max(1, width));
+		var pose = g.pose();
+		pose.pushMatrix();
+		try {
+			pose.translate(tag.x() + 3, tag.y() + Math.round((tag.height() - font.lineHeight * scale) / 2));
+			pose.scale(scale, scale);
+			g.text(font, label, 0, 0, 0xFFFFFFFF, true);
+		} finally {
+			pose.popMatrix();
+		}
+	}
+
 	private static List<Component> homeTooltipLines(String homeLabel) {
 		List<Component> lines = new ArrayList<>(6);
 		lines.add(Component.literal("传送点").withColor(0xFFFFFFFF));
@@ -91,8 +105,9 @@ public final class ChatOrbRenderer {
 			.append(Component.literal("删除传送点").withColor(0xFFFF5555)));
 		lines.add(Component.literal("• 右键点击：").withColor(0xFFAAAAAA)
 			.append(Component.literal("打开传送点列表").withColor(0xFFFFAA00)));
-		lines.add(Component.literal("• 滚动滚轮：切换传送点编号").withColor(0xFFAAAAAA));
-		lines.add(Component.literal("传送点名称：" + homeLabel).withColor(0xFF555555));
+		lines.add(Component.literal("• 滚轮：切换编号，各区域分别记忆").withColor(0xFFAAAAAA));
+		lines.add(Component.literal("传送点名称：").withColor(0xFFAAAAAA)
+			.append(Component.literal(homeLabel).withColor(0xFFFFFFFF)));
 		return lines;
 	}
 
@@ -147,8 +162,38 @@ public final class ChatOrbRenderer {
 		g.text(font, label, textX, textY, 0xFFFFFFFF, true);
 	}
 
-	private static void blit(GuiGraphicsExtractor g, Identifier texture, ChatOrbLayout.Box box) {
-		g.blit(RenderPipelines.GUI_TEXTURED, texture, box.x(), box.y(), 0.0F, 0.0F,
-			box.width(), box.height(), box.width(), box.height());
+	/** 沿用背包导航条的灰底白图标，悬停时绿底白边、收起下沿，图标下移一格。 */
+	private static void quickButton(GuiGraphicsExtractor g, ChatOrbLayout.Box box, Icon icon, boolean hover) {
+		int x = box.x(), y = box.y();
+		int right = x + box.width(), bottom = y + box.height();
+		int face = hover ? 0xFF59B347 : 0xFF949494;
+		int ink = 0xFFFFFFFF;
+		g.fill(x, y, right, bottom, hover ? ink : 0xFF000000);
+		g.fill(x + 1, y + 1, right - 1, bottom - 1, hover ? 0xFFABE061 : 0xFFBABABA);
+		g.fill(x + 2, y + 2, right - 2, bottom - (hover ? 2 : 3), face);
+		if (hover) {
+			g.requestCursor(CursorTypes.POINTING_HAND);
+			y++;
+		} else {
+			g.fill(x + 1, bottom - 2, right - 1, bottom - 1, 0xFF58585A);
+		}
+		if (icon == Icon.HOME) {
+			// 两侧各留两格屋檐，缩小时仍能看出房屋轮廓。
+			for (int row = 0; row < 6; row++) {
+				g.fill(x + 9 - row, y + 4 + row, x + 11 + row, y + 5 + row, ink);
+			}
+			g.fill(x + 6, y + 10, x + 14, y + 15, ink);
+			g.fill(x + 9, y + 11, x + 11, y + 15, face);
+		} else {
+			// 笑脸留出两格宽的眼睛，小窗口下也能分辨。
+			g.fill(x + 7, y + 3, x + 13, y + 15, ink);
+			g.fill(x + 5, y + 4, x + 15, y + 14, ink);
+			g.fill(x + 4, y + 6, x + 16, y + 12, ink);
+			g.fill(x + 7, y + 6, x + 9, y + 9, face);
+			g.fill(x + 11, y + 6, x + 13, y + 9, face);
+			g.fill(x + 6, y + 10, x + 8, y + 12, face);
+			g.fill(x + 12, y + 10, x + 14, y + 12, face);
+			g.fill(x + 8, y + 11, x + 12, y + 13, face);
+		}
 	}
 }

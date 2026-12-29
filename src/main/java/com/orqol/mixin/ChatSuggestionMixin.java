@@ -1,16 +1,19 @@
 package com.orqol.mixin;
 
+import com.orqol.blocks.OrqolGate;
+import com.orqol.chat.ChatCompletion;
 import com.orqol.config.OrqolConfig;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Collection;
-import java.util.stream.Collectors;
 
 /**
  * 补全增强：输入 {@code @} 只提示玩家、输入 {@code :} 只提示表情；没打冒号时不混入表情。
@@ -19,38 +22,29 @@ import java.util.stream.Collectors;
  */
 @Mixin(ClientSuggestionProvider.class)
 public abstract class ChatSuggestionMixin {
-	@Inject(method = "getOnlinePlayerNames", at = @At("RETURN"), cancellable = true, require = 0)
-	private void orqol$filterSuggestions(CallbackInfoReturnable<Collection<String>> cir) {
-		if (!OrqolConfig.get().autoCompletion || !com.orqol.blocks.OrqolGate.isOriginRealms()) {
-			return;
+	@Inject(method = "getOnlinePlayerNames", at = @At("RETURN"), cancellable = true)
+	private void orqol$filterNames(CallbackInfoReturnable<Collection<String>> cir) {
+		if (OrqolConfig.get().autoCompletion && OrqolGate.isOriginRealms()) {
+			cir.setReturnValue(orqol$completion().onlineNames(cir.getReturnValue()));
 		}
-		Collection<String> original = cir.getReturnValue();
-		if (original == null) {
-			return;
+	}
+
+	@Inject(method = "getCustomTabSuggestions", at = @At("RETURN"), cancellable = true)
+	private void orqol$filterChat(CallbackInfoReturnable<Collection<String>> cir) {
+		if (OrqolConfig.get().autoCompletion && OrqolGate.isOriginRealms()) {
+			cir.setReturnValue(orqol$completion().chatSuggestions(cir.getReturnValue()));
 		}
-		if (Minecraft.getInstance().gui != null
-			&& Minecraft.getInstance().gui.screen() instanceof ChatScreen chat) {
-			String value = ((ChatScreenAccessor) chat).orqol$input().getValue();
-			if (!value.endsWith(" ")) {
-				String[] parts = value.split(" ");
-				String word = parts.length == 0 ? "" : parts[parts.length - 1];
-				if (word.startsWith("@")) {
-					cir.setReturnValue(original.stream()
-						.filter(name -> !name.startsWith(":"))
-						.map(name -> "@" + name)
-						.collect(Collectors.toList()));
-					return;
-				}
-				if (word.startsWith(":")) {
-					cir.setReturnValue(original.stream()
-						.filter(name -> name.startsWith(":"))
-						.collect(Collectors.toList()));
-					return;
-				}
+	}
+
+	@Unique
+	private static ChatCompletion orqol$completion() {
+		var gui = Minecraft.getInstance().gui;
+		if (gui != null && gui.screen() instanceof ChatScreen chat) {
+			EditBox input = ((ChatScreenAccessor) chat).orqol$input();
+			if (input != null) {
+				return ChatCompletion.at(input.getValue(), input.getCursorPosition());
 			}
 		}
-		cir.setReturnValue(original.stream()
-			.filter(name -> !name.startsWith(":"))
-			.collect(Collectors.toList()));
+		return ChatCompletion.PLAIN;
 	}
 }

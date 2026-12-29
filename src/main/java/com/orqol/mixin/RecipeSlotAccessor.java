@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 
 @Mixin(AbstractContainerScreen.class)
 public interface RecipeSlotAccessor {
+
 	@Invoker("getHoveredSlot")
 	Slot orqol$slotAt(double x, double y);
 }

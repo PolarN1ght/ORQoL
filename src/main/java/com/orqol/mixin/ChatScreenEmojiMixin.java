@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * ORB 聊天栏的快捷设家 + 表情选择器（Origin Realms Beyond 的 FancyMenu chat_screen 布局）。
  *
- * <p>所有几何/文本见 {@link ChatOrbLayout}（由 26.3 参考客户端实测校准），素材是 ORB 原图；
+ * <p>几何/文本见 {@link ChatOrbLayout}（由 26.3 参考客户端实测校准），快捷图标见 {@link ChatOrbRenderer}；
  * Faces / Symbols 两个页签用 FancyMenu custom_button 在没有自定义背景时用的原版按钮贴图。
  * 旧的 OR+ / OR Stash 表情面板（「表情」文字按钮、搜索框、8×6 滚动网格）已整体删掉。
  *
@@ -69,9 +69,7 @@ public abstract class ChatScreenEmojiMixin {
 
 		if (homeOn && geo.hit(geo.setHome(), mx, my)) {
 			if (MouseButtons.isLeft(event.button())) {
-				orqol$sendCommand(event.hasShiftDown()
-					? ChatOrbLayout.delHomeCommand(config.quickHomeName, config.quickHomeNumber)
-					: ChatOrbLayout.setHomeCommand(config.quickHomeName, config.quickHomeNumber));
+				orqol$sendCommand(ChatOrbLayout.homeCommand(config.quickHomeLabel(), event.hasShiftDown()));
 				orqol$clickSound();
 			} else if (MouseButtons.isRight(event.button())) {
 				orqol$sendCommand(ChatOrbLayout.HOMES_COMMAND);
@@ -132,9 +130,7 @@ public abstract class ChatScreenEmojiMixin {
 		if (geo == null || !geo.hit(geo.setHome(), mouseX, mouseY)) {
 			return;
 		}
-		int next = ChatOrbLayout.scrollHomeNumber(config.quickHomeNumber, verticalAmount);
-		if (next != config.quickHomeNumber) {
-			config.quickHomeNumber = next;
+		if (config.scrollQuickHome(verticalAmount)) {
 			config.save();
 		}
 		cir.setReturnValue(true);
@@ -166,8 +162,7 @@ public abstract class ChatScreenEmojiMixin {
 		if (geo == null || minecraft == null || minecraft.font == null) {
 			return;
 		}
-		ChatOrbRenderer.render(graphics, minecraft.font, geo, mouseX, mouseY, homeOn, emojiOn,
-			ChatOrbLayout.homeLabel(config.quickHomeName, config.quickHomeNumber));
+		ChatOrbRenderer.render(graphics, minecraft.font, geo, mouseX, mouseY, homeOn, emojiOn, config);
 	}
 
 	@Unique

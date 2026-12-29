@@ -194,6 +194,9 @@ public final class Lang {
 	// notice exactly. Never run player names, free-form chat or private messages through LF.
 	private static final Set<String> PLAIN_NOTICES = Set.of(
 		"Artifacts are fragile! To obtain these, brush Suspicious Blocks to find Fragments. Put together Fragments in the Archeology Table.",
+		"Invitation accepted, welcome to the Realm!",
+		"Must hold an item or provide search text!",
+		"Only locked maps can be framed!",
 		"Modified member's role!",
 		"Bed set! Use Send to Bed to call your pet home.",
 		"Hold a single Blank Music Sheet to write on it!",
@@ -235,11 +238,13 @@ public final class Lang {
 	private static final String RULES_WARNING =
 		"Your message contained a disallowed word and has been blocked! Please read our rules at: ";
 	private static final String TASK_ROW = "\uf821\uf82a\uf829\uf826\uf821";
+	private static final String PANEL_FRAME = "\uf821\ua301\uf80a\uf808\uf807";
+	private static final String NEXT_ROW = "\n" + TASK_ROW;
 	private static final java.util.regex.Pattern TASK_PANEL = java.util.regex.Pattern.compile(
-		"\uf821\ua301\uf80a\uf808\uf807[\ua3d6\ua3d7]\n" + TASK_ROW + "(Task Complete!|All Tasks Complete!)\n"
-		+ TASK_ROW + " *\n" + TASK_ROW
-		+ "(You have progressed your streak!|You have completed task #(\\d+)!|You have completed today's tasks!)\n"
-		+ TASK_ROW + " *\\+ ([0-9][0-9,]*) Rubies and ([0-9][0-9,]*) Badger Coins\n\uf821 *");
+		PANEL_FRAME + "[\ua3d6\ua3d7]" + NEXT_ROW + "(Task Complete!|All Tasks Complete!)"
+		+ "(?:" + NEXT_ROW + " *)?" + NEXT_ROW
+		+ "(You (?:have )?progressed your streak!|You (?:have )?completed task #(\\d+)!|You have completed today's tasks!)"
+		+ NEXT_ROW + " *\\+ ([0-9][0-9,]*) Rubies( and |" + NEXT_ROW + " *\\+ )([0-9][0-9,]*) Badger Coins\n\uf821 *");
 
 	private static List<Fragment> noticeFragments(Component message) {
 		var fragments = new ArrayList<Fragment>();
@@ -254,8 +259,8 @@ public final class Lang {
 		return fragments.stream().anyMatch(f -> f.style().getClickEvent() != null || f.style().getHoverEvent() != null);
 	}
 
-	// The flat task templates cannot be sent back as one line. Keep all six server rows,
-	// including the blank spacer, the portrait, and each number's original styled span.
+	// The server uses either a spacer and one combined reward row or two separate
+	// reward rows. Keep the actual frame, row offsets, plus signs and styled amounts.
 	private static Component taskPanel(Component message, String raw) {
 		var m = TASK_PANEL.matcher(raw);
 		if (!m.matches()) return message;
@@ -277,10 +282,45 @@ public final class Lang {
 		}
 		appendRange(out, parts, m.end(2), m.end(4));
 		appendNoticeText(out, " 颗红宝石", styleAt(parts, m.end(4) + 1));
-		appendNoticeText(out, "和 ", styleAt(parts, m.start(5) - 2));
-		appendRange(out, parts, m.start(5), m.end(5));
-		appendNoticeText(out, " 枚獾币", styleAt(parts, m.end(5) + 1));
+		if (m.group(5).equals(" and ")) {
+			appendNoticeText(out, "和 ", styleAt(parts, m.start(5) + 1));
+		} else {
+			appendRange(out, parts, m.start(5), m.end(5));
+		}
+		appendRange(out, parts, m.start(6), m.end(6));
+		appendNoticeText(out, " 枚獾币", styleAt(parts, m.end(6) + 1));
 		appendRange(out, parts, raw.lastIndexOf('\n'), raw.length());
+		return out;
+	}
+
+	private static final java.util.regex.Pattern ARTIFACT_PAGE = java.util.regex.Pattern.compile(
+		"\n(Sands of Time|Holystone Relief|Lost Ark|Infernal Brazier)( \\([12]/2\\))\n"
+		+ "([^\n→]+(?:\n[^\n→]+){0,4})( Next →)?\n");
+
+	// These pages have no portrait. Require the title, page number and entire story
+	// to match one entry, independent of where the server wrapped the paragraph.
+	private static Component artifactPage(Component message, String raw) {
+		var page = ARTIFACT_PAGE.matcher(raw);
+		if (!page.matches() || (page.start(4) >= 0 && !page.group(2).equals(" (1/2)"))) return message;
+		String zh = dictionaryExact(raw.substring(1, page.end(3)).replace('\n', ' '));
+		if (zh == null) return message;
+		String counter = page.group(2) + "\n";
+		int at = zh.indexOf(counter);
+		if (at <= 0) return message;
+		var parts = noticeFragments(message);
+		var out = Component.empty();
+		appendRange(out, parts, 0, page.start(1));
+		appendNoticeText(out, zh.substring(0, at), styleAt(parts, page.start(1)).withClickEvent(null).withHoverEvent(null));
+		appendRange(out, parts, page.end(1), page.start(3));
+		appendNoticeText(out, zh.substring(at + counter.length()), styleAt(parts, page.start(3)).withClickEvent(null).withHoverEvent(null));
+		if (page.start(4) >= 0) {
+			int label = page.start(4) + 1;
+			appendRange(out, parts, page.end(3), label);
+			appendNoticeText(out, "下一页", styleAt(parts, label));
+			appendRange(out, parts, label + "Next".length(), raw.length());
+		} else {
+			appendRange(out, parts, page.end(3), raw.length());
+		}
 		return out;
 	}
 
@@ -289,16 +329,20 @@ public final class Lang {
 		if (message == null || !translationOn() || rawMode()) return message;
 		String raw = message.getString();
 		if (raw.length() <= 4 || raw.length() > 280 || raw.indexOf('\r') >= 0) return message;
-		if (raw.indexOf('\n') >= 0) return taskPanel(message, raw);
+		if (raw.startsWith("\n")) return artifactPage(message, raw);
+		if (raw.startsWith(PANEL_FRAME)) {
+			if (raw.startsWith(PANEL_FRAME + "\ua369")) return matchNotice(message, raw, 0, STORE_PANELS);
+			return taskPanel(message, raw);
+		}
 		boolean hasIcon = raw.startsWith("\uf821\ua45f\uf801 ") || raw.startsWith("\uf821\ua45c\uf801 ")
 			|| raw.startsWith("\uf821\ua460\uf801 ") || raw.startsWith("\uf821\ua461\uf801 ");
-		String rest = hasIcon ? raw.substring(4) : raw;
+		boolean alert = raw.startsWith("[!] ");
+		String rest = hasIcon || alert ? raw.substring(4) : raw;
 		String body = rest.strip();
-		if (!hasIcon && !PLAIN_NOTICES.contains(body)) return message;
 		int prefix = raw.length() - rest.stripLeading().length();
 		// Only this specific warning has a colon followed by a link. Preserve the actual URL
 		// component and its interactions, without extending the link to the warning itself.
-		if (hasIcon && body.startsWith(RULES_WARNING)
+		if (hasIcon && raw.indexOf('\n') < 0 && body.startsWith(RULES_WARNING)
 				&& (body.equals(RULES_WARNING + "www.originrealms.com/guides/rules")
 					|| body.equals(RULES_WARNING + "originrealms.com/guides/rules"))) {
 			var parts = noticeFragments(message);
@@ -309,14 +353,29 @@ public final class Lang {
 			appendRange(out, parts, prefix + RULES_WARNING.length(), raw.length());
 			return out;
 		}
-		if (!body.endsWith("!") && !body.endsWith(".") && !body.endsWith("?") && !body.endsWith("[ACCEPT]")
-				&& !body.endsWith("…") && !body.regionMatches(true, 0, "Your friend ", 0, 12)
-				&& !body.regionMatches(true, 0, "Friend ", 0, 7)) return message;
-		var fragments = noticeFragments(message);
-		if (!hasIcon) return fixedNotice(message, body, fragments, prefix);
-		for (NoticeRule rule : NOTICE_RULES) {
+		// Player speech can share a server icon. Never translate a partial match or
+		// infer a request from its button. Only complete request templates may have
+		// a line break before the button or the menu hint.
+		if (body.indexOf(':') >= 0 || body.indexOf('：') >= 0 || body.indexOf('→') >= 0) return message;
+		if (rest.startsWith("\n") || raw.endsWith("\n")) return message;
+		Component request = matchNotice(message, body, prefix, REQUEST_NOTICES);
+		if (request != message) return request;
+		if (alert || raw.indexOf('\n') >= 0) return message;
+		if (!hasIcon && !PLAIN_NOTICES.contains(body)) return message;
+		if (hasIcon) {
+			Component translated = matchNotice(message, body, prefix, NOTICE_RULES);
+			if (translated != message) return translated;
+		}
+		// A dictionary key alone is not evidence that a bare label is a notification.
+		if (!body.endsWith("!") && !body.endsWith(".") && !body.endsWith("?") && !body.endsWith("…")) return message;
+		return fixedNotice(message, body, prefix);
+	}
+
+	private static Component matchNotice(Component message, String body, int prefix, List<NoticeRule> rules) {
+		for (NoticeRule rule : rules) {
 			var match = rule.source().matcher(body);
 			if (!match.matches()) continue;
+			var fragments = noticeFragments(message);
 			var out = Component.empty();
 			appendRange(out, fragments, 0, prefix);
 			int base = match.start(1) == 0 ? prefix + match.end(1) : prefix;
@@ -339,25 +398,25 @@ public final class Lang {
 							appendRange(out, fragments, start, start + cut);
 							appendNoticeText(out, title, styleAt(fragments, start + cut));
 						}
-					} else if (match.group(i).equals("[ACCEPT]")) {
-						appendNoticeText(out, "[接受]", styleAt(fragments, start + 1));
 					} else {
 						appendRange(out, fragments, start, prefix + match.end(i));
 					}
 				}
 				appendNoticeText(out, rule.parts()[i], style);
 			}
-			appendRange(out, fragments, prefix + body.length(), raw.length());
+			if (match.namedGroups().containsKey("accept")) appendRequestTail(out, fragments, prefix, match, style);
+			appendRange(out, fragments, prefix + body.length(), message.getString().length());
 			return out;
 		}
-		return fixedNotice(message, body, fragments, prefix);
+		return message;
 	}
 
-	private static Component fixedNotice(Component message, String body, List<Fragment> fragments, int prefix) {
+	private static Component fixedNotice(Component message, String body, int prefix) {
 		// Only full dictionary sentences. Never spread a button's action across a whole sentence.
-		if (body.indexOf(':') >= 0 || body.indexOf('：') >= 0 || body.indexOf('→') >= 0) return message;
 		String zh = dictionaryExact(body);
-		if (zh == null || interactive(fragments)) return message;
+		if (zh == null) return message;
+		var fragments = noticeFragments(message);
+		if (interactive(fragments)) return message;
 		var out = Component.empty();
 		appendRange(out, fragments, 0, prefix);
 		appendNoticeText(out, zh, styleAt(fragments, prefix));
@@ -381,7 +440,72 @@ public final class Lang {
 	// Component.getString() may already have localized the entity, even in an English sentence.
 	private static final String PET_NAME = "[\\p{L}\\p{N}_][\\p{L}\\p{M}\\p{N}_ .’'·-]{0,55}";
 	private static final String NOTICE_PET = "(?<pet>" + PET_NAME + ")";
-	private static final String NOTICE_ACCEPT = "(\\[ACCEPT\\])";
+	// Match the complete footer and preserve the server's URL component. The rank
+	// glyph, decoration and line offsets belong to the resource pack, not the prose.
+	private static final String STORE_FRAME = "(" + PANEL_FRAME + "\ua369" + NEXT_ROW + ")";
+	private static final String STORE_FOOTER = "( \ub729" + NEXT_ROW + ")You can support Origin Realms by("
+		+ NEXT_ROW + ")visiting (store\\.originrealms\\.com *\n\uf821 *)";
+	private static final List<NoticeRule> STORE_PANELS = List.of(
+		new NoticeRule(STORE_FRAME + "Thank you " + NOTICE_PLAYER + " for your(" + NEXT_ROW + ")store purchase\\." + STORE_FOOTER,
+			"#感谢 ##在商城购物！#想支持 Origin Realms，#请访问 #"),
+		new NoticeRule(STORE_FRAME + "Congrats " + NOTICE_PLAYER + " on upgrading(" + NEXT_ROW + ")to ([\ua400-\ua4ff]\uf801) rank\\." + STORE_FOOTER,
+			"#恭喜 ##晋升至 #！#想支持 Origin Realms，#请访问 #")
+	);
+
+	// These optional groups are rendered separately from the required body fields.
+	// Keep the separator (including a real line break) and read the style from
+	// the label, since the server can send unstyled brackets around a clickable word.
+	private static final String ACTION_GAP = "(?: +| *\n *)";
+	private static final String ACTION_BUTTON = "(?:(?<buttonGap>" + ACTION_GAP + ")\\[ *(?<accept>(?i:accept)) *\\])?";
+	private static final String KEY_LABEL = "[\\p{L}\\p{N}][\\p{L}\\p{N} _+.-]{0,31}|[\\p{P}\\p{S}]";
+	private static final String ACTION_KEY = "(?<key>" + KEY_LABEL + "|\\[(?:" + KEY_LABEL + ")\\])";
+
+	private static NoticeRule request(String source, String zh, String menu) {
+		var body = new NoticeRule(source, zh);
+		String hint = "(?:(?<hintGap>" + ACTION_GAP + ")(?i:or use|use) "
+			+ ACTION_KEY + " to view in (?<menu>" + menu + ")[.!]?)?";
+		return new NoticeRule(java.util.regex.Pattern.compile(source + ACTION_BUTTON + hint), body.parts());
+	}
+
+	private static void appendRequestTail(MutableComponent out, List<Fragment> parts, int prefix,
+			java.util.regex.Matcher match, Style prose) {
+		boolean button = match.start("accept") >= 0;
+		if (button) {
+			appendRange(out, parts, prefix + match.start("buttonGap"), prefix + match.end("buttonGap"));
+			appendNoticeText(out, "[接受]", styleAt(parts, prefix + match.start("accept")));
+		}
+		if (match.start("key") < 0) return;
+		appendRange(out, parts, prefix + match.start("hintGap"), prefix + match.end("hintGap"));
+		appendNoticeText(out, button ? "或按 " : "按 ", prose);
+		appendRange(out, parts, prefix + match.start("key"), prefix + match.end("key"));
+		appendNoticeText(out, " 在", prose);
+		String menu = match.group("menu").equals("Realm Menu") ? "领域菜单" : "社交界面";
+		appendNoticeText(out, menu, styleAt(parts, prefix + match.start("menu")));
+		appendNoticeText(out, "中查看。", prose);
+	}
+
+	private static final List<NoticeRule> REQUEST_NOTICES = List.of(
+		request(NOTICE_PLAYER + " invited you to (?:join )?their Realm!", "# 邀请你加入对方的领域！", "Realm Menu"),
+		request("You received a friend invite from " + NOTICE_PLAYER + "!", "你收到了来自 # 的好友邀请！", "Social"),
+		request(NOTICE_PLAYER + " (?:sent you a friend request|wants to be your friend)!", "# 想加你为好友！", "Social"),
+		request("Friend request from " + NOTICE_PLAYER + "!?", "# 想加你为好友！", "Social"),
+		request(NOTICE_PLAYER + " would like to teleport to you!", "# 想传送到你身边！", "Social"),
+		request(NOTICE_PLAYER + " is requesting you (?:to )?teleport to them!", "# 邀请你传送到对方身边！", "Social"),
+		request(NOTICE_PLAYER + " invited you to (?:join their|their|a) Party, you have (\\d+) seconds? to accept!",
+			"# 邀请你组队，请在 # 秒内接受！", "Social"),
+		request(NOTICE_PLAYER + " invited you to (?:join their|their|a) Party!", "# 邀请你组队！", "Social"),
+		request(NOTICE_PLAYER + " sent you a trade request, you have (\\d+) seconds? to accept!",
+			"# 向你发起交易，请在 # 秒内接受！", "Social"),
+		request(NOTICE_PLAYER + " (?:would like to trade with you|sent you a trade request)!", "# 想与你交易！", "Social"),
+		new NoticeRule("You invited " + NOTICE_PLAYER + " to a [Pp]arty! They have (\\d+) seconds? to accept[.!]",
+			"你邀请了 # 加入队伍！对方可在 # 秒内接受邀请。"),
+		new NoticeRule("You sent a friend invite to " + NOTICE_PLAYER + "!", "已向 # 发送好友邀请！"),
+		new NoticeRule("You sent a trade request to " + NOTICE_PLAYER + "!", "已向 # 发送交易请求！"),
+		new NoticeRule("You have no teleport requests from " + NOTICE_PLAYER + "!", "你没有收到来自 # 的传送请求！"),
+		new NoticeRule(NOTICE_PLAYER + " cannot teleport to you, you are in a [Rr]ealm they cannot access!",
+			"# 无法传送到你身边，因为对方无权进入你所在的领域！"),
+		new NoticeRule(NOTICE_PLAYER + " has friend invites disabled!", "# 已关闭好友邀请！")
+	);
 	private static final List<NoticeRule> NOTICE_RULES = List.of(
 		new NoticeRule("(?i)(?:Your friend |Friend )" + NOTICE_PLAYER + " (?:has joined the server|joined the server|is (?:now )?online|has come online|(?:has )?logged in)[!.]?", "好友 # 已上线！"),
 		new NoticeRule("(?i)(?:Your friend |Friend )" + NOTICE_PLAYER + " (?:(?:has )?left the server|is (?:now )?offline|has gone offline|went offline|(?:has )?logged out|(?:has )?disconnected)[!.]?", "好友 # 已下线！"),
@@ -392,10 +516,8 @@ public final class Lang {
 		new NoticeRule(NOTICE_PLAYER + " has accepted your teleport request!", "# 已接受你的传送请求！"),
 		new NoticeRule(NOTICE_PLAYER + " has declined your teleport request!", "# 已拒绝你的传送请求！"),
 		new NoticeRule(NOTICE_PLAYER + " is not online\\.", "# 当前不在线。"),
-		new NoticeRule(NOTICE_PLAYER + " would like to teleport to you! " + NOTICE_ACCEPT, "# 想传送到你身边！ #"),
-		new NoticeRule(NOTICE_PLAYER + " is requesting you teleport to them! " + NOTICE_ACCEPT, "# 邀请你传送到对方身边！ #"),
-		new NoticeRule(NOTICE_PLAYER + " invited you to join their Realm! " + NOTICE_ACCEPT, "# 邀请你加入对方的领域！ #"),
-		new NoticeRule(NOTICE_PLAYER + " invited you to a Party, you have (\\d+) seconds to accept! " + NOTICE_ACCEPT, "# 邀请你组队，请在 # 秒内接受！ #"),
+		new NoticeRule("Use (/ad) to advertise globally!", "输入 # 即可发布全服广告！"),
+		new NoticeRule("(?i)use \"(" + KEY_LABEL + ")\" to view in journal[.!]?", "按“#”在日志中查看。"),
 		new NoticeRule("You already have a home named ([\\p{L}\\p{N}_-]{1,32})!", "你已有名为 # 的传送点！"),
 		new NoticeRule("You must be at least ([\ua000-\uafff]+) to do that in this Realm\\.", "你在此领域至少需要 # 权限才能执行此操作。"),
 		new NoticeRule("You've paid ([\\d,]+) rubies to " + NOTICE_PLAYER + "!", "已支付 # 颗红宝石给 #！"),
@@ -482,9 +604,9 @@ public final class Lang {
 				|| looksLikePlayerName(raw) || PROTECTED.get().contains(raw)) {
 			return input;
 		}
-		Component out = null;
+		Component out = com.linguafranca.DjBoothText.help(input, raw);
 		try {
-			out = translateHologram(input);
+			if (out == null) out = translateHologram(input);
 		} catch (Throwable ignored) {
 		}
 		// 字形占比很高的自制面板：OR+ 的整行守卫可能放过，再让 LF 直接逐叶子覆盖。
@@ -510,6 +632,7 @@ public final class Lang {
 
 
 	public static synchronized void reload() {
+		clearInputFailures();
 		revision++;
 		DRAWN_CACHE.clear();
 		DRAWN_TOOLTIP_CACHE.clear();
@@ -1624,7 +1747,7 @@ public final class Lang {
 	 * "15 days and 21 hours" -> "15 天 21 小时", or {@code null} when the tail is not a plain duration
 	 * (then the caller keeps the original text).
 	 */
-	private static String translateDuration(String text) {
+	static String translateDuration(String text) {
 		String body = text.trim().replace(" and ", " ");
 		if (body.isEmpty()) {
 			return null;
@@ -1936,10 +2059,11 @@ public final class Lang {
 		if (text == null || text.isEmpty()) {
 			return text;
 		}
+		if (failedInput("translateRuns", text)) return text;
 		try {
 			return translateRuns0(text);
 		} catch (Throwable t) {
-			brokenOnce("translateRuns", t);
+			brokenOnce("translateRuns", text, t);
 			return text;
 		}
 	}
@@ -2452,14 +2576,17 @@ public final class Lang {
 	private static final java.util.Map<String, String> CI_INDEX = new java.util.concurrent.ConcurrentHashMap<>();
 
 	static void rebuildCaseIndex() {
+		PackText.indexDescriptions(DICTIONARY.keySet());
 		CI_INDEX.clear();
 		DIALOG_BY_SENTENCE.clear();
+		DIALOG_PROSE.clear();
 		for (java.util.Map.Entry<String, String> entry : DICTIONARY.entrySet()) {
 			String key = entry.getKey();
 			if (key == null || entry.getValue() == null) {
 				continue;
 			}
 			CI_INDEX.putIfAbsent(key.toLowerCase(java.util.Locale.ROOT), entry.getValue());
+			if (key.indexOf('→') >= 0 && key.indexOf('\n') < 0) indexDialogProse(key, entry.getValue());
 		}
 	}
 
@@ -2863,7 +2990,11 @@ public final class Lang {
 			if (!translated.equals(stockText)) return PackText.styled(sequence, translated);
 		}
 		String formula = PackText.formula(stockText);
-		if (formula != null) return PackText.styled(sequence, formula);
+		if (formula != null) {
+			int from = rawText.indexOf(stockText);
+			return PackText.styled(sequence, rawText.substring(0, from) + formula
+				+ rawText.substring(from + stockText.length()));
+		}
 		// 提示里的品质和怪物名可能被误判成称号或罗马数字。只信任完整词条。
 		if (com.linguafranca.TextTranslator.channel() == com.linguafranca.Channel.TOOLTIP
 				&& !PlayerNames.isKnown(stockText)) {
@@ -3189,6 +3320,7 @@ public final class Lang {
 		if (sequence == null || !translationOn()) {
 			return sequence;
 		}
+		if (failedInput("translateSequence", rawText)) return sequence;
 		try {
 			java.util.List<String> texts = new java.util.ArrayList<>();
 			java.util.List<Style> styles = new java.util.ArrayList<>();
@@ -3296,7 +3428,7 @@ public final class Lang {
 			// 3) 都没命中：保持英文（宁可不翻，也不出半句中文）。
 			return sequence;
 		} catch (Throwable t) {
-			brokenOnce("translateSequence", t);
+			brokenOnce("translateSequence", rawText, t);
 			return sequence;
 		}
 	}
@@ -3311,7 +3443,10 @@ public final class Lang {
 		if (looksLikePlayerName(input.getString()) || PROTECTED.get().contains(input.getString())) {
 			return input;
 		}
+		if (!BROKEN_INPUTS.isEmpty() && failedInput("translateHologram", input.getString())) return input;
 		try {
+			Component whole = HudText.world(input);
+			if (whole != input) return whole;
 			boolean stock = containsStockLine(input.getString());
 			boolean multilineStock = stock && input.getString().indexOf('\n') >= 0;
 			if (!multilineStock) {
@@ -3337,7 +3472,7 @@ public final class Lang {
 			}
 			return input;
 		} catch (Throwable t) {
-			brokenOnce("translateHologram", t);
+			brokenOnce("translateHologram", input.getString(), t);
 			return input;
 		}
 	}
@@ -3834,6 +3969,9 @@ public final class Lang {
 		if (input == null || !translationOn()) {
 			return input;
 		}
+		// Keep this grid intact until DialogOverlay measures the actual glyphs. Replacing a
+		// leaf now both shifts click targets and turns the Hat / Bass tracks into ordinary items.
+		if (com.linguafranca.DjBoothText.isPanel(input)) return input;
 		if (hasClickEvent(input)) {
 			return translateDialogLeaves(input, false, null);
 		}
@@ -4758,7 +4896,20 @@ public final class Lang {
 	/** 翻译层异常只记一次，避免刷日志；任何异常都不影响游戏本身的绘制。 */
 	private static final java.util.Set<String> BROKEN_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-	private static void brokenOnce(String where, Throwable t) {
+	public static void clearInputFailures() {
+		BROKEN_INPUTS.clear();
+		BROKEN_LOGGED.clear();
+	}
+
+	private record BrokenInput(String route, String text) {}
+	private static final java.util.Set<BrokenInput> BROKEN_INPUTS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	private static boolean failedInput(String route, String text) {
+		return !BROKEN_INPUTS.isEmpty() && BROKEN_INPUTS.contains(new BrokenInput(route, text));
+	}
+
+	private static void brokenOnce(String where, String text, Throwable t) {
+		if (text != null && BROKEN_INPUTS.size() < 512) BROKEN_INPUTS.add(new BrokenInput(where, text));
 		if (BROKEN_LOGGED.size() < 16 && BROKEN_LOGGED.add(where)) {
 			// 只记 message 定位不到「哪个调用方传了 null」；debugMetrics 打开时附上栈（默认关，避免刷屏）。
 			com.orqol.OrQol.LOGGER.warn("[ORQoL] 翻译层异常（{}），已回退原文：{}", where, t.toString());
@@ -4769,10 +4920,11 @@ public final class Lang {
 		if (text == null || text.isEmpty()) {
 			return null;
 		}
+		if (failedInput("patternTranslate", text)) return null;
 		try {
 			return patternTranslate0(text);
 		} catch (Throwable t) {
-			brokenOnce("patternTranslate", t);
+			brokenOnce("patternTranslate", text, t);
 			return null;
 		}
 	}
@@ -5086,10 +5238,11 @@ public final class Lang {
 		if (text == null || text.isEmpty() || safeMode()) {
 			return null;
 		}
+		if (failedInput("overlayFor", text)) return null;
 		try {
 			return overlayFor0(text);
 		} catch (Throwable t) {
-			brokenOnce("overlayFor", t);
+			brokenOnce("overlayFor", text, t);
 			return null;
 		}
 	}
@@ -5265,6 +5418,7 @@ public final class Lang {
 		if (cached != null) {
 			return cached;
 		}
+		if (failedInput("translateDrawnString", text)) return text;
 		try {
 			// LF 的分层查表：词典(本体/LF 词源) → 缓存/#模板 → 按词组合。
 			String result = Translator.lookup(text);
@@ -5286,7 +5440,7 @@ public final class Lang {
 			}
 			return scrubLeftoverEnglish(result == null ? text : result);
 		} catch (Throwable t) {
-			brokenOnce("translateDrawnString", t);
+			brokenOnce("translateDrawnString", text, t);
 			return text;
 		}
 	}
@@ -6532,6 +6686,7 @@ public final class Lang {
 		if (icons > 2) {
 			return null;
 		}
+		if (failedInput("translateIconLine", raw)) return null;
 		try {
 			if (icons == 0) {
 				Component rebuilt = translate(line);
@@ -6575,7 +6730,7 @@ public final class Lang {
 			// 整行沿用**文字叶子**的样式：这句蓝色提示原本就蓝在文字节点上，用根样式会变白。
 			return literalWith(done, textLeafStyle(line));
 		} catch (Throwable t) {
-			brokenOnce("translateIconLine", t);
+			brokenOnce("translateIconLine", raw, t);
 			return null;
 		}
 	}
@@ -7967,28 +8122,6 @@ public final class Lang {
 	 * 硬换行后面又跟着同一串头像字形。所以译文必须自己把这层装饰原样拼回去——直接返回词典
 	 * 里的那句中文会把头像和名字行一起吞掉（上一次就是这样丢了头像）。
 	 */
-	// Each guide is a different clickable label. Reflowing them as one paragraph would
-	// drop the targets or make both lines open the same page.
-	private static Component guideLinks(Component input, String[] rows, int[] starts, int first) {
-		String[] expected = {"Cosmetics & furniture guides:", "Read the cosmetics guide", "Read the furniture guide"};
-		if (first < 0 || rows.length < first + expected.length) return null;
-		var parts = noticeFragments(input);
-		var out = Component.empty();
-		int cursor = 0;
-		for (int i = 0; i < expected.length; i++) {
-			String row = rows[first + i];
-			if (!row.substring(leadingSpriteGlyphs(row).length()).strip().equals(expected[i])) return null;
-			String zh = dictionaryExact(expected[i]);
-			if (zh == null) return null;
-			int start = starts[first + i] + row.indexOf(expected[i]);
-			appendRange(out, parts, cursor, start);
-			appendNoticeText(out, zh, styleAt(parts, start));
-			cursor = start + expected[i].length();
-		}
-		appendRange(out, parts, cursor, input.getString().length());
-		return out;
-	}
-
 	private static Component translateDialogBlock(Component input) {
 		String whole = input.getString();
 		String[] lines = whole.split("\n", -1);
@@ -8039,7 +8172,7 @@ public final class Lang {
 			}
 			if (bodyLine < 0) {
 				bodyLine = i;
-				bodyGlyphs = glyphs.isEmpty() ? nameGlyphs : glyphs;
+				bodyGlyphs = glyphs;
 			}
 			if (flat.length() > 0) {
 				flat.append(' ');
@@ -8053,52 +8186,32 @@ public final class Lang {
 		if (sentence.isEmpty()) {
 			return null;
 		}
-		if (name.equalsIgnoreCase("0R-Bit") && sentence.equals(
-				"Cosmetics & furniture guides: Read the cosmetics guide Read the furniture guide")) {
-			return guideLinks(input, lines, starts, bodyLine);
-		}
-		DialogButton button = dialogButton(sentence);
+		var fragments = noticeFragments(input);
+		var buttons = dialogButtons(sentence, sourceOffsets, fragments, name.equalsIgnoreCase("0R-Bit"));
+		DialogButton button = buttons.isEmpty() ? null : buttons.getFirst();
 		String prose = button == null ? sentence : sentence.substring(0, button.start()).stripTrailing();
+		if (prose.isEmpty()) return null;
 		String hit = null;
 		for (String candidate : dialogCandidates(lines, lastText, name, sentence)) {
 			hit = dict(candidate);
-			if (hit == null) {
-				hit = dict(normalise(candidate));
-			}
-			if (hit != null) {
-				break;
-			}
+			if (hit == null) hit = dict(normalise(candidate));
+			if (hit != null) break;
 		}
-		if (hit == null) {
-			hit = dict(name + " " + sentence);
-		}
-		// The 0R-Bit NPC name itself is an OR-Bit variant. Its sentence keys are ordinary
-		// dialogue entries; direct lookup keeps the name prefix while translating the body.
-		if (hit == null && (name.equalsIgnoreCase("0R-Bit") || hasOrBitVariant(name))) {
-			hit = DICTIONARY.get(name + " " + sentence);
-		}
-		// Some server-pack NPC names arrive already localized (e.g. "冒险者" for Adventurer,
-		// "红宝石" for Ruby). The translation table is keyed by the English speaker name, so
-		// recover the matching table row from the sentence when the visible name is CJK.
-		if (hit == null && containsCjk(name)) {
-			hit = dialogTranslationBySentence(sentence);
-		}
-		if (hit == null) {
-			hit = dict(sentence);
-		}
+		if (hit == null) hit = dialogLine(name, sentence);
 		boolean wholeEntry = hit != null;
-		if (hit == null && button != null && !prose.isEmpty()) {
-			hit = dict(name + " " + prose);
-			if (hit == null) hit = dict(prose);
-		}
-		// Only the auctioneer's approved prose templates. Rebuild the clickable confirmation separately.
+		if (hit == null && button != null) hit = dialogLine(name, prose);
+		// Older entries include the original control. Strip it only on the dictionary
+		// side. The received buttons (and only those buttons) determine the actions.
+		if (hit == null) hit = DIALOG_PROSE.get(normalise(name + " " + prose).toLowerCase(Locale.ROOT));
+		if (hit == null && containsCjk(name)) hit = dialogProseBySentence(prose);
 		if (hit == null && name.equalsIgnoreCase("Auctioneer") && prose.endsWith(" ruby listing fee!")) {
 			hit = dictionaryTemplate("Auctioneer " + prose);
+			if (hit == null) hit = auctionProse(prose);
 		}
 		// Production keeps the approved dictionary path only. The probe/development jars
 		// may collect missing NPC lines through LF; the result is rebuilt into the same
 		// avatar block and stays in the LF cache for later promotion.
-		if (hit == null && !prose.isEmpty() && npcLfFallbackAllowed()
+		if (hit == null && npcLfFallbackAllowed()
 				&& com.orqol.lingua.LinguaPort.ready()) {
 			try {
 				// LF 可能清除结尾的箭头。只翻译正文，操作区始终由原文重建。
@@ -8114,14 +8227,14 @@ public final class Lang {
 			return null;
 		}
 		String paragraph = dialogParagraph(hit, name);
-		if (wholeEntry && button != null) {
+		if (wholeEntry && buttons.size() == 1) {
 			int arrow = paragraph.lastIndexOf('→');
 			if (button.arrowFirst() && arrow >= 0) {
 				String label = paragraph.substring(arrow + 1).strip();
-				if (!label.isEmpty()) button = button.withLabel(label);
+				if (!label.isEmpty()) buttons.set(0, button.withLabel(label));
 				paragraph = paragraph.substring(0, arrow).stripTrailing();
-			} else if (!button.arrowFirst()) {
-				paragraph = button.withoutSuffix(paragraph);
+			} else if (!button.arrowFirst() && button.arrowAt() >= 0) {
+				paragraph = withoutNavigation(paragraph, button.label());
 			}
 		}
 		if (paragraph.isEmpty() || paragraph.equals(sentence) || paragraph.equals(prose)) {
@@ -8130,41 +8243,63 @@ public final class Lang {
 		// 头像和气泡只在对它们声明的字体里画得出来。拼成一个新 literal 会丢掉每个节点自己的
 		// 字体，字形就退化成豆腐块——中文对了、头像成方块。所以按字符偏移切原来的组件树，
 		// 只替换"名字行之后、正文之前"的内容，装饰行的样式原样带过来。
-		java.util.List<Fragment> fragments = new java.util.ArrayList<>();
-		// Resolve translatable nodes (localized badges/items) exactly as getString() does.
-		input.visit((style, text) -> {
-			fragments.add(new Fragment(text, style));
-			return java.util.Optional.empty();
-		}, Style.EMPTY);
 		int prefixEnd = starts[nameIndex] + lines[nameIndex].length();
 		int glyphsStart = starts[bodyLine];
 		Style textStyle = styleAt(fragments, sourceOffsets[0]);
 		MutableComponent prefix = Component.empty();
-		appendRange(prefix, fragments, glyphsStart, glyphsStart + bodyGlyphs.length());
-		Component action = button == null ? null : button.render(fragments, sourceOffsets);
+		if (bodyGlyphs.isEmpty()) {
+			// Some rows omit the indent. Never copy the first letters of the prose as avatar glyphs.
+			int bubble = lines[nameIndex].indexOf('\ua894');
+			appendRange(prefix, fragments, starts[nameIndex], starts[nameIndex] + Math.min(nameGlyphs.length(), bubble));
+		} else {
+			appendRange(prefix, fragments, glyphsStart, glyphsStart + bodyGlyphs.length());
+		}
+		// Multiple choices need their own rows so their click targets cannot merge.
+		var actions = buttons.stream().map(b -> b.render(fragments, sourceOffsets)).toList();
 		Style[] styles = dialogStyles(prose, paragraph, sourceOffsets, fragments, textStyle);
+		if (name.equalsIgnoreCase("Auctioneer")) {
+			var offer = AUCTION_PROSE.matcher(prose);
+			if (offer.matches()) {
+				int title = paragraph.indexOf("“" + offer.group(2) + "”");
+				if (title >= 0) {
+					for (int i = 0; i < offer.group(2).length(); i++) {
+						styles[title + 1 + i] = styleAt(fragments, sourceOffsets[offer.start(2) + i]);
+					}
+				}
+			}
+		}
 		MutableComponent out = Component.empty();
 		appendRange(out, fragments, 0, prefixEnd);
 		// 每行都自己带一遍头像串：聊天框在 x=0 处折行，不带头像串的续行会整段压在头像上。
 		// 折行点按聊天框实际宽度自己算，保证客户端不会再二次折行。
-		// Auction confirmations reserve a separate button row below the tall portrait.
-		// Preserve the server's spacer and button indent even when the translation is shorter.
-		int rowCount;
-		if (action != null && name.equalsIgnoreCase("Auctioneer") && lastText > bodyLine + 1
-				&& prose.endsWith(" ruby listing fee!") && lines[lastText].contains("→")
-				&& lines[lastText - 1].substring(leadingSpriteGlyphs(lines[lastText - 1]).length()).isBlank()) {
-			rowCount = appendDialogRows(out, prefix, paragraph, styles, null);
-			while (nameIndex + rowCount < lastText - 2) {
-				out.append("\n").append(prefix);
+		// An explicit spacer reserves room below a tall portrait. Use the first
+		// control's source row even if the arrow and label arrived on separate rows.
+		int actionLine = lastText;
+		if (button != null) {
+			while (actionLine > bodyLine && starts[actionLine] > sourceOffsets[button.start()]) actionLine--;
+		}
+		boolean spacer = button != null && actionLine > bodyLine + 1
+			&& lines[actionLine - 1].substring(leadingSpriteGlyphs(lines[actionLine - 1]).length()).isBlank()
+			&& lines[actionLine].substring(leadingSpriteGlyphs(lines[actionLine]).length(),
+				sourceOffsets[button.start()] - starts[actionLine]).isBlank();
+		boolean inline = actions.size() == 1 && !spacer;
+		int rowCount = appendDialogRows(out, prefix, paragraph, styles, inline ? actions.getFirst() : null);
+		if (!inline) {
+			for (int i = 0; i < actions.size(); i++) {
+				if (spacer && i == 0) {
+					while (nameIndex + rowCount < actionLine - 2) {
+						out.append("\n").append(prefix);
+						rowCount++;
+					}
+					out.append("\n");
+					appendRange(out, fragments, starts[actionLine - 1], sourceOffsets[button.start()]);
+					rowCount++;
+				} else {
+					out.append("\n").append(prefix);
+				}
+				out.append(actions.get(i));
 				rowCount++;
 			}
-			out.append("\n");
-			appendRange(out, fragments, starts[lastText - 1], starts[lastText]);
-			appendRange(out, fragments, starts[lastText], starts[lastText] + lines[lastText].indexOf('→'));
-			out.append(action);
-			rowCount += 2;
-		} else {
-			rowCount = appendDialogRows(out, prefix, paragraph, styles, action);
 		}
 		if (cropLine >= 0) {
 			out.append("\n");
@@ -8179,44 +8314,118 @@ public final class Lang {
 			blockRows++;
 		}
 		out.append(Component.literal("\n"));
+		// Keep the blank row below a list of choices without copying a truncated avatar glyph.
+		if (actions.size() > 1 && lines[lines.length - 1].strip().equals("\uf821")) out.append("\n");
 		return out;
 	}
 
-	// 只在原文末尾识别服务器按钮。译文和 LF 缓存都不能创建点击事件。
-	private static final java.util.regex.Pattern DIALOG_BUTTON = java.util.regex.Pattern.compile(
-		"(?i)(?<!\\S)(?:(Menu|Next(?: Page)?)\\s*(→)|(→)\\s*(Click to .+))$");
-
-	private static DialogButton dialogButton(String sentence) {
-		var match = DIALOG_BUTTON.matcher(sentence);
-		if (!match.find()) return null;
-		if (match.group(1) != null) {
-			String label = match.group(1).equalsIgnoreCase("Menu") ? "菜单" : "下一页";
-			return new DialogButton(match.start(), match.start(1), match.start(2), label);
+	private static String dialogLine(String name, String sentence) {
+		String key = normalise(name + " " + sentence);
+		String hit = dict(key);
+		// The speaker's name is protected in other contexts, but it is part of the lookup key here.
+		if (hit == null && (name.equalsIgnoreCase("0R-Bit") || hasOrBitVariant(name))) hit = DICTIONARY.get(key);
+		if (hit == null && containsCjk(name)) hit = dialogTranslationBySentence(sentence);
+		if (hit == null) hit = dict(normalise(sentence));
+		if (hit == null) hit = lookupLooseCase(key);
+		if (hit == null && sentence.indexOf(' ') >= 0 && !TOOLTIP_ONLY.contains(sentence)) {
+			hit = lookupLooseCase(normalise(sentence));
 		}
-		String original = match.group(4);
-		String label = dict(original);
-		return new DialogButton(match.start(), match.start(4), match.start(3), label == null ? original : label);
+		return hit;
 	}
 
-	private record DialogButton(int start, int labelAt, int arrowAt, String label) {
+	private static final java.util.regex.Pattern AUCTION_PROSE = java.util.regex.Pattern.compile(
+		"([0-9][0-9,]*)x ([\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._’'+-]{0,63}) for ([0-9][0-9,]*) rubies, is it\\? "
+		+ "There is a ([0-9][0-9,]*) ruby listing fee!");
+
+	// Keep player-chosen item titles verbatim. Known items with specific classifiers
+	// have already gone through the approved templates.
+	private static String auctionProse(String prose) {
+		var match = AUCTION_PROSE.matcher(prose);
+		if (!match.matches()) return null;
+		return match.group(1) + " 件“" + match.group(2) + "”，卖 " + match.group(3)
+			+ " 颗红宝石，对吧？上架费为 " + match.group(4) + " 颗红宝石！";
+	}
+
+	// Parse from right to left. Each option keeps offsets into the original components.
+	private static final java.util.regex.Pattern DIALOG_BUTTON = java.util.regex.Pattern.compile(
+		"(?iU)(?<!\\S)(?:(Menu|Next(?:\\s+Page)?)(?:\\s*(→))?|(?:(→)\\s*)?(Click\\s+to\\s+(?:(?!\\sClick\\s+to\\s)[^→\\n])+)"
+		+ "|(Read the (?:cosmetics|furniture) guide))$");
+	private static final Map<String, String> DIALOG_PROSE = new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static void indexDialogProse(String key, String translated) {
+		var match = DIALOG_BUTTON.matcher(key);
+		if (!match.find() || match.start() == 0) return;
+		String text;
+		if (match.start(2) >= 0) {
+			text = withoutNavigation(translated, navigationLabel(match.group(1)));
+		} else if (match.start(3) >= 0 && translated.lastIndexOf('→') >= 0) {
+			text = translated.substring(0, translated.lastIndexOf('→')).stripTrailing();
+		} else return;
+		if (!containsCjk(text) || text.contains("→")) return;
+		DIALOG_PROSE.merge(normalise(key.substring(0, match.start())).toLowerCase(Locale.ROOT), text, (a, b) -> a.equals(b) ? a : "");
+	}
+
+	private static String dialogProseBySentence(String sentence) {
+		String suffix = " " + normalise(sentence).toLowerCase(Locale.ROOT);
+		String found = null;
+		for (var entry : DIALOG_PROSE.entrySet()) {
+			if (!entry.getKey().endsWith(suffix)) continue;
+			if (found != null && !found.equals(entry.getValue())) return null;
+			found = entry.getValue();
+		}
+		return found;
+	}
+
+	private static String navigationLabel(String label) {
+		return label.equalsIgnoreCase("Menu") ? "菜单" : "下一页";
+	}
+
+	private static String withoutNavigation(String paragraph, String label) {
+		String text = paragraph.endsWith("→") ? paragraph.substring(0, paragraph.length() - 1).stripTrailing() : paragraph;
+		if (text.endsWith(label)) text = text.substring(0, text.length() - label.length());
+		return text.stripTrailing();
+	}
+
+	private static List<DialogButton> dialogButtons(String sentence, int[] offsets, List<Fragment> parts, boolean guides) {
+		List<DialogButton> buttons = new ArrayList<>();
+		var match = DIALOG_BUTTON.matcher(sentence);
+		int end = sentence.length();
+		while (end > 0 && match.region(0, end).find()) {
+			boolean nav = match.start(1) >= 0;
+			boolean guide = match.start(5) >= 0;
+			if (guide && !guides) break;
+			int field = nav ? 1 : guide ? 5 : 4;
+			int labelAt = match.start(field);
+			int arrowAt = match.start(nav ? 2 : 3);
+			Style word = styleAt(parts, offsets[labelAt]);
+			// The event may live on a middle fragment of the label. A synthetic
+			// space inserted between rows has no source offset. Never scan a sibling button.
+			for (int i = labelAt + 1; i < match.end(field); i++) {
+				if (offsets[i] != 0) word = DialogButton.events(word, styleAt(parts, offsets[i]));
+			}
+			// Without an arrow, ordinary words such as "Next" are not evidence of a button.
+			if (arrowAt < 0 && !guide && word.getClickEvent() == null) break;
+			String original = normalise(match.group(field));
+			String label = nav ? navigationLabel(original) : dictionaryExact(original);
+			buttons.addFirst(new DialogButton(match.start(), labelAt, arrowAt, label == null ? original : label, word));
+			end = match.start();
+			while (end > 0 && (Character.isWhitespace(sentence.charAt(end - 1))
+				|| Character.isSpaceChar(sentence.charAt(end - 1)))) end--;
+		}
+		return buttons;
+	}
+
+	private record DialogButton(int start, int labelAt, int arrowAt, String label, Style word) {
 		boolean arrowFirst() {
-			return arrowAt < labelAt;
+			return arrowAt >= 0 && arrowAt < labelAt;
 		}
 
 		DialogButton withLabel(String translated) {
-			return new DialogButton(start, labelAt, arrowAt, translated);
-		}
-
-		String withoutSuffix(String paragraph) {
-			// 兼容整句词条末尾的「菜单 →」「菜单→」以及缺了箭头的旧译文。
-			String text = paragraph.endsWith("→")
-				? paragraph.substring(0, paragraph.length() - 1).stripTrailing() : paragraph;
-			if (text.endsWith(label)) text = text.substring(0, text.length() - label.length());
-			return text.stripTrailing();
+			return new DialogButton(start, labelAt, arrowAt, translated, word);
 		}
 
 		Component render(List<Fragment> fragments, int[] sourceOffsets) {
-			Style word = styleAt(fragments, sourceOffsets[labelAt]);
+			if (arrowAt < 0) return Component.literal(label).withStyle(word);
 			Style arrow = styleAt(fragments, sourceOffsets[arrowAt]);
 			// 保留各自的颜色、粗体和字体。部分服务器按钮只在其中一个节点挂事件。
 			Style left = arrowFirst() ? arrow : word;
@@ -8261,6 +8470,8 @@ public final class Lang {
 				}
 			}
 		}
+		// A clickable item or inherited button action must not extend to translated prose.
+		if (base.getClickEvent() != null || base.getHoverEvent() != null) base = base.withClickEvent(null).withHoverEvent(null);
 		for (int i = 0; i < styles.length; i++) {
 			if (styles[i] == null) styles[i] = base;
 		}

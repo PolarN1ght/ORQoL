@@ -38,12 +38,15 @@ public final class PackText {
 	private static final Pattern BUY = Pattern.compile(
 		"(?i)^buy (.{1,90}?) for ([\\p{Co}$€£¥]*\\s*\\d[\\d,]*(?:\\.\\d+)?)$");
 	private static final Pattern QUANTITY = Pattern.compile("(?i)^(\\d[\\d,]*)\\s*x$");
-	private static final Pattern FISH = Pattern.compile("(?i)^bass\\s*\\((\\d+(?:\\.\\d+)?)\\s*cm\\)$");
+	private static final Pattern FISH = Pattern.compile(
+		"(?i)(Bass|Gar|Yellow Perch|Bluegill|Goby|Salmon|Cod|Catfish)\\s*\\((\\d+(?:\\.\\d+)?)\\s*cm\\)");
+	private static final Pattern SIZE = Pattern.compile("Size: (\\d+(?:\\.\\d+)?) cm");
+	private static final Pattern SALE = Pattern.compile("\\d[\\d,]* of \\d[\\d,]* sold");
 	private static final Pattern LENGTH = Pattern.compile("(?i)^\\((\\d+(?:\\.\\d+)?)\\s*cm\\)$");
 	private static final Pattern NUMBERED = Pattern.compile(
 		"(?i)^(?:edition\\s*#|task (?:#|complete!)|you have completed task #|spend (?:more than )?\\$|"
 		+ "cold leaves collected \\(|page \\d|zoom: \\d|last seen \\d|playtime: \\d|sold: \\d|uses: |recipes: |"
-		+ "sells for:|each (?:cosmetic from this crate|purchase) has |days until streak resets:|"
+		+ "sells for:|each (?:cosmetic from this crate|cosmetic in this bundle|purchase) has |days until streak resets:|"
 		+ "all \\d|waters a\\s*\\d|\\d+(?:\\.\\d+)?% off the full outfit|buy \\d+x or more of this bundle|"
 		+ "your planter box must be watered|(?:hard|challenging): \\(|fish:|queue:|fertilizer:\\s*\\d)");
 	private static final Pattern BALANCE = Pattern.compile("You have ([\ue000-\ue00f]) ([0-9][0-9,]*)");
@@ -90,11 +93,79 @@ public final class PackText {
 		}
 		if (raw.length() < 3 || raw.length() > 200 || raw.charAt(1) != ' '
 				|| "•✕→".indexOf(raw.charAt(0)) < 0) return null;
-		if (raw.startsWith("• ") && !(raw.endsWith(" first") || raw.endsWith(" (Default)") || raw.endsWith(" (ascending)")
-				|| raw.endsWith(" (descending)"))) return null;
 		String zh = Lang.dictionaryExact(raw);
 		if (zh == null) return null;
 		return zh.startsWith(raw.substring(0, 1)) ? zh : raw.substring(0, 2) + zh;
+	}
+
+	private static final Pattern RECIPE = Pattern.compile("(Recipes|Uses): ([^()\\n]{1,90}?)(?: \\((\\d+)/(\\d+)\\))?");
+	private static final Pattern DURATION_ROW = Pattern.compile(
+		"(• |- |\ue007 )?(Playtime|Completed|Last Online|Joined|Next available|Time Left): (\\d+ (?:year|month|day|hour|minute|second)s?"
+		+ "(?: and \\d+ (?:year|month|day|hour|minute|second)s?)?)( ago)?");
+	private static final Pattern ACTION = Pattern.compile(
+		"(\\s*[\ue100-\ue103\ue200-\ue203] *- *)(Left|Right|Shift)-Click to *(Heal|Reveal|Sell All|Sell)(\\s*)");
+	private static final Pattern PRESET = Pattern.compile("Preset \\d+ - click to load");
+	// Match this panel as a unit. The last field is a user-supplied name.
+	private static final String[][] HOME_SPANS = {
+		{"Homes\n", "传送点\n"}, {"• Left-click to ", "• 左键"}, {"Set Home\n", "设置家园\n"},
+		{"• Shift-click to ", "• Shift+左键"}, {"Delete Home\n", "删除家园\n"},
+		{"• Right-click to ", "• 右键"}, {"Open Homes\n", "打开传送点\n"},
+		{"• Scroll to Change Home Number\n", "• 滚轮切换家园编号\n"}, {"Home name: ", "家园名称："}
+	};
+	private static final String HOMES = homePrefix(0);
+	private static final String HOMES_ZH = homePrefix(1);
+
+	private static String homePrefix(int column) {
+		StringBuilder prefix = new StringBuilder();
+		for (String[] span : HOME_SPANS) prefix.append(span[column]);
+		return prefix.toString();
+	}
+
+	private static final Pattern PROFILE = Pattern.compile("([A-Za-z0-9_]{1,16})'s? Profile");
+
+	/** Container headings only. Neither the search term nor the player's name is a lookup key. */
+	public static String menuTitle(String text) {
+		if (text.startsWith("Search: \"") && text.endsWith("\"") && text.length() >= 10)
+			return "搜索：" + text.substring(8);
+		if (text.endsWith(" Profile")) {
+			Matcher profile = PROFILE.matcher(text);
+			if (profile.matches()) return profile.group(1) + " 的资料";
+		}
+		return recipeTitle(text);
+	}
+
+	// First honour hand-written page templates, including truncated names. Never translate
+	// the words of an unknown item separately, or infer its identity from a prefix.
+	private static String recipeTitle(String key) {
+		if (!key.startsWith("Recipes: ") && !key.startsWith("Uses: ")) return null;
+		String full = Lang.dictionaryExact(key);
+		if (full == null) full = Lang.dictionaryTemplate(key);
+		if (full != null) return full;
+		Matcher m = RECIPE.matcher(key);
+		if (!m.matches()) return null;
+		String name = m.group(2);
+		if (OriginalLabels.keep(name) || name.endsWith("...")) return null;
+		String zh = Lang.dictionaryExact(name);
+		if (zh == null) zh = Lang.vanillaName(name);
+		if (zh == null) zh = Lang.dictionaryLoose(name);
+		if (zh == null || !Lang.hasCjk(zh)) return null;
+		String page = m.group(3) == null ? "" : "（" + m.group(3) + "/" + m.group(4) + "）";
+		return (m.group(1).equals("Uses") ? "用途：" : "配方：") + zh + page;
+	}
+
+	private static String actionLabel(Matcher m) {
+		return switch (m.group(2)) {
+			case "Left" -> "左键";
+			case "Right" -> "右键";
+			default -> "Shift+左键";
+		};
+	}
+
+	private static String actionHint(String key) {
+		Matcher m = ACTION.matcher(key);
+		if (!m.matches()) return null;
+		String hit = Lang.dictionaryLoose(m.group(2) + "-Click to " + m.group(3));
+		return hit != null && hit.startsWith(actionLabel(m)) ? m.group(1) + hit : null;
 	}
 
 	public static String formula(String text) {
@@ -102,10 +173,49 @@ public final class PackText {
 		String key = text.strip();
 		String named = namedFormula(key, Lang::dictionaryExact);
 		if (named != null) return named;
-		if (key.startsWith("\ue007 Playtime: ")) {
-			String duration = Lang.dictionaryTemplate(key.substring(2));
-			if (duration != null) return key.substring(0, 2) + duration;
+		if (key.startsWith("Recipes: ") || key.startsWith("Uses: ")) return recipeTitle(key);
+		if (key.length() >= 20 && key.indexOf(' ') > 0 && key.indexOf('\n') < 0) {
+			String paragraph = PARAGRAPHS.get(key);
+			if (paragraph != null) {
+				String exact = Lang.dictionaryExact(key);
+				return exact != null ? exact : paragraph;
+			}
 		}
+		if (key.startsWith("\ue008 Join date: ")) {
+			String date = Lang.otherFormulaTranslation(key.substring(2));
+			return date == null ? null : key.substring(0, 2) + date;
+		}
+		if (key.contains(": ") && (key.endsWith(" ago") || key.startsWith("Time Left: ")
+				|| key.startsWith("Next available: ") || key.contains("Playtime: "))) {
+			Matcher m = DURATION_ROW.matcher(key);
+			if (m.matches()) {
+				boolean ago = m.group(4) != null;
+				String label = switch (m.group(2)) {
+					case "Completed" -> ago ? "完成于：" : null;
+					case "Joined" -> ago ? "加入于：" : null;
+					case "Last Online" -> ago ? "上次在线：" : null;
+					case "Playtime" -> ago ? null : "游戏时长：";
+					case "Next available" -> ago ? null : "下次可用：";
+					default -> ago ? null : "剩余时间：";
+				};
+				String time = Lang.translateDuration(m.group(3));
+				if (label != null && time != null)
+					return key.substring(0, m.start(2)) + label + time.replace(" ", "") + (ago ? "前" : "");
+			}
+		}
+		if (key.startsWith("Preset ") && PRESET.matcher(key).matches()) return Lang.dictionaryTemplate(key);
+		if (key.equals("Finish: click to take it off") || key.startsWith("Mob: ") || key.startsWith("Role: "))
+			return Lang.dictionaryExact(key);
+		if (key.startsWith("• ")) {
+			String label = tooltipLabel(key);
+			if (label != null) return label;
+		}
+		if (key.contains("-Click to") && key.charAt(0) >= '\ue100' && key.charAt(0) <= '\ue203') {
+			String hint = actionHint(key);
+			if (hint != null) return hint;
+		}
+		if (key.startsWith(HOMES) && key.indexOf('\n', HOMES.length()) < 0)
+			return HOMES_ZH + key.substring(HOMES.length());
 		if (key.equalsIgnoreCase("or dresses up a pet in /pets")) return "也可以在 /pets 中给宠物换装。";
 		if (key.equalsIgnoreCase("1 hour ago")) return "1 小时前";
 		if (key.startsWith("You have ")) {
@@ -136,10 +246,22 @@ public final class PackText {
 			Matcher length = LENGTH.matcher(key);
 			if (length.matches()) return "（" + length.group(1) + " 厘米）";
 		}
-		if (key.regionMatches(true, 0, "Bass", 0, 4)) {
+		if (key.endsWith(")")) {
 			Matcher fish = FISH.matcher(key);
-			if (fish.matches()) return "鲈鱼（" + fish.group(1) + " 厘米）";
+			if (fish.matches()) {
+				String name = fish.group(1);
+				String zh = name.equalsIgnoreCase("Bass") ? "鲈鱼" : Lang.dictionaryLoose(name);
+				if (zh == null) zh = Lang.vanillaName(name);
+				if (zh != null) return zh + "（" + fish.group(2) + " 厘米）";
+			}
 		}
+		if (key.startsWith("Size: ")) {
+			Matcher size = SIZE.matcher(key);
+			if (size.matches()) return "大小：" + size.group(1) + " 厘米";
+		}
+		if (key.endsWith(" sold") && SALE.matcher(key).matches()) return Lang.dictionaryTemplate(key);
+		if (key.startsWith("Gives ") && key.endsWith(" items when opened")
+				|| key.startsWith("Offered Rubies: ")) return Lang.dictionaryTemplate(key);
 		if (!NUMBERED.matcher(key).lookingAt()) return null;
 		String exact = Lang.dictionaryExact(key);
 		return exact != null ? exact : Lang.dictionaryTemplate(key);
@@ -160,6 +282,27 @@ public final class PackText {
 	// character styles. Only the words between them are replaced.
 	private static List<Style> mapStyles(String source, String target, List<Style> input, String name) {
 		List<Style> styles = new ArrayList<>(target.length());
+		if (source.contains("-Click to")) {
+			Matcher action = ACTION.matcher(source);
+			if (action.matches() && target.startsWith(action.group(1) + actionLabel(action))) {
+				styles.addAll(input.subList(0, action.start(2)));
+				int verb = action.start(2) + actionLabel(action).length();
+				while (styles.size() < target.stripTrailing().length())
+					styles.add(input.get(styles.size() < verb ? action.start(2) : action.start(3)));
+				styles.addAll(input.subList(action.start(4), input.size()));
+				return styles;
+			}
+		}
+		if (source.stripLeading().startsWith(HOMES) && target.stripLeading().startsWith(HOMES_ZH)) {
+			int at = source.indexOf(HOMES);
+			styles.addAll(input.subList(0, at));
+			for (String[] words : HOME_SPANS) {
+				styles.addAll(java.util.Collections.nCopies(words[1].length(), input.get(at)));
+				at += words[0].length();
+			}
+			styles.addAll(input.subList(at, input.size()));
+			return styles;
+		}
 		int pos = 0;
 		int cursor = 0;
 		Matcher m = ANCHOR.matcher(target);
@@ -175,6 +318,26 @@ public final class PackText {
 			pos = at + m.group().length();
 		}
 		while (cursor++ < target.length()) styles.add(input.get(Math.min(pos, input.size() - 1)));
+		// "sold" moves to the front while the counts retain their own colours.
+		if (source.stripTrailing().endsWith(" sold") && target.stripLeading().startsWith("已售出")) {
+			int at = target.indexOf("已售出");
+			java.util.Collections.fill(styles.subList(at, at + 3), input.get(source.lastIndexOf("sold")));
+		}
+		if (source.stripTrailing().endsWith(" cm)") && target.endsWith("厘米）")) {
+			int at = target.lastIndexOf('（');
+			if (at >= 0 && source.lastIndexOf('(') >= 0) styles.set(at, input.get(source.lastIndexOf('(')));
+		}
+		// Preserve the colour of a distinct value or variant, including a grey lock.
+		if (source.stripLeading().startsWith("• ")) {
+			int mark = source.lastIndexOf(" (");
+			int translated = Math.max(target.lastIndexOf('（'), target.lastIndexOf('('));
+			if (mark >= 0 && translated >= 0 && source.stripTrailing().endsWith(")"))
+				java.util.Collections.fill(styles.subList(translated, target.stripTrailing().length()), input.get(mark + 1));
+		} else if (source.stripLeading().startsWith("Role: ") || source.stripLeading().startsWith("Mob: ")) {
+			int mark = target.indexOf('：');
+			if (mark >= 0) java.util.Collections.fill(styles.subList(mark + 1, target.stripTrailing().length()),
+				input.get(source.indexOf(": ") + 2));
+		}
 		if (name != null && target.contains(name)) {
 			int from = source.indexOf(name, source.indexOf(' ') + 1), to = target.indexOf(name);
 			if (from >= 0) {
@@ -205,7 +368,7 @@ public final class PackText {
 		};
 	}
 
-	private static boolean plain(Component component) {
+	static boolean plain(Component component) {
 		return plain(component, null);
 	}
 
@@ -226,6 +389,15 @@ public final class PackText {
 		if (raw.isBlank() || raw.equals(zh) || !plain(original, name)) return original;
 		String target = raw.substring(0, raw.length() - raw.stripLeading().length()) + zh
 			+ raw.substring(raw.stripTrailing().length());
+		return rewriteStyled(original, raw, target, name);
+	}
+
+	// HUD fields already include their separators; copying outer spaces a second time shifts the next field.
+	static Component rewriteField(Component original, String target) {
+		return rewriteStyled(original, original.getString(), target, null);
+	}
+
+	private static Component rewriteStyled(Component original, String raw, String target, String name) {
 		if (original.getSiblings().isEmpty()) return Component.literal(target).setStyle(original.getStyle());
 		List<Style> styles = new ArrayList<>();
 		original.visit((style, part) -> {
@@ -244,8 +416,7 @@ public final class PackText {
 		return out;
 	}
 
-	// Match only adjacent server lines. No reflow, no replacement of isolated "look",
-	// "a Bucket", a player's book text or arbitrary fragments in chat.
+	// Keep hand-authored line breaks when the original layout is available.
 	private record Wrap(String[] en, String[] zh) {
 		Wrap(String source, String translation) {
 			this(source.split("\\|"), translation.split("\\|"));
@@ -267,6 +438,27 @@ public final class PackText {
 	}
 
 	private static final Map<String, List<Wrap>> WRAPS = wrapIndex(
+		new Wrap("Place furniture with a seat purchased|from Fabrick's Furniture in Origin|Isles, or through the Archeology|Table",
+			"在起源群岛的 Fabrick 家具店|购买带座位的家具，|或通过考古台获取，|然后将它放置出来。"),
+		new Wrap("Craft a Prism Crystal Lantern|using all the colored Crystal|Lanterns and Iron Nuggets",
+			"用所有颜色的水晶灯|和铁粒合成|一盏棱镜水晶灯。"),
+		new Wrap("Equip a Cosmetic in Cosmo's|Cosmetic's Wardrobe at Origin|Isles",
+			"前往起源群岛，|在 Cosmo 的饰品衣橱里|装备一件饰品。"),
+		new Wrap("Find a Moobloom in the Flower|Forest and change its color it|by giving it a flower",
+			"在繁花森林找到一只哞花，|送它一朵花，|让它改变颜色。"),
+		new Wrap("Mine your first piece of Platinum|in the Depths with a Diamond|Pickaxe",
+			"在深渊用钻石镐|挖到你的第一块|铂金。"),
+		new Wrap("Obtain Mob Souls and Spawner|Fragments by breaking Spawners|and use them to craft a new|Spawner",
+			"破坏刷怪笼，|获得生物灵魂和刷怪笼碎片，|再用它们合成|一个新的刷怪笼。"),
+		new Wrap("Using a Planter Box, Bags o' Soil,|and a Watering Can to grow a 3|Star crop and harvest it with a|Hoe. You can sell this at Jacko's|Farm to make a big profit",
+			"用种植箱、袋装泥土和浇水壶|种出 3 星作物，|再用锄头收获。|把作物卖给 Jacko 的农场，|就能大赚一笔。"),
+		new Wrap("Click and hold to reveal|3 rewards and reroll up|to 2 times!", "按住以揭晓|3 项奖励，|最多可重掷 2 次！"),
+		new Wrap("Click and hold to reveal|3 rewards and choose 1!", "按住以揭晓 3 项奖励，|从中选择 1 项！"),
+		new Wrap("Use /g or /gesture to perform|a Gesture", "使用 /g 或 /gesture|做出动作"),
+		new Wrap("Redeem this finish at|Cosmo's Cosmetics store!", "在 Cosmo 外观店|兑换此炫彩！"),
+		new Wrap("Redeem this cosmetic at|Cosmo's Cosmetics store!", "在 Cosmo 外观店|兑换此饰品！"),
+		new Wrap("Buy a Planter Box from Jeckyl's|barn at Origin Isles to grow|quality crops",
+			"从起源群岛 Jeckyl 的谷仓|购买种植箱，|种出高品质作物。"),
 		new Wrap("Heavenly melodies once played with the|strum of this elegant instrument. It seemed,|for the time, the Aether was truly serene.",
 			"这件雅致的乐器曾奏响|天籁般的旋律。那时的天境，|仿佛真的一片安宁。"),
 		new Wrap("Use on two blocks to|hang garland between them",
@@ -401,6 +593,120 @@ public final class PackText {
 			"沿着蓝色火焰的轨迹，|在你死亡的世界中找到墓碑，|取回你的物品。")
 	);
 
+	// Only complete descriptions may cross row boundaries. Use a prefix check before
+	// visiting styles or joining rows in the tooltip render loop.
+	private static final Map<String, String> PARAGRAPHS = new java.util.HashMap<>();
+	private static volatile java.util.NavigableSet<String> descriptions = new java.util.TreeSet<>();
+	private static final Pattern PROSE = Pattern.compile("[A-Z][A-Za-z0-9# ,.!?%/'()\\-]+");
+	private static final Pattern VALUES = Pattern.compile("/[a-z]+|\\d+(?:[,.]\\d+)*%?");
+
+	static {
+		for (var group : WRAPS.values()) for (Wrap w : group)
+			PARAGRAPHS.put(String.join(" ", w.en), String.join("", w.zh));
+	}
+
+	static void indexDescriptions(Iterable<String> keys) {
+		var index = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		for (String key : PARAGRAPHS.keySet()) index.add(TranslationStore.templateKey(key));
+		for (String key : keys) {
+			if (key == null || key.length() < 20 || key.length() > 320 || !PROSE.matcher(key).matches()
+					|| key.endsWith(" at Origin") || key.endsWith(" in Origin")) continue;
+			// Skip names and headings: require four words including a lowercase word.
+			int spaces = 0;
+			boolean sentence = false;
+			for (int i = 1; i < key.length(); i++) {
+				if (key.charAt(i - 1) != ' ') continue;
+				spaces++;
+				sentence |= Character.isLowerCase(key.charAt(i));
+			}
+			if (spaces >= 3 && sentence) index.add(TranslationStore.templateKey(key));
+		}
+		descriptions = index;
+	}
+
+	private static boolean sameValues(String en, String zh) {
+		Matcher left = VALUES.matcher(en), right = VALUES.matcher(zh);
+		while (left.find()) if (!right.find() || !left.group().equals(right.group())) return false;
+		return !right.find();
+	}
+
+	private static String[] description(List<Component> input, List<String> lines, int start) {
+		String first = lines.get(start);
+		if (first.isEmpty() || first.endsWith(" Exclusive")
+				|| (!Character.isLetter(first.charAt(0)) && first.charAt(0) != '/')) return null;
+		var index = descriptions;
+		String prefix = TranslationStore.templateKey(first) + " ";
+		String next = index.ceiling(prefix);
+		if (next == null || !next.regionMatches(true, 0, prefix, 0, prefix.length())) return null;
+		String joined = "";
+		String[] best = null;
+		for (int i = start; i < lines.size() && i < start + 6; i++) {
+			String row = lines.get(i);
+			Component part = input.get(i);
+			if (row.isEmpty() || joined.length() + row.length() > 320 || menuLabel(part) || !plain(part)
+					|| Lang.isSuppressedDrawn(row) || row.startsWith("by ") && row.indexOf(' ', 3) < 0) break;
+			if (i == start) {
+				joined = row;
+				continue;
+			}
+			joined += " " + row;
+			String candidate = TranslationStore.templateKey(joined);
+			next = index.ceiling(candidate);
+			if (next == null || !next.regionMatches(true, 0, candidate, 0, candidate.length())) break;
+			if (!next.equalsIgnoreCase(candidate)) continue;
+			// Prefer the longest complete sentence. Retain the original line breaks of vetted wraps.
+			int count = i - start + 1;
+			String[] exact = null;
+			for (Wrap w : WRAPS.getOrDefault(first, List.of()))
+				if (w.en.length == count && w.matches(lines, start)) { exact = w.zh; break; }
+			if (exact != null) {
+				best = exact;
+				continue;
+			}
+			if (OriginalLabels.keep(row)) break;
+			String zh = Lang.dictionaryExact(joined);
+			if (zh == null) zh = PARAGRAPHS.get(joined);
+			if (zh == null && !candidate.equals(joined)) zh = Lang.dictionaryTemplate(joined);
+			if (zh == null || zh.contains("\n") || !sameValues(joined, zh)) continue;
+			String[] split = splitDescription(zh, count);
+			if (split != null) best = split;
+		}
+		return best;
+	}
+
+	// Preserve the number of rows. Prefer punctuation and spaces, never cut a
+	// command or a numeric value in half. Abort rather than leave a blank row.
+	private static String[] splitDescription(String zh, int count) {
+		if (zh.length() < count * 2) return null;
+		String[] rows = new String[count];
+		var boundaries = java.text.BreakIterator.getLineInstance(Locale.SIMPLIFIED_CHINESE);
+		boundaries.setText(zh);
+		boolean[] blocked = new boolean[zh.length() + 1];
+		Matcher values = VALUES.matcher(zh);
+		while (values.find()) java.util.Arrays.fill(blocked, values.start() + 1, values.end(), true);
+		int from = 0;
+		for (int i = 0; i < count - 1; i++) {
+			int ideal = from + (zh.length() - from) / (count - i);
+			int end = -1, cost = Integer.MAX_VALUE;
+			for (int j = boundaries.following(from); j != java.text.BreakIterator.DONE
+					&& j <= zh.length() - 2 * (count - i - 1); j = boundaries.next()) {
+				if (j - from < 2 || blocked[j]) continue;
+				int score = Math.abs(ideal - j);
+				if ("，。！、？".indexOf(zh.charAt(j - 1)) >= 0) score -= 3;
+				else if (zh.charAt(j - 1) == ' ') score--;
+				else if ("在和与或将把向用从让使并可".indexOf(zh.charAt(j)) >= 0) score--;
+				if ("一两三四五六七八九十第".indexOf(zh.charAt(j - 1)) >= 0) score += 2;
+				if (score < cost) { end = j; cost = score; }
+			}
+			if (end < 0) return null;
+			rows[i] = zh.substring(from, end).strip();
+			from = end;
+		}
+		rows[count - 1] = zh.substring(from).strip();
+		for (String row : rows) if (row.isEmpty()) return null;
+		return rows;
+	}
+
 	public static List<Component> contextual(List<Component> input, String id) {
 		if (input == null || input.isEmpty() || input.size() > 128) return input;
 		List<String> lines = new ArrayList<>(input.size());
@@ -454,19 +760,12 @@ public final class PackText {
 				out.set(i, rewrite(input.get(i), zh));
 				continue;
 			}
-			if (i + 1 == lines.size() || raw.length() < 14) continue;
-			for (Wrap w : WRAPS.getOrDefault(raw, List.of())) {
-				if (!w.matches(lines, i)) continue;
-				boolean safe = true;
-				for (int j = 0; j < w.en.length; j++) {
-					if (!plain(input.get(i + j)) || Lang.isSuppressedDrawn(lines.get(i + j))) safe = false;
-				}
-				if (!safe) break;
-				if (out == null) out = new ArrayList<>(input);
-				for (int j = 0; j < w.en.length; j++) out.set(i+j, rewrite(input.get(i+j), w.zh[j]));
-				i += w.en.length - 1;
-				break;
-			}
+			if (i + 1 == lines.size() || music || ranks || raw.startsWith("• ")) continue;
+			String[] rows = description(input, lines, i);
+			if (rows == null) continue;
+			if (out == null) out = new ArrayList<>(input);
+			for (int j = 0; j < rows.length; j++) out.set(i + j, rewrite(input.get(i + j), rows[j]));
+			i += rows.length - 1;
 		}
 		return out == null ? input : out;
 	}

@@ -11,11 +11,16 @@ public final class BeyondLoadingOverlay {
 	private static final Logger LOGGER = LoggerFactory.getLogger("ORQoL");
 	private static boolean warned;
 
+	public static void beginLoad() {
+		warned = false;
+	}
+
 	private BeyondLoadingOverlay() {
 	}
 
 	/** 每次渲染前检查；配置/安全模式与异常都在这里兜住，保证加载覆盖层本身不被拖垮。 */
 	public static boolean enabled() {
+		if (warned) return false;
 		try {
 			OrqolConfig config = OrqolConfig.get();
 			return config != null && config.beyondLoadingScreen && !config.safeMode;
@@ -25,7 +30,7 @@ public final class BeyondLoadingOverlay {
 	}
 
 	public static void render(GuiGraphicsExtractor graphics, float progress) {
-		if (Minecraft.getInstance() == null || graphics == null) {
+		if (warned || Minecraft.getInstance() == null || graphics == null) {
 			return;
 		}
 		try {

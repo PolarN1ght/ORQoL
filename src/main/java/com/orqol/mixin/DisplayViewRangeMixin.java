@@ -56,11 +56,12 @@ public abstract class DisplayViewRangeMixin {
 			// 阴影 pass 不参与 item_display 的 shouldRender，连 extract 也省掉。
 			return 0.0F;
 		}
-		if (!config.mainCityPerformanceMode && !(config.mainCityLosslessOptimization && config.losslessEntityCache)) {
+		boolean performance = config.mainCityPerformanceActive();
+		if (!performance && !(config.mainCityLosslessOptimization && config.losslessEntityCache)) {
 			return ((DisplayAccessor) display).orqol$getViewRange();
 		}
 		float original = orqol$cachedViewRange(display);
-		if (!config.mainCityPerformanceMode) {
+		if (!performance) {
 			return original;
 		}
 		double scale = config.itemDisplayViewRangeScale;

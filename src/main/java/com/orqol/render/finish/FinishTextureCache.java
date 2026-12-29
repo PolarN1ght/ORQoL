@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.device.GpuDevice;
@@ -51,7 +52,7 @@ import java.util.Set;
  * 运行时漆面图集：把「原贴图 × 漆面编号」烘焙成一张大图，物品再用它的 UV 去采样。
  *
  * <p>烘焙用的着色器在 `assets/originsenhanced/shaders/core/oe_finish_bake.*`，真正画漆面的函数
- * `oe_finish_get` 由服务端资源包覆盖，所以我们自己只提供管线与图集。
+ * `finishGet` 及配套函数由服务端资源包提供。没有完整函数库时保留旧入口与原色兜底。
  *
  * <p>槽位按贴图、漆面编号、面和同帧视角序号复用。图集用满时仅在下一帧开始重排，
  * 不覆盖已提交但尚未画出的物品。
@@ -82,23 +83,82 @@ public final class FinishTextureCache {
 	private static final int SLOT_PAD = 4;
 	private static final Identifier ATLAS_ID = Identifier.fromNamespaceAndPath(OrQol.MOD_ID, "runtime/finish_atlas");
 	private static final int MAX_SLOT_SIZE = 2048;
-	private static final RenderPipeline BAKE_PIPELINE = RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
-		.withLocation(Identifier.fromNamespaceAndPath(OrQol.MOD_ID, "pipeline/finish_bake"))
-		.withVertexShader(Identifier.fromNamespaceAndPath("originsenhanced", "core/oe_finish_bake"))
-		.withFragmentShader(Identifier.fromNamespaceAndPath("originsenhanced", "core/oe_finish_bake"))
-		.withBindGroupLayout(BindGroupLayout.builder()
-			.withUniform("Sampler0", UniformType.COMBINED_IMAGE_SAMPLER)
-			.withUniform("OeFinishBakeInfo", UniformType.UNIFORM_BUFFER)
-			.build())
-		.withColorTargetState(ColorTargetState.DEFAULT)
-		.build();
+	private static final RenderPipeline LIBRARY_PIPELINE = createBakePipeline(true);
+	private static final RenderPipeline LEGACY_PIPELINE = createBakePipeline(false);
+
+	private static RenderPipeline createBakePipeline(boolean library) {
+		var builder = RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
+			.withLocation(Identifier.fromNamespaceAndPath(OrQol.MOD_ID,
+				library ? "pipeline/finish_bake" : "pipeline/finish_bake_legacy"))
+			.withVertexShader(Identifier.fromNamespaceAndPath("originsenhanced", "core/oe_finish_bake"))
+			.withFragmentShader(Identifier.fromNamespaceAndPath("originsenhanced", "core/oe_finish_bake"))
+			.withBindGroupLayout(BindGroupLayout.builder()
+				.withUniform("Sampler0", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("OeFinishBakeInfo", UniformType.UNIFORM_BUFFER)
+				.build())
+			.withColorTargetState(ColorTargetState.DEFAULT);
+		if (library) {
+			builder.withShaderDefine("ORQOL_FINISH_LIBRARY");
+		}
+		return builder.build();
+	}
+
+	private static RenderPipeline selectBakePipeline() {
+		var resources = Minecraft.getInstance().getResourceManager();
+		for (String name : List.of("utils", "finish_atlas", "finish_phantom", "finishes")) {
+			if (resources.getResource(Identifier.withDefaultNamespace("shaders/include/" + name + ".glsl")).isEmpty()) {
+				return LEGACY_PIPELINE;
+			}
+		}
+		return LIBRARY_PIPELINE;
+	}
 
 	private static long lastFrameTimeNanos;
 	private static int currentFrame;
 	// 关闭垂直同步时，多个渲染帧可能共用一个限速后的动画帧。
 	private static int renderFrame;
 
-	private final Map<ContentKey, AtlasSlot> slots = new HashMap<>();
+	// Access order lets us reclaim cold rectangles without scanning the atlas per miss.
+	private final java.util.LinkedHashMap<ContentKey, AtlasSlot> slots =
+		new java.util.LinkedHashMap<>(256, 0.75F, true);
+	private record BakeSource(Identifier atlas, Identifier sprite, int finish) {}
+	private final com.orqol.util.RetryGuard<BakeSource> bakeErrors = new com.orqol.util.RetryGuard<>(2048);
+	private int useRound, lastFullRound, recycled;
+	private boolean touched, recycling, noRoom;
+	private static final int REUSE_BUDGET = 128;
+
+	private AtlasSlot findSlot(ContentKey key) {
+		touched = true;
+		AtlasSlot slot = slots.get(key);
+		if (slot != null) slot.lastUsed = useRound;
+		return slot;
+	}
+
+	private boolean blocked(TextureAtlasSprite sprite, ContentKey key) {
+		return !bakeErrors.empty() && bakeErrors.blocked(
+			new BakeSource(sprite.atlasLocation(), key.spriteId(), key.finishId()));
+	}
+
+	private boolean bake(AtlasSlot slot, TextureAtlasSprite sprite, ContentKey key, FinishView view) {
+		if (pipelineFailed || blocked(sprite, key)) return false;
+		try {
+			renderSlot(slot, sprite, key, view);
+			slot.lastRenderedFrame = currentFrame;
+			slot.hasContent = true;
+			if (!bakeErrors.empty()) bakeErrors.success(
+				new BakeSource(sprite.atlasLocation(), key.spriteId(), key.finishId()));
+			return true;
+		} catch (Throwable failure) {
+			if (!pipelineFailed) {
+				boolean first = bakeErrors.fail(new BakeSource(sprite.atlasLocation(), key.spriteId(), key.finishId()));
+				if (bakeFailures++ < 3 && first) {
+					OrQol.LOGGER.warn("[ORQoL] 漆面烘焙失败，限制该贴图重试 {} finish={}：{}",
+						key.spriteId(), key.finishId(), failure.toString());
+				}
+			}
+			return false;
+		}
+	}
 	/**
 	 * 「与贴图同尺寸的副本」缓存。
 	 * 服务端 finishGet 用 textureSize(Sampler0) 当贴图尺寸，若 Sampler0 是 4096 的方块图集，
@@ -124,11 +184,18 @@ public final class FinishTextureCache {
 	private int cursorY;
 	private int rowHeight;
 	private int bakeFailures;
+	// 只缓存管线描述。编译结果归游戏管理，失败状态跨帧、跨物品保留到资源重载。
+	private RenderPipeline bakePipeline;
+	private boolean pipelineFailed;
 	/** 图集满后先记下，下一帧开头统一清槽重排，避免中途打乱本帧已经发出的 sample。 */
 	private boolean atlasResetPending;
 	private int atlasResets;
 
 	private FinishTextureCache() {
+	}
+
+	boolean pipelineFailed() {
+		return pipelineFailed;
 	}
 
 	public static void beginFrame() {
@@ -147,6 +214,11 @@ public final class FinishTextureCache {
 	}
 
 	private void resetAtlasIfFull() {
+		// Count only frames which used the atlas. Pauses and empty GUI frames
+		// must not make a still-visible slot an eviction candidate.
+		if (touched) useRound++;
+		touched = noRoom = false;
+		recycled = 0;
 		if (!atlasResetPending) {
 			return;
 		}
@@ -181,27 +253,18 @@ public final class FinishTextureCache {
 		}
 		// 世界提交内部是唯一确认可烘焙的时机，顺带把 GUI 登记的请求做掉。
 		bakePending();
+		if (pipelineFailed) {
+			return null;
+		}
 		ContentKey key = new ContentKey(sprite.contents().name(), finishId, face);
-		AtlasSlot slot = slots.get(key);
+		AtlasSlot slot = findSlot(key);
 		if (slot == null) {
+			if (blocked(sprite, key)) return null;
 			slot = allocate(key, sprite, 0.0F);
-			if (slot == null) {
-				return null;
-			}
+			if (slot == null) return null;
 		}
 		if (!slot.hasContent || currentFrame - slot.lastRenderedFrame >= ANIMATED_REFRESH_FRAMES) {
-			try {
-				renderSlot(slot, sprite, key);
-				slot.lastRenderedFrame = currentFrame;
-				slot.hasContent = true;
-			} catch (Throwable t) {
-				slot.attempts++;
-				if (bakeFailures++ < 3) {
-					OrQol.LOGGER.warn("[ORQoL] 漆面烘焙失败（{} 次）：{}", slot.attempts, t.toString());
-				}
-				// 没有内容就不能用这个槽位，交回原版路径（洋红），否则会采到透明变纯黑。
-				return slot.hasContent ? slot.sample : null;
-			}
+			bake(slot, sprite, key, null);
 		}
 		return slot.hasContent ? slot.sample : null;
 	}
@@ -220,17 +283,21 @@ public final class FinishTextureCache {
 			return null;
 		}
 		bakePending();
+		if (pipelineFailed) {
+			return null;
+		}
 		FinishViewKey viewKey = FinishViewKey.of(finishId, view, RenderSystem.getModelViewStack());
 		ContentKey key = new ContentKey(sprite.contents().name(), finishId, face, 1);
-		AtlasSlot slot = slots.get(key);
+		AtlasSlot slot = findSlot(key);
 		if (slot != null) {
 			int index = slot.viewIndex(viewKey);
 			if (index > 1) {
 				key = new ContentKey(key.spriteId(), finishId, face, index);
-				slot = slots.get(key);
+				slot = findSlot(key);
 			}
 		}
 		if (slot == null) {
+			if (blocked(sprite, key)) return null;
 			slot = allocate(key, sprite, 0.0F);
 			if (slot == null) {
 				return null;
@@ -242,17 +309,10 @@ public final class FinishTextureCache {
 			slot.lastViewFrame = renderFrame;
 			return slot.sample;
 		}
-		try {
-			renderSlot(slot, sprite, key, view);
+		if (bake(slot, sprite, key, view)) {
 			slot.lastView = viewKey;
 			slot.lastViewFrame = renderFrame;
-			slot.lastRenderedFrame = currentFrame;
-			slot.hasContent = true;
-		} catch (Throwable t) {
-			slot.attempts++;
-			if (bakeFailures++ < 3) {
-				OrQol.LOGGER.warn("[ORQoL] 漆面视角烘焙失败（{} 次）：{}", slot.attempts, t.toString());
-			}
+		} else {
 			return slot.hasContent && sameView ? slot.sample : null;
 		}
 		return slot.hasContent ? slot.sample : null;
@@ -260,15 +320,15 @@ public final class FinishTextureCache {
 
 	/** GUI/HUD：不能烘焙，只读已有槽位；没有就登记到下一帧帧首。 */
 	public AtlasSample resolveCached(TextureAtlasSprite sprite, int finishId) {
-		if (finishId <= 0) {
+		if (finishId <= 0 || pipelineFailed) {
 			return null;
 		}
 		ContentKey key = new ContentKey(sprite.contents().name(), finishId);
-		AtlasSlot slot = slots.get(key);
+		AtlasSlot slot = findSlot(key);
 		if (slot != null && slot.hasContent) {
 			return slot.sample;
 		}
-		if (!failed.contains(key)) {
+		if (!failed.contains(key) && !blocked(sprite, key)) {
 			pendingBakes.add(key);
 		}
 		return null;
@@ -281,49 +341,53 @@ public final class FinishTextureCache {
 
 	/** 帧首为 GUI 登记的内容烘焙（世界阶段，安全）。 */
 	private void bakePending() {
-		if (pendingBakes.isEmpty()) {
+		if (pipelineFailed || pendingBakes.isEmpty()) {
 			return;
 		}
 		List<ContentKey> keys = new ArrayList<>(pendingBakes);
 		pendingBakes.clear();
 		for (ContentKey key : keys) {
-			if (slots.containsKey(key) || failed.contains(key)) {
-				continue;
-			}
+			if (failed.contains(key)) continue;
+			AtlasSlot slot = findSlot(key);
+			if (slot != null && slot.hasContent) continue;
 			TextureAtlasSprite sprite = findSprite(key.spriteId());
 			if (sprite == null) {
 				failed.add(key);
 				continue;
 			}
-			AtlasSlot slot = allocate(key, sprite, 0.0F);
-			if (slot == null) {
-				failed.add(key);
-				continue;
-			}
-			try {
-				renderSlot(slot, sprite, key);
-				slot.lastRenderedFrame = currentFrame;
-				slot.hasContent = true;
-			} catch (Throwable t) {
-				slot.attempts++;
-				if (bakeFailures++ < 3) {
-					OrQol.LOGGER.warn("[ORQoL] 漆面永久缓存烘焙失败（{} 次）：{}", slot.attempts,
-						t.toString());
-				}
-				if (slot.attempts < 120) {
-					pendingBakes.add(key);
-				} else {
-					failed.add(key);
-				}
-			}
+			if (blocked(sprite, key)) continue;
+			if (slot == null) slot = allocate(key, sprite, 0.0F);
+			if (slot != null) bake(slot, sprite, key, null);
+			if (pipelineFailed) return;
 		}
 	}
 
-	private AtlasSlot allocate(ContentKey key, TextureAtlasSprite sprite, float requestedScale) {
-		ensureAtlasAllocated();
-		if (atlasResetPending) {
+	// One full repack recovers historical fragmentation. If the visible set
+	// still cannot fit, retain all live slots and recycle only cold rectangles.
+	private AtlasSlot recycle(ContentKey key) {
+		lastFullRound = useRound;
+		if (recycled >= REUSE_BUDGET || slots.isEmpty()) {
+			noRoom = true;
 			return null;
 		}
+		AtlasSlot old = slots.firstEntry().getValue();
+		if (useRound - old.lastUsed < 2) {
+			noRoom = true;
+			return null;
+		}
+		slots.pollFirstEntry();
+		AtlasSlot slot = new AtlasSlot(old.x, old.y, old.width, old.height, old.sample);
+		slot.lastUsed = useRound;
+		slots.put(key, slot);
+		recycled++;
+		return slot;
+	}
+
+	private AtlasSlot allocate(ContentKey key, TextureAtlasSprite sprite, float requestedScale) {
+		if (atlasResetPending || noRoom) return null;
+		ensureAtlasAllocated();
+		if (recycling && useRound - lastFullRound <= 120) return recycle(key);
+		recycling = false;
 		int spriteMax = Math.max(1, Math.max(sprite.contents().width(), sprite.contents().height()));
 		// 由目标像素尺寸换算倍率：小贴图放大、大贴图不放大到离谱。
 		float desiredScale = Math.max(1.0F, Math.min(64.0F, (float) SLOT_TARGET_PX / spriteMax));
@@ -338,6 +402,11 @@ public final class FinishTextureCache {
 			}
 		}
 		if (!slots.isEmpty()) {
+			if (atlasResets > 0 && useRound - lastFullRound <= 120) {
+				recycling = true;
+				return recycle(key);
+			}
+			lastFullRound = useRound;
 			atlasResetPending = true;
 		}
 		if (bakeFailures++ < 3) {
@@ -383,6 +452,7 @@ public final class FinishTextureCache {
 			(float) cursorX / atlasWidth, (float) cursorY / atlasHeight,
 			(float) (cursorX + width) / atlasWidth, (float) (cursorY + height) / atlasHeight);
 		AtlasSlot slot = new AtlasSlot(cursorX, cursorY, width, height, sample);
+		slot.lastUsed = useRound;
 		cursorX += width;
 		rowHeight = Math.max(rowHeight, height);
 		slots.put(key, slot);
@@ -398,6 +468,8 @@ public final class FinishTextureCache {
 		minecraft.getTextureManager().release(ATLAS_ID);
 		atlasTexture = new FinishAtlasTexture(requested, requested);
 		minecraft.getTextureManager().register(ATLAS_ID, atlasTexture);
+		recycling = noRoom = false;
+		atlasResets = 0;
 		atlasWidth = requested;
 		atlasHeight = requested;
 		cursorX = 0;
@@ -410,6 +482,13 @@ public final class FinishTextureCache {
 	}
 
 	public void clear() {
+		FinishRenderHelper.resetFailures();
+		bakeErrors.clear();
+		atlasResets = lastFullRound = useRound = recycled = 0;
+		touched = recycling = noRoom = false;
+		bakePipeline = null;
+		pipelineFailed = false;
+		bakeFailures = 0;
 		Minecraft.getInstance().getTextureManager().release(ATLAS_ID);
 		slots.clear();
 		FinishRenderHelper.clearRemappedQuads();
@@ -435,10 +514,6 @@ public final class FinishTextureCache {
 		}
 		AbstractTexture texture = minecraft.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS);
 		return texture instanceof TextureAtlas atlas ? atlas.getSprite(spriteId) : null;
-	}
-
-	private void renderSlot(AtlasSlot slot, TextureAtlasSprite sprite, ContentKey key) {
-		renderSlot(slot, sprite, key, null);
 	}
 
 	private void renderSlot(AtlasSlot slot, TextureAtlasSprite sprite, ContentKey key,
@@ -526,6 +601,18 @@ public final class FinishTextureCache {
 			int quadWidth, int quadHeight, GpuTextureView sourceView, GpuSampler sourceSampler,
 			float uScale, float vScale, float uOffset, float vOffset, float finishId,
 			FinishFace face, FinishView view) {
+		// 在创建渲染通道及写入 UBO 前获取管线。仅编译/加载失败停用整条管线，
+		// 单一贴图或绘制错误仍走各槽位原有的回退逻辑。
+		CompiledRenderPipeline compiled;
+		try {
+			if (bakePipeline == null) bakePipeline = selectBakePipeline();
+			compiled = RenderSystem.getCompiledPipeline(bakePipeline);
+		} catch (RuntimeException | Error failure) {
+			pipelineFailed = true;
+			pendingBakes.clear();
+			OrQol.LOGGER.warn("[ORQoL] 漆面管线加载失败，暂停烘焙直到资源重载：{}", failure.toString());
+			throw failure;
+		}
 		Minecraft minecraft = Minecraft.getInstance();
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 		Camera camera = minecraft.gameRenderer.mainCamera();
@@ -568,7 +655,7 @@ public final class FinishTextureCache {
 			patchU0, patchV0, patchUSpan, patchVSpan, view));
 		try (RenderPass pass = encoder.createRenderPass(() -> "OR+ finish render", target,
 			Optional.empty())) {
-			pass.setPipeline(RenderSystem.getCompiledPipeline(BAKE_PIPELINE));
+			pass.setPipeline(compiled);
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("Sampler0", sourceView, sourceSampler);
 			pass.setUniform("OeFinishBakeInfo", bakeInfo);
@@ -644,7 +731,7 @@ public final class FinishTextureCache {
 		private Map<FinishViewKey, Integer> extraViews;
 		/** 只有烘焙成功过的槽位才可以交给渲染使用，否则会采到透明（纯黑）。 */
 		private boolean hasContent;
-		private int attempts;
+		private int lastUsed;
 
 		private AtlasSlot(int x, int y, int width, int height, AtlasSample sample) {
 			this.x = x;

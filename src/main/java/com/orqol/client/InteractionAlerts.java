@@ -21,9 +21,6 @@ public final class InteractionAlerts {
 	private static final Pattern ACCEPT = Pattern.compile("(?i)(?:\\[|【)\\s*(accept|接受|同意)\\s*(?:]|】)");
 	private static final Pattern BARE_ACCEPT = Pattern.compile("(?i)(\\baccept\\b|接受|同意)\\s*$");
 	private static final Pattern ACTION = Pattern.compile("(?i)^/?(friends?|trade|party|realm)\\s+accept(?:\\s|$)");
-	private static final Pattern CHAT_PREFIX = Pattern.compile("^(?:\\s|\\[[^\\]]{1,32}\\]|§.|[\\ue000-\\uf8ff\\ua000-\\uafff])+");
-	private static final Pattern DIRECT = Pattern.compile("(?i)^[~.]?([a-z0-9_]{1,16})\\s*(?:->|→|=>|»)\\s*([a-z0-9_]{1,16}|你)\\s*[:：]");
-	private static final Pattern WHISPER = Pattern.compile("(?i)^(?:[~.]?[a-z0-9_]{1,16}\\s*(?:whisper(?:s|ed) to you\\b|whispers:|悄悄对你说|私聊你)|(?:msg|private message) from\\s+[~.]?[a-z0-9_]{1,16}\\b)");
 	private static final Router ROUTER = new Router();
 
 	/** 提醒类别（决定标题与音高）。 */
@@ -96,18 +93,12 @@ public final class InteractionAlerts {
 			if (alerts && (mention || raw.contains("->") || raw.contains("→") || raw.contains("=>") || raw.contains("»")
 					|| containsIgnoreCase(raw, "whisper") || containsIgnoreCase(raw, "msg from")
 					|| containsIgnoreCase(raw, "private message from") || raw.contains("悄悄对你说") || raw.contains("私聊你"))) {
-				String line = CHAT_PREFIX.matcher(raw).replaceFirst("");
+				String line = ChatOrigin.stripChatPrefix(raw);
 				if (isOwnMessage(line, self) || line.regionMatches(true, 0, "You whisper to ", 0, "You whisper to ".length())
 						|| (!self.isEmpty() && line.regionMatches(true, 0, "<" + self + ">", 0, self.length() + 2))) return null;
-				var direct = DIRECT.matcher(line);
-				if (direct.find()) {
-					String to = direct.group(2);
-					if (direct.group(1).equalsIgnoreCase("You") || (!to.equalsIgnoreCase("You")
-							&& !to.equalsIgnoreCase(self) && !to.equals("你"))) return null;
-					whisper = true;
-				} else {
-					whisper = WHISPER.matcher(line).find();
-				}
+				var dm = ChatOrigin.directMessage(line, self);
+				if (dm != null && !dm.incoming()) return null;
+				whisper = dm != null;
 			}
 			boolean candidate = source == GuiMessageSource.SYSTEM_SERVER && !whisper
 				&& (containsIgnoreCase(raw, "accept") || raw.contains("接受") || raw.contains("同意")

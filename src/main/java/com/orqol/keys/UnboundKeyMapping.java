@@ -3,7 +3,7 @@ package com.orqol.keys;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 
-/** OR+ toggles that previously saved a literal negative keyboard code in options.txt. */
+/** Default to vanilla's unbound key and accept legacy negative codes from options.txt. */
 final class UnboundKeyMapping extends KeyMapping {
 	UnboundKeyMapping(String name) {
 		super(name, InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), KeyCategories.main());

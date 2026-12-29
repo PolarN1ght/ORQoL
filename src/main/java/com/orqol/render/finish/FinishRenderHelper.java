@@ -35,7 +35,7 @@ import java.util.Map;
 /**
  * 光影（Iris）下的漆面兼容：把带漆面的面重新烘焙到运行时图集，再用图集 UV 提交。
  *
- * <p>识别规则：tint 为 {@code R=255, B=255, G<255} 的面是漆面（{@code G/2+1} 是编号，最低位是
+ * <p>识别规则：tint 为 {@code R=255, B=255, G<254} 的面是漆面（{@code G/2+1} 是编号，最低位是
  * 自发光）。Iris 会替换掉资源包的核心着色器，控制色因此被当普通颜色相乘，整件洋红；这里在
  * 提交阶段把漆面面换成图集里的烘焙结果，其余面照常提交（清掉对应 tint 位，避免二次着色）。
  *
@@ -58,6 +58,10 @@ public final class FinishRenderHelper {
 	private static final Map<BakedQuad, RemappedQuad> REMAPPED = new IdentityHashMap<>();
 	private record RemappedQuad(FinishTextureCache.AtlasSample sample, FinishFace face, BakedQuad quad) {}
 
+	static void resetFailures() {
+		failures = 0;
+	}
+
 	static void clearRemappedQuads() {
 		REMAPPED.clear();
 	}
@@ -68,7 +72,7 @@ public final class FinishRenderHelper {
 	/** @return true 表示已完全接管这次提交，调用方应取消原渲染。 */
 	public static boolean submitWithCompatibility(ItemStackRenderState state, PoseStack poseStack,
 			SubmitNodeCollector collector, int packedLight, int packedOverlay, int outlineColor) {
-		if (failures >= MAX_FAILURES || !shouldHandleBase()) {
+		if (failures >= MAX_FAILURES || !shouldHandleBase() || FinishTextureCache.INSTANCE.pipelineFailed()) {
 			return false;
 		}
 		FinishMarker[][] markersByLayer;
@@ -105,7 +109,7 @@ public final class FinishRenderHelper {
 		if (failures <= 3) {
 			com.orqol.OrQol.LOGGER.warn("[ORQoL] 漆面兼容回退：{}", t.toString());
 		} else if (failures == MAX_FAILURES) {
-			com.orqol.OrQol.LOGGER.warn("[ORQoL] 漆面兼容已停用（失败过多），本次会话不再尝试");
+			com.orqol.OrQol.LOGGER.warn("[ORQoL] 漆面兼容已停用（失败过多），等待资源重载");
 		}
 	}
 
@@ -270,16 +274,14 @@ public final class FinishRenderHelper {
 		poseStack.popPose();
 	}
 
-	/** 只扫描不分配：命中「红=255、蓝=255、绿<255」的漆面标记才返回 true。 */
+	/** 和实际提取共用颜色判定，预扫描不分配数组。 */
 	private static boolean hasFinishMarker(LayerRenderState layer) {
 		it.unimi.dsi.fastutil.ints.IntList tints = layer.tintLayers;
 		if (tints == null || tints.isEmpty()) {
 			return false;
 		}
 		for (int i = 0, n = tints.size(); i < n; i++) {
-			int color = tints.getInt(i);
-			int green = color >> 8 & 0xFF;
-			if ((color >> 16 & 0xFF) == 255 && (color & 0xFF) == 255 && green < 255) {
+			if (FinishMarker.isFinishTint(tints.getInt(i))) {
 				return true;
 			}
 		}
@@ -293,10 +295,8 @@ public final class FinishRenderHelper {
 		FinishMarker[] markers = null;
 		for (int i = 0; i < tintLayers.length; i++) {
 			int color = tintLayers[i];
-			int red = color >> 16 & 0xFF;
-			int green = color >> 8 & 0xFF;
-			int blue = color & 0xFF;
-			if (red == 255 && blue == 255 && green < 255) {
+			if (FinishMarker.isFinishTint(color)) {
+				int green = color >>> 8 & 0xFF;
 				if (markers == null) {
 					markers = new FinishMarker[tintLayers.length];
 				}

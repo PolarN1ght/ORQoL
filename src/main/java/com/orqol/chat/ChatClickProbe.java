@@ -1,159 +1,137 @@
 package com.orqol.chat;
 
+import com.orqol.client.ChatOrigin;
+import com.orqol.mixin.ChatComponentAccessor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.ActiveTextCollector;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import org.joml.Matrix3x2f;
+import org.joml.Vector2f;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/**
- * 右键聊天栏找人名：借助 ChatComponent#captureClickableText 拿到聊天文字，
- * 取出说话者名字，用于“固定私聊”。
- *
- * <p>captureClickableText 的鼠标参数必须是屏幕坐标（它按鼠标位置决定滚动量），
- * 返回的文字盒子是聊天区坐标系，这里用“最下面一行贴着聊天底边”推算整体偏移。
- */
+/** 右键时采集可见行，悬停时直接复用原版命中的那一行。 */
 public final class ChatClickProbe implements ActiveTextCollector {
-	private static final Pattern NAME = Pattern.compile("([A-Za-z0-9_]{3,16})\\s*(?::|→|->)");
-	private static final Parameters DEFAULT = new Parameters(new org.joml.Matrix3x2f());
-	private static long lastProbeLog;
+	private final Font font;
+	private final List<GuiMessage.Line> lines;
+	private final String self;
+	private final Vector2f cursor;
+	private Parameters parameters = new Parameters(new Matrix3x2f());
+	private String result;
 
-	private final List<Hit> hits = new ArrayList<>();
-
-	public record Hit(int x, int y, int w, int h, FormattedCharSequence seq) {
+	private ChatClickProbe(Font font, List<GuiMessage.Line> lines, String self, double x, double y) {
+		this.font = font;
+		this.lines = lines;
+		this.self = self;
+		this.cursor = new Vector2f((float) x, (float) y);
 	}
 
-	public List<Hit> hits() {
-		return hits;
+	public static String nameAt(Minecraft mc, ChatComponent.DisplayMode mode, double x, double y) {
+		if (mc == null || mc.player == null || mc.gui == null || mc.font == null
+				|| mode != ChatComponent.DisplayMode.FOREGROUND) return null;
+		var hud = mc.gui.hud;
+		var chat = hud.getChat();
+		var lines = ((ChatComponentAccessor) chat).orqol$trimmedMessages();
+		var probe = new ChatClickProbe(mc.font, lines, mc.player.getGameProfile().name(), x, y);
+		chat.captureClickableText(probe, mc.getWindow().getGuiScaledHeight(), hud.getGuiTicks(), mode);
+		return probe.result;
 	}
+
+	@Override public Parameters defaultParameters() { return parameters; }
+	@Override public void defaultParameters(Parameters parameters) { this.parameters = parameters; }
 
 	@Override
-	public Parameters defaultParameters() {
-		return DEFAULT;
+	public void accept(TextAlignment alignment, int x, int y, Parameters params, FormattedCharSequence seq) {
+		if (result != null || params.opacity() <= 0) return;
+		if (params.scissor() != null && !params.scissor().containsPoint((int) cursor.x, (int) cursor.y)) return;
+		var local = params.pose().invert(new Matrix3x2f()).transformPosition(new Vector2f(cursor));
+		if (local.y < y || local.y >= y + font.lineHeight) return;
+		float column = local.x - alignment.calculateLeft(x, font, seq);
+		result = nameOnRow(lines, seq, self, font.getSplitter(), column);
 	}
 
-	@Override
-	public void defaultParameters(Parameters parameters) {
+	public static boolean isPlayerName(Minecraft mc, FormattedCharSequence seq, float column) {
+		var lines = ((ChatComponentAccessor) mc.gui.hud.getChat()).orqol$trimmedMessages();
+		return nameOnRow(lines, seq, mc.player.getGameProfile().name(), mc.font.getSplitter(), column) != null;
 	}
 
-	@Override
-	public void accept(TextAlignment alignment, int x, int y, Parameters parameters, FormattedCharSequence seq) {
-		Minecraft client = Minecraft.getInstance();
-		int width = client == null || client.font == null ? 0 : client.font.width(seq);
-		hits.add(new Hit(x, y, width, 9, seq));
+	static String nameOnRow(List<GuiMessage.Line> lines, FormattedCharSequence seq, String self,
+			StringSplitter widths, float column) {
+		for (int i = 0; i < lines.size(); i++) {
+			if (lines.get(i).content() == seq) {
+				return nameOnLine(lines, i, self, widths, column);
+			}
+		}
+		return null;
+	}
+
+	/** 同一条消息折行后倒序存放。按原消息核对前缀，正文续行里的 “Bob: ...” 不能改投。 */
+	static String nameOnLine(List<GuiMessage.Line> lines, int index, String self, StringSplitter widths, float column) {
+		var parent = lines.get(index).parent();
+		String raw = ChatFormatting.stripFormatting(parent.content().getString());
+		var target = ChatOrigin.clickName(raw, self);
+		if (target == null) return null;
+
+		int first = index;
+		while (first + 1 < lines.size() && lines.get(first + 1).parent() == parent) first++;
+		int offset = 0;
+		int end = target.start() + target.name().length();
+		for (int i = first; i >= index; i--) {
+			var seq = lines.get(i).content();
+			String text = plain(seq);
+			// 折行会丢弃分隔空格，并可能在下一行增加缩进。
+			int indent = skipSpaces(text, 0);
+			offset = skipSpaces(raw, offset);
+			if (offset >= end) return null;
+			int count = Math.min(text.length() - indent, end - offset);
+			if (!raw.regionMatches(offset, text, indent, count)) return null;
+			if (i == index) {
+				int start = Math.max(0, target.start() - offset);
+				if (start >= count) return null;
+				float left = widthBefore(widths, seq, indent + start);
+				float right = widthBefore(widths, seq, indent + count);
+				return column >= left && column < right ? target.name() : null;
+			}
+			offset += count;
+		}
+		return null;
+	}
+
+	private static int skipSpaces(String s, int offset) {
+		while (offset < s.length() && Character.isWhitespace(s.charAt(offset))) offset++;
+		return offset;
+	}
+
+	private static float widthBefore(StringSplitter widths, FormattedCharSequence seq, int end) {
+		if (end == 0) return 0;
+		// 各组件的字符索引会重新计数，保留原样式并按整行的 UTF-16 位置截取。
+		FormattedCharSequence prefix = sink -> {
+			int[] length = {0};
+			return seq.accept((index, style, cp) -> {
+				length[0] += Character.charCount(cp);
+				return length[0] <= end && sink.accept(index, style, cp);
+			});
+		};
+		return widths.stringWidth(prefix);
+	}
+
+	private static String plain(FormattedCharSequence seq) {
+		var text = new StringBuilder();
+		seq.accept((index, style, cp) -> {
+			text.appendCodePoint(cp);
+			return true;
+		});
+		return text.toString();
 	}
 
 	@Override
 	public void acceptScrolling(Component text, int x, int y, int width, int height, int scrollOffset,
-			Parameters parameters) {
-	}
-
-	private static int offsetY(ChatClickProbe probe, Minecraft client) {
-		int maxY = Integer.MIN_VALUE;
-		for (Hit hit : probe.hits()) {
-			maxY = Math.max(maxY, hit.y() + hit.h());
-		}
-		if (maxY == Integer.MIN_VALUE) {
-			return 0;
-		}
-		return (client.getWindow().getGuiScaledHeight() - 40) - maxY;
-	}
-
-	/** 鼠标位置的说话者名字；找不到返回 null。 */
-	public static String nameAt(ChatComponent chat, double mouseX, double mouseY) {
-		if (chat == null) {
-			return null;
-		}
-		try {
-			Minecraft client = Minecraft.getInstance();
-			if (client == null || client.font == null) {
-				return null;
-			}
-			ChatClickProbe probe = new ChatClickProbe();
-			chat.captureClickableText(probe, (int) mouseX, (int) mouseY, ChatComponent.DisplayMode.FOREGROUND);
-			int off = offsetY(probe, client);
-			for (Hit hit : probe.hits()) {
-				int screenY = hit.y() + off;
-				if (mouseX < hit.x() || mouseX >= hit.x() + hit.w()
-						|| mouseY < screenY || mouseY >= screenY + hit.h()) {
-					continue;
-				}
-				String name = extractName(plain(hit.seq()));
-				if (name != null) {
-					return name;
-				}
-			}
-		} catch (Throwable ignored) {
-		}
-		return null;
-	}
-
-	/** 当前聊天里能识别出的说话者（从下往上，最多 8 个）。 */
-	public static List<String> visibleNames(ChatComponent chat) {
-		List<String> out = new ArrayList<>();
-		if (chat == null) {
-			return out;
-		}
-		try {
-			Minecraft client = Minecraft.getInstance();
-			if (client == null) {
-				return out;
-			}
-			ChatClickProbe probe = new ChatClickProbe();
-			chat.captureClickableText(probe, 100, client.getWindow().getGuiScaledHeight() - 60,
-				ChatComponent.DisplayMode.FOREGROUND);
-			List<Hit> hits = probe.hits();
-			java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<>();
-			for (int i = hits.size() - 1; i >= 0 && seen.size() < 20; i--) {
-				String text = plain(hits.get(i).seq());
-				String name = extractName(text);
-				if (name == null) {
-					String trimmed = text == null ? "" : text.trim();
-					// 名字常常单独成一段，后面一段以冒号/箭头开头
-					if (trimmed.matches("[A-Za-z0-9_]{3,16}") && i + 1 < hits.size()) {
-						String next = plain(hits.get(i + 1).seq()).trim();
-						if (next.startsWith(":") || next.startsWith("：")
-								|| next.startsWith("→") || next.startsWith("->")) {
-							name = trimmed;
-						}
-					}
-				}
-				if (name != null) {
-					seen.add(name);
-				}
-			}
-			out.addAll(seen);
-		} catch (Throwable ignored) {
-		}
-		return out;
-	}
-
-
-	private static String plain(FormattedCharSequence seq) {
-		StringBuilder sb = new StringBuilder();
-		seq.accept((index, style, cp) -> {
-			sb.appendCodePoint(cp);
-			return true;
-		});
-		return sb.toString();
-	}
-
-	private static String extractName(String text) {
-		if (text == null || text.isBlank()) {
-			return null;
-		}
-		Matcher m = NAME.matcher(text);
-		if (m.find()) {
-			return m.group(1);
-		}
-		return null;
-	}
+			Parameters parameters) {}
 }

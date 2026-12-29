@@ -2,6 +2,7 @@ package com.orqol.net;
 
 import com.orqol.OrQol;
 import com.orqol.api.OrqolEntity;
+import com.orqol.blocks.OrqolGate;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -153,8 +154,9 @@ public final class OrqolNetworking {
 			return;
 		}
 		if (message instanceof OrqolPayload.Location location) {
-			com.orqol.net.OrState.setLocation(location.location());
-			OrQol.LOGGER.info("[ORQoL] 位置更新：{}", location.location() == null ? "<无>" : location.location());
+			String place = OrqolGate.isOriginRealms() ? location.location() : null;
+			OrState.setLocation(place);
+			OrQol.LOGGER.info("[ORQoL] 位置更新：{}", place == null ? "<无>" : place);
 			return;
 		}
 		if (message instanceof OrqolPayload.NameTagLine line) {

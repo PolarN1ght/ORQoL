@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
@@ -40,8 +41,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ClientPacketListenerMixin {
 	@Inject(method = "handleContainerClose", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/player/LocalPlayer;clientSideCloseContainer()V"), cancellable = true)
-	private void orqol$keepNavigatorInventory(CallbackInfo ci) {
-		if (com.orqol.gui.NavigatorReturn.waitingInInventory()) ci.cancel();
+	private void orqol$keepNavigatorInventory(ClientboundContainerClosePacket packet, CallbackInfo ci) {
+		if (com.orqol.gui.NavigatorReturn.keepInventoryOnServerClose(packet.getContainerId())) ci.cancel();
 	}
 
 	// 换维度或重生时会主动关闭旧玩家的容器，不能带回旧背包。

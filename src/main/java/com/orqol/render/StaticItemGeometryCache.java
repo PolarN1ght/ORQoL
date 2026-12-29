@@ -51,6 +51,15 @@ public final class StaticItemGeometryCache {
 	};
 	private static boolean loggedFirstHit;
 	private static int loggedFailures;
+	private static boolean broken;
+	private static final com.orqol.util.RetryGuard<Key> errors = new com.orqol.util.RetryGuard<>(256);
+
+	public static void reset() {
+		CACHE.clear();
+		errors.clear();
+		broken = false;
+		loggedFailures = 0;
+	}
 
 	private StaticItemGeometryCache() {
 	}
@@ -66,7 +75,7 @@ public final class StaticItemGeometryCache {
 		session.hit = false;
 
 		OrqolConfig config = OrqolConfig.get();
-		if (!config.mainCityLosslessOptimization || !config.losslessGeometryCache) {
+		if (broken || !config.mainCityLosslessOptimization || !config.losslessGeometryCache) {
 			return;
 		}
 		// 带描边的走 prepareOutlineSubmit（不是 prepareMainSubmit），SPECIAL foil 走
@@ -77,6 +86,7 @@ public final class StaticItemGeometryCache {
 		}
 		try {
 			Key key = Key.of(submit);
+			if (!errors.empty() && errors.blocked(key)) return;
 			Entry entry = CACHE.get(key);
 			session.active = true;
 			session.key = key;
@@ -92,6 +102,7 @@ public final class StaticItemGeometryCache {
 		} catch (Throwable throwable) {
 			session.active = false;
 			statFailures++;
+			broken = true;
 			failOnce("begin", throwable);
 		}
 	}
@@ -112,6 +123,7 @@ public final class StaticItemGeometryCache {
 				}
 			} else {
 				statFailures++;
+				reject(session);
 				failOnce("hit-shape", null);
 			}
 			return;
@@ -119,33 +131,59 @@ public final class StaticItemGeometryCache {
 		if (session.failed || session.built == null || session.key == null
 			|| session.built.size() != session.key.quads.size()) {
 			statFailures++;
+			reject(session);
 			return;
 		}
+		errors.success(session.key);
 		QuadData[] data = session.built.toArray(new QuadData[0]);
 		CACHE.put(session.key, new Entry(data));
 		statMissFrames++;
 	}
 
+	private static void reject(Session session) {
+		if (session.key != null) {
+			CACHE.remove(session.key);
+			errors.fail(session.key);
+		}
+	}
+
+	// Preserve the index of a culled face. It may become visible in another
+	// pass, in which case we record it then instead of replaying a missing quad.
+	static void skip(BakedQuad quad) {
+		Session session = SESSION.get();
+		if (!session.active || session.failed) return;
+		if (!session.hit) session.built.add(new QuadData(quad, null, null));
+		session.index++;
+	}
+
 	public static void putBakedQuad(VertexConsumer consumer, PoseStack.Pose pose, BakedQuad quad,
 			QuadInstance instance) {
 		Session session = SESSION.get();
-		if (!session.active) {
+		if (!session.active || session.failed) {
 			consumer.putBakedQuad(pose, quad, instance);
 			return;
 		}
 		if (session.hit) {
 			if (!session.failed && session.index < session.entry.quads.length
 				&& session.entry.quads[session.index].equals(quad)) {
-				session.entry.data[session.index].emit(consumer);
+				QuadData data = session.entry.data[session.index];
+				if (data.floats == null) {
+					RecordingVertexConsumer recorder = new RecordingVertexConsumer(consumer);
+					recorder.putBakedQuad(pose, quad, instance);
+					if (recorder.complete()) session.entry.data[session.index] = recorder.toQuadData(quad);
+					else session.failed = true;
+				} else {
+					data.emit(consumer);
+				}
 				session.index++;
 				return;
 			}
 			// 命中数据形态不对（理论上不该发生：key 里锁了完整 BakedQuad 列表）；
 			// 本提交剩余的 quad 全部退回原版。
 			session.failed = true;
-			session.hit = false;
-			statFailures++;
 			failOnce("hit-mismatch", null);
+			consumer.putBakedQuad(pose, quad, instance);
+			return;
 		}
 
 		// 未命中：走 VertexConsumer 的默认 putBakedQuad（与我们命中时保存的是同一个

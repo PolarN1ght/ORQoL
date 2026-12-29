@@ -30,6 +30,16 @@ public final class ExternalShaderPipeline {
 	private static Method isShaderPackInUse;
 	private static Method isRenderingShadowPass;
 
+	private static final com.orqol.util.RetryGuard<Method> errors = new com.orqol.util.RetryGuard<>(2);
+
+	public static synchronized void reset() {
+		isShaderPackInUse = isRenderingShadowPass = null;
+		apiInstance = null;
+		irisPresent = false;
+		errors.clear();
+		resolved = false;
+	}
+
 	private ExternalShaderPipeline() {
 	}
 
@@ -58,32 +68,33 @@ public final class ExternalShaderPipeline {
 	}
 
 	public static boolean isActive() {
+		return activeOr(true);
+	}
+
+	// The statue correction and finish fallback deliberately use different defaults.
+	public static boolean activeOr(boolean fallback) {
 		resolve();
-		if (!irisPresent) {
-			return false;
-		}
-		if (isShaderPackInUse == null || apiInstance == null) {
-			// 调不到 API 时按「光影开着」处理：宁可走兼容路径，也不要露出洋红。
-			return true;
-		}
-		try {
-			Object result = isShaderPackInUse.invoke(apiInstance, EMPTY_ARGS);
-			return !(result instanceof Boolean flag) || flag;
-		} catch (Throwable t) {
-			return true;
-		}
+		return irisPresent && query(isShaderPackInUse, fallback);
 	}
 
 	public static boolean isShadowPass() {
 		resolve();
-		if (!irisPresent || isRenderingShadowPass == null || apiInstance == null) {
-			return false;
-		}
+		// Shadow and main passes can alternate within a single frame.
+		return irisPresent && query(isRenderingShadowPass, false);
+	}
+
+	private static boolean query(Method method, boolean fallback) {
+		if (method == null || apiInstance == null || (!errors.empty() && errors.blocked(method))) return fallback;
 		try {
-			Object result = isRenderingShadowPass.invoke(apiInstance, EMPTY_ARGS);
-			return result instanceof Boolean flag && flag;
-		} catch (Throwable t) {
-			return false;
+			Object value = method.invoke(apiInstance, EMPTY_ARGS);
+			if (value instanceof Boolean flag) {
+				errors.success(method);
+				return flag;
+			}
+		} catch (Throwable ignored) {
+			// Optional integration. Never let a broken API interfere with the other query.
 		}
+		errors.fail(method);
+		return fallback;
 	}
 }

@@ -1,0 +1,1158 @@
+# Species, current-pack model below custom/, translation (px), rotation XYZ (degrees), scale XYZ, optional pivot (px).
+aerwhale	generated/aerwhale/head	0 0 0
+aerwhale	generated/aerwhale/body	0 0 0 0 0 0 1.5 1.5 1.5
+aerwhale	generated/aerwhale/tail	0 0 35 7 0 0 1.5 1.5 1.5
+aerwhale	generated/aerwhale/tail_fin	0 -4 69 10 0 0
+aerwhale	generated/aerwhale/horn	0 5 -15 -33 0 0
+aerwhale	generated/aerwhale/eyes	0 1 -15 0 0 0 0.38 0.38 0.38
+aerwhale	generated/aerwhale/front_left_fin	-8 -2 -3 0 10 -8 0.9 0.9 0.9
+aerwhale	generated/aerwhale/middle_left_fin	-8 -2 12 0 10 -8 0.67 0.67 0.67
+aerwhale	generated/aerwhale/back_left_fin	-7 -2 24 0 10 -8 0.5 0.5 0.5
+aerwhale	generated/aerwhale/front_right_fin	8 -2 -3 0 -10 8 0.9 0.9 0.9
+aerwhale	generated/aerwhale/middle_right_fin	8 -2 12 0 -10 8 0.67 0.67 0.67
+aerwhale	generated/aerwhale/back_right_fin	7 -2 24 0 -10 8 0.5 0.5 0.5
+butterfly	entities/bugs/butterfly_1	0 0 0 -30 15 0
+christmas_armadillo	generated/christmas_armadillo/body	0 0 0
+christmas_armadillo	generated/christmas_armadillo/head	0 0 -10 12 0 0
+christmas_armadillo	generated/christmas_armadillo/tail	0 1 2 -27 0 0
+christmas_armadillo	generated/christmas_armadillo/left_ear	-1.5 3 -10 12 0 0
+christmas_armadillo	generated/christmas_armadillo/right_ear	1.5 3 -10 12 0 0
+christmas_armadillo	generated/christmas_armadillo/right_front_leg	2.5 -0.2 -8 6 0 0
+christmas_armadillo	generated/christmas_armadillo/right_hind_leg	2.5 -0.2 0 6 0 0
+christmas_armadillo	generated/christmas_armadillo/left_front_leg	-2.5 -0.2 -8 -6 0 0
+christmas_armadillo	generated/christmas_armadillo/left_hind_leg	-2.5 -0.2 0 -6 0 0
+christmas_armadillo_baby	generated/christmas_armadillo_baby/body	0 0 0
+christmas_armadillo_baby	generated/christmas_armadillo_baby/head	0 0 -3.2 6 7.975 -4
+christmas_armadillo_baby	generated/christmas_armadillo_baby/tail	0 -1.5 4.4 -32 -8 0 1 1 1 0 -1.5 1
+christmas_armadillo_baby	generated/christmas_armadillo_baby/left_front_leg	1.5 -2 -2 8 0 2
+christmas_armadillo_baby	generated/christmas_armadillo_baby/left_hind_leg	1.5 -2 2 -8 0 2
+christmas_armadillo_baby	generated/christmas_armadillo_baby/right_front_leg	-1.5 -2 -2 -8 0 -2
+christmas_armadillo_baby	generated/christmas_armadillo_baby/right_hind_leg	-1.5 -2 2 8 0 -2
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_body	0 0 0
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_head	0 0.25 -2 7 6.525 0
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_left_leg	-2 0 -2 0 -45 27
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_left_leg	-2 0 -0.6 0 -15 23
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_left_leg	-2 0 0.8 0 15 23
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_left_leg	-2 0 2.2 0 45 27
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_right_leg	2 0 -2 0 45 -27
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_right_leg	2 0 -0.6 0 15 -23
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_right_leg	2 0 0.8 0 -15 -23
+christmas_cave_spider	entities/christmas/cave_spider/cave_spider_right_leg	2 0 2.2 0 -45 -27
+christmas_chicken	entities/christmas/chicken/chicken_body	0 7.5 0 -90 0 0
+christmas_chicken	entities/christmas/chicken/chicken_head	0 8 -3 4 8.7 2
+christmas_chicken	entities/christmas/chicken/chicken_left_wing	2.9 10 0 -6 0 16
+christmas_chicken	entities/christmas/chicken/chicken_leg	-1.05 5 1 -5 0 0
+christmas_chicken	entities/christmas/chicken/chicken_right_wing	-2.9 10 0 -6 0 -16
+christmas_chicken	entities/christmas/chicken/chicken_leg	2.05 5 1 5 0 0
+christmas_chicken_baby	generated/christmas_chicken_baby/body	0 0 0
+christmas_chicken_baby	generated/christmas_chicken_baby/left_wing	1.87 0.3 1.4 4 0 -33
+christmas_chicken_baby	generated/christmas_chicken_baby/left_leg	0.97 -1.59 1.55 -12 0 0
+christmas_chicken_baby	generated/christmas_chicken_baby/right_wing	-1.87 0.3 1.4 4 0 33
+christmas_chicken_baby	generated/christmas_chicken_baby/right_leg	-0.97 -1.59 1.55 12 0 0
+christmas_cow	entities/christmas/cow/cow_body	0 16 1 -90 0 0
+christmas_cow	entities/christmas/cow/cow_head	0 20 -7 5 14.5 -3
+christmas_cow	entities/christmas/cow/cow_leg	-4 12 -5 10 0 -2
+christmas_cow	entities/christmas/cow/cow_leg	-4 12 7 -10 0 -2
+christmas_cow	entities/christmas/cow/cow_leg	4 12 -5 -10 0 2
+christmas_cow	entities/christmas/cow/cow_leg	4 12 7 10 0 2
+christmas_cow_baby	generated/christmas_cow_baby/body	0 0 0 0 0 0 1 1 1 3 4 5
+christmas_cow_baby	generated/christmas_cow_baby/head	0 1 -5.5 5 7.975 -4
+christmas_cow_baby	generated/christmas_cow_baby/left_front_leg	2.5 -2.65 -4.5 8 0 2
+christmas_cow_baby	generated/christmas_cow_baby/left_hind_leg	2.5 -2.65 4.5 -8 0 2
+christmas_cow_baby	generated/christmas_cow_baby/right_front_leg	-2.5 -2.65 -4.5 -8 0 -2
+christmas_cow_baby	generated/christmas_cow_baby/right_hind_leg	-2.5 -2.65 4.5 8 0 -2
+christmas_creeper	entities/christmas/creeper/creeper_body	0 0 0
+christmas_creeper	entities/christmas/creeper/creeper_head	0 0 0 8 14.5 4
+christmas_creeper	entities/christmas/creeper/creeper_leg	-1.98 -11.88 -2 10 0 -2
+christmas_creeper	entities/christmas/creeper/creeper_leg	-1.98 -11.88 2 -10 0 -2
+christmas_creeper	entities/christmas/creeper/creeper_leg	1.98 -11.88 -2 -10 0 2
+christmas_creeper	entities/christmas/creeper/creeper_leg	1.98 -11.88 2 10 0 2
+christmas_eel	entities/christmas/eel/eel_head	0 0 0 24 0 0
+christmas_eel	entities/christmas/eel/eel_jaw	0 0 0 -14 0 0
+christmas_eel	entities/christmas/eel/eel_body_0	0 -1.6841 5.5083 17 0 0
+christmas_eel	entities/christmas/eel/eel_body_1	0 -5.9831 16.1488 27 0 0
+christmas_eel	entities/christmas/eel/eel_body_2	0 -7.996 27.0095 -6 0 0
+christmas_eel	entities/christmas/eel/eel_body_3	0 -7.3939 32.7379 -32 0 0
+christmas_emperor_penguin	entities/christmas/emperor_penguin/emperor_penguin_body	0 0 0
+christmas_emperor_penguin	entities/christmas/emperor_penguin/emperor_penguin_head	0 12.3 0 2 14.5 -4
+christmas_emperor_penguin	entities/penguin/emperor/emperor_penguin_foot	-2.1 -1 -2.2 0 9 0
+christmas_emperor_penguin	entities/penguin/emperor/emperor_penguin_foot	2.1 -1 -2.2 0 -9 0
+christmas_emperor_penguin	entities/penguin/macaroni/macaroni_penguin_wing_left	-4.5 2 0 0 0 -20
+christmas_emperor_penguin	entities/penguin/macaroni/macaroni_penguin_wing_right	4.5 2 0 0 0 20
+christmas_emperor_penguin_baby	generated/festive_emperor_penguin_baby/body	0 0 0 0 0 0 0.4688 0.4688 0.4688 0 -3.3739 -0.9043
+christmas_emperor_penguin_baby	generated/festive_emperor_penguin_baby/left_foot	-1.28 -4.86 -1.42 4 9 0 0.5 0.5 0.5
+christmas_emperor_penguin_baby	generated/festive_emperor_penguin_baby/left_wing	-2.92 -0.8 -0.05 3 0 -26 0.5 0.5 0.5
+christmas_emperor_penguin_baby	generated/festive_emperor_penguin_baby/right_foot	1.28 -4.86 -1.42 4 -9 0 0.5 0.5 0.5
+christmas_emperor_penguin_baby	generated/festive_emperor_penguin_baby/right_wing	2.92 -0.8 -0.05 3 0 26 0.5 0.5 0.5
+christmas_enderman	entities/christmas/enderman/enderman_body	0 0 0
+christmas_enderman	entities/christmas/enderman/enderman_head	0 0 0 9 14.5 -3
+christmas_enderman	entities/christmas/enderman/enderman_left_leg	-1.05 -5.88 0 -4 0 -5
+christmas_enderman	entities/christmas/enderman/enderman_left_arm	-2.48 -1 0 7 0 -8
+christmas_enderman	entities/christmas/enderman/enderman_right_leg	1.05 -5.88 0 4 0 5
+christmas_enderman	entities/christmas/enderman/enderman_right_arm	2.48 -1 0 -7 0 8
+christmas_glare	entities/christmas/glare/glare_head	0 0 0
+christmas_glare	entities/christmas/glare/glare_pupils	0 0 -0.15
+christmas_glare	entities/christmas/glare/glare_tail	0 -6 1 -12 0 0
+christmas_glare	entities/christmas/glare/glare_tail_end	0 -11 3 -20 0 0
+christmas_grizzly_bear	entities/christmas/grizzly_bear/grizzly_bear_body	0 0 0 49 0 0
+christmas_grizzly_bear	entities/christmas/grizzly_bear/grizzly_bear_body_front	0 10 -7 54 0 0
+christmas_grizzly_bear	entities/christmas/grizzly_bear/grizzly_bear_head	0 17.4 -14 5 14.5 -3
+christmas_grizzly_bear	entities/christmas/grizzly_bear/grizzly_bear_leg_back	-6 -8.7 0 -4 0 0
+christmas_grizzly_bear	entities/christmas/grizzly_bear/grizzly_bear_leg_front	-7 5 -13 20 0 -10
+christmas_grizzly_bear	entities/christmas/grizzly_bear/grizzly_bear_leg_back	6 -8.7 0 4 0 0
+christmas_grizzly_bear	entities/christmas/grizzly_bear/grizzly_bear_leg_front	7 5 -13 44 0 10
+christmas_grizzly_bear_baby	generated/christmas_grizzly_bear_baby/body	0 0 0 0 0 0 0.4688 0.4688 0.4688 -0 -2.9564 0
+christmas_grizzly_bear_baby	generated/christmas_grizzly_bear_baby/head	0 1.6 -8.3 3 7.975 -4 0.4688 0.4688 0.4688 0 -2.8752 2.1333
+christmas_grizzly_bear_baby	generated/christmas_grizzly_bear_baby/left_front_leg	-2.94 -5.65 -4.35 -9 0 -3 0.5 0.5 0.5
+christmas_grizzly_bear_baby	generated/christmas_grizzly_bear_baby/left_back_leg	-2.94 -5.65 4.35 9 0 -3 0.5 0.5 0.5
+christmas_grizzly_bear_baby	generated/christmas_grizzly_bear_baby/right_front_leg	2.94 -5.65 -4.35 9 0 3 0.5 0.5 0.5
+christmas_grizzly_bear_baby	generated/christmas_grizzly_bear_baby/right_back_leg	2.94 -5.65 4.35 -9 0 3 0.5 0.5 0.5
+christmas_macaroni_penguin	entities/christmas/macaroni_penguin/macaroni_penguin_body	0 0 0
+christmas_macaroni_penguin	entities/christmas/macaroni_penguin/macaroni_penguin_head	0 12.3 0 2 14.5 -4
+christmas_macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_foot	-2.1 -1 -2.2 0 9 0
+christmas_macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_foot	2.1 -1 -2.2 0 -9 0
+christmas_macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_wing_left	-4.5 2 0 0 0 -20
+christmas_macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_wing_right	4.5 2 0 0 0 20
+christmas_macaroni_penguin_baby	generated/festive_macaroni_penguin_baby/body	0 0 0 0 0 0 0.4688 0.4688 0.4688 0 -3.3739 -0.9043
+christmas_macaroni_penguin_baby	generated/festive_macaroni_penguin_baby/left_foot	-1.28 -4.86 -1.42 4 9 0 0.5 0.5 0.5
+christmas_macaroni_penguin_baby	generated/festive_macaroni_penguin_baby/left_wing	-2.92 -0.8 -0.05 3 0 -26 0.5 0.5 0.5
+christmas_macaroni_penguin_baby	generated/festive_macaroni_penguin_baby/right_foot	1.28 -4.86 -1.42 4 -9 0 0.5 0.5 0.5
+christmas_macaroni_penguin_baby	generated/festive_macaroni_penguin_baby/right_wing	2.92 -0.8 -0.05 3 0 26 0.5 0.5 0.5
+christmas_pig	entities/christmas/pig/pig_body	0 12 1 -90 0 0
+christmas_pig	entities/christmas/pig/pig_head	0 12 -7 5 14.5 -3
+christmas_pig	entities/christmas/pig/pig_leg	-3 6 -4 10 0 -2
+christmas_pig	entities/christmas/pig/pig_leg	-3 6 6 -10 0 -2
+christmas_pig	entities/christmas/pig/pig_leg	3 6 -4 -10 0 2
+christmas_pig	entities/christmas/pig/pig_leg	3 6 6 10 0 2
+christmas_pig_baby	generated/christmas_pig_baby/body	0 0 0
+christmas_pig_baby	generated/christmas_pig_baby/head	0 -0.2 -4.1 4 7.975 -4
+christmas_pig_baby	generated/christmas_pig_baby/left_front_leg	2.45 -2.75 -3.4 8 0 2
+christmas_pig_baby	generated/christmas_pig_baby/left_hind_leg	2.45 -2.75 3.4 -8 0 2
+christmas_pig_baby	generated/christmas_pig_baby/right_front_leg	-2.45 -2.75 -3.4 -8 0 -2
+christmas_pig_baby	generated/christmas_pig_baby/right_hind_leg	-2.45 -2.75 3.4 8 0 -2
+christmas_pig_baby	generated/christmas_pig_baby/leftear	-3.2369 3.2012 -5.9213 4 7.975 -4
+christmas_pig_baby	generated/christmas_pig_baby/rightear	3.0463 2.7618 -6.8037 4 7.975 -4
+christmas_skeleton	entities/christmas/skeleton/skeleton_body	0 0 0 0 0 0 -1 -1 -1
+christmas_skeleton	entities/christmas/skeleton/skeleton_head	0 0 0 6 14.5 -3 1 -1 1
+christmas_skeleton	entities/christmas/skeleton/skeleton_left_leg	-2 -12 0.1 -23 0 -6 1 -1 1
+christmas_skeleton	entities/christmas/skeleton/skeleton_left_arm	-5 -2 0 26 0 -39 1 -1 1
+christmas_skeleton	entities/christmas/skeleton/skeleton_right_leg	2 -12 0.1 23 0 6 1 -1 1
+christmas_skeleton	entities/christmas/skeleton/skeleton_right_arm	5 -2 0 -26 0 39 1 -1 1
+christmas_spider	entities/christmas/spider/spider_body	0 0 0
+christmas_spider	entities/christmas/spider/spider_head	0 0.25 -2 7 6.525 0
+christmas_spider	entities/christmas/spider/spider_left_leg	-2 0 -2 0 -45 27
+christmas_spider	entities/christmas/spider/spider_left_leg	-2 0 -0.6 0 -15 23
+christmas_spider	entities/christmas/spider/spider_left_leg	-2 0 0.8 0 15 23
+christmas_spider	entities/christmas/spider/spider_left_leg	-2 0 2.2 0 45 27
+christmas_spider	entities/christmas/spider/spider_right_leg	2 0 -2 0 45 -27
+christmas_spider	entities/christmas/spider/spider_right_leg	2 0 -0.6 0 15 -23
+christmas_spider	entities/christmas/spider/spider_right_leg	2 0 0.8 0 -15 -23
+christmas_spider	entities/christmas/spider/spider_right_leg	2 0 2.2 0 -45 -27
+christmas_vanilla_allay	entities/christmas/vanilla_allay/allay_head	0 5.45 0 0 14.5 2
+christmas_vanilla_allay	entities/christmas/vanilla_allay/allay_body	0 0 0 -7 0 0
+christmas_vanilla_allay	entities/christmas/vanilla_allay/allay_arms	0 0.6 -5.5 0 0 0 0.89 1 1
+christmas_vanilla_allay	entities/christmas/vanilla_allay/allay_wing	-0.87 -2.3 1 0 25 -24 1 1 1 0 -3 1
+christmas_vanilla_allay	entities/christmas/vanilla_allay/allay_wing	0.87 -2.3 1 0 -25 24 -1 1 1 0 -3 1
+christmas_witch	entities/christmas/witch/witch_body	0 0 0
+christmas_witch	entities/christmas/witch/witch_head	0 0 0 3 14.5 2
+christmas_witch	entities/christmas/witch/witch_nose	-0.0099 2.9858 0.3647 3 14.5 2
+christmas_witch	entities/christmas/witch/witch_left_leg	-1.95 -12 0 -9 0 -2
+christmas_witch	entities/christmas/witch/witch_right_leg	1.95 -12 0 9 0 2
+christmas_zombie	entities/christmas/zombie/zombie_body	0 0 0
+christmas_zombie	entities/christmas/zombie/zombie_head	0 0 0 6 14.5 -3
+christmas_zombie	entities/christmas/zombie/zombie_left_leg	-1.96 -12 0 -23 0 -6
+christmas_zombie	entities/christmas/zombie/zombie_left_arm	-4.92 -2 0 48 0 -6
+christmas_zombie	entities/christmas/zombie/zombie_right_leg	1.96 -12 0 23 0 6
+christmas_zombie	entities/christmas/zombie/zombie_right_arm	4.92 -2 0 78 0 6
+christmas_zombie_baby	generated/christmas_zombie_baby/body	0 0 0
+christmas_zombie_baby	generated/christmas_zombie_baby/head	0 2.25 0 7 7.975 -4
+christmas_zombie_baby	generated/christmas_zombie_baby/left_leg	-1 -2.45 0 -27 0 -4
+christmas_zombie_baby	generated/christmas_zombie_baby/left_arm	-2.98 1.45 0 61 0 -10
+christmas_zombie_baby	generated/christmas_zombie_baby/right_leg	1 -2.45 0 27 0 4
+christmas_zombie_baby	generated/christmas_zombie_baby/right_arm	2.98 1.45 0 89 0 10
+cockatrice	generated/cockatrice/head	0 21 -10
+cockatrice	generated/cockatrice/neck	0 8 -6 -16 0 0
+cockatrice	generated/cockatrice/body	0 0 0
+cockatrice	generated/cockatrice/left_leg	-3 1 3
+cockatrice	generated/cockatrice/right_leg	3 1 3
+cockatrice	generated/cockatrice/tail	0 7 14 -15 0 0
+cockatrice	generated/cockatrice/left_wing	-7 8 1 0 -24 -18
+cockatrice	generated/cockatrice/right_wing	7 8 1 0 24 18
+crocodile	entities/crocodile/crocodile_body	0 0 0
+crocodile	entities/crocodile/crocodile_leg1	0 0 0
+crocodile	entities/crocodile/crocodile_leg2	0 0 0
+crocodile	entities/crocodile/crocodile_head	0 1 -17 9 0 0
+crocodile	entities/crocodile/crocodile_jaw	0 -2 -17 -3 0 0
+crocodile	entities/crocodile/crocodile_tail1	1 0 16 0 11 0
+crocodile	entities/crocodile/crocodile_tail2	5 0 26 0 34 0
+cursed_grim	entities/grim/cursed_grim_head	0 0 0
+cursed_grim	entities/grim/grim_jaw	0 0 0
+cursed_grim	entities/grim/grim_flame	0 0 0
+dragonfly	entities/bugs/dragon_fly	0 0 0 -30 15 0
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_head	0 15 0
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_jaw	0 14 -2
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_horns	0 15 0
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_body	0 0 0
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_tail	0 -4 11
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_leg_left	-2 -10 0
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_arm_left	-5 0 0
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_leg_right	2 -10 0
+dust_devil	entities/iguano/iguano_dust_devil/iguano_dust_devil_arm_right	5 0 0
+eel	entities/eel/eel_head	0 0 0 24 0 0
+eel	entities/eel/eel_jaw	0 0 0 -14 0 0
+eel	entities/eel/eel_body_0	0 -1.6841 5.5083 17 0 0
+eel	entities/eel/eel_body_1	0 -5.9831 16.1488 27 0 0
+eel	entities/eel/eel_body_2	0 -7.996 27.0095 -6 0 0
+eel	entities/eel/eel_body_3	0 -7.3939 32.7379 -32 0 0
+elder_pumpkin_spirit	entities/pumpkin_mobs/elder_pumpkin_spirit/elder_pumpkin_spirit_head	0 0 0 0 0 0 1 1 1 0 -4 8
+elder_pumpkin_spirit	entities/pumpkin_mobs/elder_pumpkin_spirit/elder_pumpkin_spirit_jaw	0 4.15 -0.25 -34 0 0 1 1 1 0 1 8
+elder_pumpkin_spirit	entities/pumpkin_mobs/elder_pumpkin_spirit/elder_pumpkin_spirit_vines	-5.9772 -0.5229 3 -18 0 95 1 1 1 0 -8 -24
+elder_pumpkin_spirit	entities/pumpkin_mobs/elder_pumpkin_spirit/elder_pumpkin_spirit_vines	-0.835 5.9416 0 -42 0 8 1 1 1 0 -8 -24
+elder_pumpkin_spirit	entities/pumpkin_mobs/elder_pumpkin_spirit/elder_pumpkin_spirit_vines	0.4185 -5.9854 1.6 -49 0 184 1 1 1 0 -8 -24
+elder_pumpkin_spirit	entities/pumpkin_mobs/elder_pumpkin_spirit/elder_pumpkin_spirit_vines	6 -0 0 -18 0 270 1 1 1 0 -8 -24
+emperor_penguin	entities/penguin/emperor/emperor_penguin_body	0 0 0
+emperor_penguin	entities/penguin/emperor/emperor_penguin_head	0 12 0 3 10 0
+emperor_penguin	entities/penguin/emperor/emperor_penguin_foot	-2.1 -1 -2.2 0 9 0
+emperor_penguin	entities/penguin/emperor/emperor_penguin_foot	2.1 -1 -2.2 0 -9 0
+emperor_penguin	entities/penguin/macaroni/macaroni_penguin_wing_left	-4.5 2 0 0 0 -20
+emperor_penguin	entities/penguin/macaroni/macaroni_penguin_wing_right	4.5 2 0 0 0 20
+grim	entities/grim/grim_head	0 0 0
+grim	entities/grim/grim_jaw	0 0 0
+grim	entities/grim/grim_flame	0 0 0
+grizzly_bear	entities/grizzly_bear/grizzly_bear_body	0 0 6
+grizzly_bear	entities/grizzly_bear/grizzly_bear_body_front	0 1 -6
+grizzly_bear	entities/grizzly_bear/grizzly_bear_head_calm	0 7 -16 4 14.5 -2
+grizzly_bear	entities/grizzly_bear/grizzly_bear_leg_back	-6 -7 9 -10 0 0
+grizzly_bear	entities/grizzly_bear/grizzly_bear_leg_front	-5.5 -7 -9 10 0 0
+grizzly_bear	entities/grizzly_bear/grizzly_bear_leg_back	6 -7 9 10 0 0
+grizzly_bear	entities/grizzly_bear/grizzly_bear_leg_front	5.5 -7 -9 -10 0 0
+gullet	entities/gullet/gullet_head	0 11 -3 18 0 0
+gullet	entities/gullet/gullet_jaw	0 5 -3 -9 0 0
+gullet	entities/gullet/gullet_body	0 7 7 0 90 0
+gullet	entities/gullet/gullet_leg	0 2 6
+halloween_armadillo	generated/halloween_armadillo/body	0 0 0
+halloween_armadillo	generated/halloween_armadillo/head	0 0 -10 12 0 0
+halloween_armadillo	generated/halloween_armadillo/tail	0 1 2 -27 0 0
+halloween_armadillo	generated/halloween_armadillo/left_ear	-1.5 3 -10 12 0 0
+halloween_armadillo	generated/halloween_armadillo/right_ear	1.5 3 -10 12 0 0
+halloween_armadillo	generated/halloween_armadillo/right_front_leg	2.5 -0.2 -8 6 0 0
+halloween_armadillo	generated/halloween_armadillo/right_hind_leg	2.5 -0.2 0 6 0 0
+halloween_armadillo	generated/halloween_armadillo/left_front_leg	-2.5 -0.2 -8 -6 0 0
+halloween_armadillo	generated/halloween_armadillo/left_hind_leg	-2.5 -0.2 0 -6 0 0
+halloween_armadillo_baby	generated/halloween_armadillo_baby/body	0 0 0
+halloween_armadillo_baby	generated/halloween_armadillo_baby/head	0 0 -3.2 24 7.975 -4
+halloween_armadillo_baby	generated/halloween_armadillo_baby/left_ear	-0.95 0.8 -4.21 0 7.975 -19
+halloween_armadillo_baby	generated/halloween_armadillo_baby/right_ear	0.95 0.8 -4.21 0 7.975 19
+halloween_armadillo_baby	generated/halloween_armadillo_baby/tail	0 -1.5 4.4 -32 -8 0 1 1 1 0 -1.5 1
+halloween_armadillo_baby	generated/halloween_armadillo_baby/left_front_leg	1.5 -2 -2 8 0 2
+halloween_armadillo_baby	generated/halloween_armadillo_baby/left_hind_leg	1.5 -2 2 -8 0 2
+halloween_armadillo_baby	generated/halloween_armadillo_baby/right_front_leg	-1.5 -2 -2 -8 0 -2
+halloween_armadillo_baby	generated/halloween_armadillo_baby/right_hind_leg	-1.5 -2 2 8 0 -2
+halloween_bat	entities/halloween/bat/bat_body	0 0 0
+halloween_bat	entities/halloween/bat/bat_head	0 0 0 6 14.5 0
+halloween_bat	entities/halloween/bat/bat_left_wing	-1.25 -1 0 0 13 -17
+halloween_bat	entities/halloween/bat/bat_left_wing_tip	-3 -0.45 0.46 0 -8 -15
+halloween_bat	entities/halloween/bat/bat_right_wing	1.25 -1 0 0 -13 17
+halloween_bat	entities/halloween/bat/bat_right_wing_tip	3 -0.45 0.46 0 8 15
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_body	0 0 0
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_head	0 0.25 -2 7 6.525 0
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_left_leg	-2 0 -2 0 -45 27
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_left_leg	-2 0 -0.6 0 -15 23
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_left_leg	-2 0 0.8 0 15 23
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_left_leg	-2 0 2.2 0 45 27
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_right_leg	2 0 -2 0 45 -27
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_right_leg	2 0 -0.6 0 15 -23
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_right_leg	2 0 0.8 0 -15 -23
+halloween_cave_spider	entities/halloween/cave_spider/cave_spider_right_leg	2 0 2.2 0 -45 -27
+halloween_chicken	entities/halloween/chicken/chicken_body	0 7.5 0 -90 0 0
+halloween_chicken	entities/halloween/chicken/chicken_head	0 8 -3 4 8.7 2
+halloween_chicken	entities/halloween/chicken/chicken_left_wing	2.9 10 0 -6 0 16
+halloween_chicken	entities/halloween/chicken/chicken_leg	-1.05 5 1 -5 0 0
+halloween_chicken	entities/halloween/chicken/chicken_right_wing	-2.9 10 0 -6 0 -16
+halloween_chicken	entities/halloween/chicken/chicken_leg	2.05 5 1 5 0 0
+halloween_chicken_baby	generated/halloween_chicken_baby/body	0 0 0
+halloween_chicken_baby	generated/halloween_chicken_baby/left_wing	1.87 0.3 1.4 4 0 -33
+halloween_chicken_baby	generated/halloween_chicken_baby/left_leg	0.97 -1.59 1.55 -12 0 0
+halloween_chicken_baby	generated/halloween_chicken_baby/right_wing	-1.87 0.3 1.4 4 0 33
+halloween_chicken_baby	generated/halloween_chicken_baby/right_leg	-0.97 -1.59 1.55 12 0 0
+halloween_cow	entities/halloween/cow/cow_body	0 16 1 -90 0 0
+halloween_cow	entities/halloween/cow/cow_head	0 20 -7 5 14.5 -3
+halloween_cow	entities/halloween/cow/cow_leg	-4 12 -5 10 0 -2
+halloween_cow	entities/halloween/cow/cow_leg	-4 12 7 -10 0 -2
+halloween_cow	entities/halloween/cow/cow_leg	4 12 -5 -10 0 2
+halloween_cow	entities/halloween/cow/cow_leg	4 12 7 10 0 2
+halloween_cow_baby	generated/halloween_cow_baby/body	0 0 0 0 0 0 1 1 1 3 4 5
+halloween_cow_baby	generated/halloween_cow_baby/head	0 1 -5.5 5 7.975 -4
+halloween_cow_baby	generated/halloween_cow_baby/left_front_leg	2.5 -2.65 -4.5 8 0 2
+halloween_cow_baby	generated/halloween_cow_baby/left_hind_leg	2.5 -2.65 4.5 -8 0 2
+halloween_cow_baby	generated/halloween_cow_baby/right_front_leg	-2.5 -2.65 -4.5 -8 0 -2
+halloween_cow_baby	generated/halloween_cow_baby/right_hind_leg	-2.5 -2.65 4.5 8 0 -2
+halloween_creeper	entities/halloween/creeper/creeper_body	0 0 0
+halloween_creeper	entities/halloween/creeper/creeper_head	0 0 0 8 14.5 4
+halloween_creeper	entities/halloween/creeper/creeper_leg	-1.98 -11.88 -2 10 0 -2
+halloween_creeper	entities/halloween/creeper/creeper_leg	-1.98 -11.88 2 -10 0 -2
+halloween_creeper	entities/halloween/creeper/creeper_leg	1.98 -11.88 -2 -10 0 2
+halloween_creeper	entities/halloween/creeper/creeper_leg	1.98 -11.88 2 10 0 2
+halloween_crocodile	entities/halloween/crocodile/crocodile_body	0 0 0
+halloween_crocodile	entities/halloween/crocodile/crocodile_leg1	0 0 0
+halloween_crocodile	entities/halloween/crocodile/crocodile_leg2	0 0 0
+halloween_crocodile	entities/halloween/crocodile/crocodile_head	0 1 -17 9 0 0
+halloween_crocodile	entities/halloween/crocodile/crocodile_jaw	0 -2 -17 -3 0 0
+halloween_crocodile	entities/halloween/crocodile/crocodile_tail1	1 0 16 0 11 0
+halloween_crocodile	entities/halloween/crocodile/crocodile_tail2	5 0 26 0 34 0
+halloween_enderman	entities/halloween/enderman/enderman_body	0 0 0
+halloween_enderman	entities/halloween/enderman/enderman_head	0 0 0 9 14.5 -3
+halloween_enderman	entities/halloween/enderman/enderman_left_leg	-1.05 -5.88 0 -4 0 -5
+halloween_enderman	entities/halloween/enderman/enderman_left_arm	-2.48 -1 0 7 0 -8
+halloween_enderman	entities/halloween/enderman/enderman_right_leg	1.05 -5.88 0 4 0 5
+halloween_enderman	entities/halloween/enderman/enderman_right_arm	2.48 -1 0 -7 0 8
+halloween_glare	entities/halloween/glare/glare_head	0 0 0
+halloween_glare	entities/halloween/glare/glare_pupils	0 0 -0.15
+halloween_glare	entities/halloween/glare/glare_tail	0 -6 1 -12 0 0
+halloween_glare	entities/halloween/glare/glare_tail_end	0 -11 3 -20 0 0
+halloween_goat	entities/halloween/goat/goat_body	0 0 0
+halloween_goat	entities/halloween/goat/goat_head_both_horn	-1 10 0 0 5.8 0
+halloween_goat	entities/halloween/goat/goat_left_front_leg	-1 10.12 -6 6 0 0
+halloween_goat	entities/halloween/goat/goat_left_hind_leg	-1 10.12 4 -6 0 0
+halloween_goat	entities/halloween/goat/goat_right_front_leg	3 10.12 -6 -6 0 0
+halloween_goat	entities/halloween/goat/goat_right_hind_leg	3 10.12 4 6 0 0
+halloween_goat_baby	generated/halloween_goat_baby/body	0 0 0 0 0 0 1 1 1 -0.025 -0.15 1.15
+halloween_goat_baby	generated/halloween_goat_baby/head	0 3 -5.72 -23 7.975 -4 1 1 1 0 1.3858 -1.426
+halloween_goat_baby	generated/halloween_goat_baby/left_horn	-1.55 5.9 -4.65 3 7.975 6 1 1 1 0 1.5 1.0833
+halloween_goat_baby	generated/halloween_goat_baby/left_front_leg	-1.5 -4.36 -2 -8 0 -2 1 1 1 0 -2 1
+halloween_goat_baby	generated/halloween_goat_baby/left_hind_leg	-1.5 -4.36 3 8 0 -2 1 1 1 0 -2 1
+halloween_goat_baby	generated/halloween_goat_baby/right_horn	1.55 5.9 -4.65 3 7.975 -6 1 1 1 0 1.5 1.0833
+halloween_goat_baby	generated/halloween_goat_baby/right_front_leg	1.5 -4.36 -2 8 0 2 1 1 1 0 -2 1
+halloween_goat_baby	generated/halloween_goat_baby/right_hind_leg	1.5 -4.36 3 -8 0 2 1 1 1 0 -2 1
+halloween_grizzly_bear	entities/halloween/grizzly_bear/grizzly_bear_body	0 0 0 49 0 0
+halloween_grizzly_bear	entities/halloween/grizzly_bear/grizzly_bear_body_front	0 10 -7 54 0 0
+halloween_grizzly_bear	entities/halloween/grizzly_bear/grizzly_bear_head_open	0 17.4 -14 5 14.5 -3
+halloween_grizzly_bear	entities/halloween/grizzly_bear/grizzly_bear_leg_back	-6 -8.7 0 -4 0 0
+halloween_grizzly_bear	entities/halloween/grizzly_bear/grizzly_bear_leg_front	-7 5 -13 20 0 -10
+halloween_grizzly_bear	entities/halloween/grizzly_bear/grizzly_bear_leg_back	6 -8.7 0 4 0 0
+halloween_grizzly_bear	entities/halloween/grizzly_bear/grizzly_bear_leg_front	7 5 -13 44 0 10
+halloween_grizzly_bear_baby	generated/halloween_grizzly_bear_baby/body	0 0 0 0 0 0 0.4688 0.4688 0.4688 -0 -5.9129 -3.8167
+halloween_grizzly_bear_baby	generated/halloween_grizzly_bear_baby/head	0 1.6 -8.3 3 7.975 -4 0.4688 0.4688 0.4688 0 -2.8752 2.1333
+halloween_grizzly_bear_baby	generated/halloween_grizzly_bear_baby/left_front_leg	-2.94 -5.65 -4.35 -9 0 -3 0.5 0.5 0.5
+halloween_grizzly_bear_baby	generated/halloween_grizzly_bear_baby/left_back_leg	-2.94 -5.65 4.35 9 0 -3 0.5 0.5 0.5
+halloween_grizzly_bear_baby	generated/halloween_grizzly_bear_baby/right_front_leg	2.94 -5.65 -4.35 9 0 3 0.5 0.5 0.5
+halloween_grizzly_bear_baby	generated/halloween_grizzly_bear_baby/right_back_leg	2.94 -5.65 4.35 -9 0 3 0.5 0.5 0.5
+halloween_gullet	entities/halloween/gullet/gullet_head	0 11 -3 18 0 0
+halloween_gullet	entities/halloween/gullet/gullet_jaw	0 5 -3 -9 0 0
+halloween_gullet	entities/halloween/gullet/gullet_body	0 7 7 0 90 0
+halloween_gullet	entities/halloween/gullet/gullet_leg	0 2 6
+halloween_penguin	entities/halloween/penguin/macaroni_penguin_body	0 0 0
+halloween_penguin	entities/halloween/penguin/macaroni_penguin_head	0 12.3 0 2 14.5 -4
+halloween_penguin	entities/halloween/penguin/macaroni_penguin_foot	-2.1 -1 -2.2 0 9 0
+halloween_penguin	entities/halloween/penguin/macaroni_penguin_wing_left	-4.5 2 0 0 0 -20
+halloween_penguin	entities/halloween/penguin/macaroni_penguin_foot	2.1 -1 -2.2 0 -9 0
+halloween_penguin	entities/halloween/penguin/macaroni_penguin_wing_right	4.5 2 0 0 0 20
+halloween_penguin_baby	generated/spooky_penguin_baby/body	0 0 0 0 0 0 0.4688 0.4688 0.4688 0 -2.419 -0.2856
+halloween_penguin_baby	generated/spooky_penguin_baby/left_foot	-1.28 -4.86 -1.42 4 9 0 0.5 0.5 0.5
+halloween_penguin_baby	generated/spooky_penguin_baby/left_wing	-2.92 -0.8 -0.05 3 0 -26 0.5 0.5 0.5
+halloween_penguin_baby	generated/spooky_penguin_baby/right_foot	1.28 -4.86 -1.42 4 -9 0 0.5 0.5 0.5
+halloween_penguin_baby	generated/spooky_penguin_baby/right_wing	2.92 -0.8 -0.05 3 0 26 0.5 0.5 0.5
+halloween_pig	entities/halloween/pig/pig_body	0 12 1 -90 0 0
+halloween_pig	entities/halloween/pig/pig_head	0 12 -7 5 14.5 -3
+halloween_pig	entities/halloween/pig/pig_leg	-3 6 -4 10 0 -2
+halloween_pig	entities/halloween/pig/pig_leg	-3 6 6 -10 0 -2
+halloween_pig	entities/halloween/pig/pig_leg	3 6 -4 -10 0 2
+halloween_pig	entities/halloween/pig/pig_leg	3 6 6 10 0 2
+halloween_pig_baby	generated/halloween_pig_baby/body	0 0 0
+halloween_pig_baby	generated/halloween_pig_baby/head	0 -0.2 -4.1 4 7.975 -4
+halloween_pig_baby	generated/halloween_pig_baby/left_front_leg	2.45 -2.75 -3.4 8 0 2
+halloween_pig_baby	generated/halloween_pig_baby/left_hind_leg	2.45 -2.75 3.4 -8 0 2
+halloween_pig_baby	generated/halloween_pig_baby/right_front_leg	-2.45 -2.75 -3.4 -8 0 -2
+halloween_pig_baby	generated/halloween_pig_baby/right_hind_leg	-2.45 -2.75 3.4 8 0 -2
+halloween_rat	entities/halloween/rat/rat_black_body	0 0 0
+halloween_rat	entities/halloween/rat/rat_black_head	0 0.6 -5.3 5 14.5 0
+halloween_rat	entities/halloween/rat/rat_tail	0 0 8 -6 -18 0
+halloween_skeleton	entities/halloween/skeleton/skeleton_body	0 0 0 0 0 0 -1 -1 -1
+halloween_skeleton	entities/halloween/skeleton/skeleton_head	0 0 0 6 14.5 -3 1 -1 1
+halloween_skeleton	entities/halloween/skeleton/skeleton_left_leg	-2 -12 0.1 -23 0 -6 1 -1 1
+halloween_skeleton	entities/halloween/skeleton/skeleton_left_arm	-5 -2 0 26 0 -39 1 -1 1
+halloween_skeleton	entities/halloween/skeleton/skeleton_right_leg	2 -12 0.1 23 0 6 1 -1 1
+halloween_skeleton	entities/halloween/skeleton/skeleton_right_arm	5 -2 0 -26 0 39 1 -1 1
+halloween_spider	entities/halloween/spider/spider_body	0 0 0
+halloween_spider	entities/halloween/spider/spider_head	0 0.25 -2 7 6.525 0
+halloween_spider	entities/halloween/spider/spider_left_leg	-2 0 -2 0 -45 27
+halloween_spider	entities/halloween/spider/spider_left_leg	-2 0 -0.6 0 -15 23
+halloween_spider	entities/halloween/spider/spider_left_leg	-2 0 0.8 0 15 23
+halloween_spider	entities/halloween/spider/spider_left_leg	-2 0 2.2 0 45 27
+halloween_spider	entities/halloween/spider/spider_right_leg	2 0 -2 0 45 -27
+halloween_spider	entities/halloween/spider/spider_right_leg	2 0 -0.6 0 15 -23
+halloween_spider	entities/halloween/spider/spider_right_leg	2 0 0.8 0 -15 -23
+halloween_spider	entities/halloween/spider/spider_right_leg	2 0 2.2 0 -45 -27
+halloween_witch	entities/halloween/witch/witch_body	0 0 0
+halloween_witch	entities/halloween/witch/witch_head	0 0 0 3 14.5 2
+halloween_witch	entities/halloween/witch/witch_nose	-0.0099 2.9858 0.3647 3 14.5 2
+halloween_witch	entities/halloween/witch/witch_left_leg	-1.95 -12 0 -9 0 -2
+halloween_witch	entities/halloween/witch/witch_right_leg	1.95 -12 0 9 0 2
+halloween_wraith	entities/halloween/wraith/wraith_head	0 10 -1 5 0 0
+halloween_wraith	entities/halloween/wraith/wraith_body	0 0 0 -46 0 0
+halloween_wraith	entities/halloween/wraith/wraith_arm	0 1 -1 6 0 0
+halloween_zombie	entities/halloween/zombie/zombie_body	0 0 0
+halloween_zombie	entities/halloween/zombie/zombie_head	0 0 0 6 14.5 -3
+halloween_zombie	entities/halloween/zombie/zombie_left_leg	-1.96 -12 0 -23 0 -6
+halloween_zombie	entities/halloween/zombie/zombie_left_arm	-4.92 -2 0 48 0 -6
+halloween_zombie	entities/halloween/zombie/zombie_right_leg	1.96 -12 0 23 0 6
+halloween_zombie	entities/halloween/zombie/zombie_right_arm	4.92 -2 0 78 0 6
+halloween_zombie_baby	generated/halloween_zombie_baby/body	0 0 0
+halloween_zombie_baby	generated/halloween_zombie_baby/head	0 2.25 0 7 7.975 -4
+halloween_zombie_baby	generated/halloween_zombie_baby/left_leg	-1 -2.45 0 -27 0 -4
+halloween_zombie_baby	generated/halloween_zombie_baby/left_arm	-2.98 1.45 0 61 0 -10
+halloween_zombie_baby	generated/halloween_zombie_baby/right_leg	1 -2.45 0 27 0 4
+halloween_zombie_baby	generated/halloween_zombie_baby/right_arm	2.98 1.45 0 89 0 10
+iceologer	entities/iceologer/iceologer_arms	0 -12 0
+iceologer	entities/iceologer/iceologer_head	0 12 0 0 7 0
+iceologer	entities/iceologer/iceologer_cape	0 -2 3.4 12 0 0
+iceologer	entities/iceologer/iceologer_leg	-2 -15 0 5 0 0
+iceologer	entities/iceologer/iceologer_leg	2 -15 0 -5 0 0
+lasso_bandit	entities/raiders/lasso_raider/lasso_raider_head	0 12 0
+lasso_bandit	entities/raiders/lasso_raider/lasso_raider_body	0 0 0
+lasso_bandit	entities/raiders/lasso_raider/lasso_raider_leg_left	-2 -12 0 -6 0 0
+lasso_bandit	entities/raiders/lasso_raider/lasso_raider_leg_right	2 -12 0 6 0 0
+lasso_bandit	entities/raiders/lasso_raider/lasso_raider_arm_sword	-6 0 0 10 0 -9
+lasso_bandit	entities/raiders/lasso_raider/lasso_raider_arm_sword	6 0 0 10 0 9
+lunar_armadillo	generated/lunar_armadillo/body	0 0 0
+lunar_armadillo	generated/lunar_armadillo/head	0 0 -10 12 0 0
+lunar_armadillo	generated/lunar_armadillo/tail	0 1 2 -27 0 0
+lunar_armadillo	generated/lunar_armadillo/left_ear	-1.5 3 -10 12 0 0
+lunar_armadillo	generated/lunar_armadillo/right_ear	1.5 3 -10 12 0 0
+lunar_armadillo	generated/lunar_armadillo/right_front_leg	2.5 -0.2 -8 6 0 0
+lunar_armadillo	generated/lunar_armadillo/right_hind_leg	2.5 -0.2 0 6 0 0
+lunar_armadillo	generated/lunar_armadillo/left_front_leg	-2.5 -0.2 -8 -6 0 0
+lunar_armadillo	generated/lunar_armadillo/left_hind_leg	-2.5 -0.2 0 -6 0 0
+lunar_armadillo_baby	generated/lunar_armadillo_baby/body	0 0 0
+lunar_armadillo_baby	generated/lunar_armadillo_baby/head	0 0 -3.2 24 7.975 -4
+lunar_armadillo_baby	generated/lunar_armadillo_baby/left_ear	-0.95 0.8 -4.21 0 7.975 -19
+lunar_armadillo_baby	generated/lunar_armadillo_baby/right_ear	0.95 0.8 -4.21 0 7.975 19
+lunar_armadillo_baby	generated/lunar_armadillo_baby/tail	0 -0.54 3.1 13 -9 0
+lunar_armadillo_baby	generated/lunar_armadillo_baby/left_front_leg	1.5 -2 -2 8 0 2
+lunar_armadillo_baby	generated/lunar_armadillo_baby/left_hind_leg	1.5 -2 2 -8 0 2
+lunar_armadillo_baby	generated/lunar_armadillo_baby/right_front_leg	-1.5 -2 -2 -8 0 -2
+lunar_armadillo_baby	generated/lunar_armadillo_baby/right_hind_leg	-1.5 -2 2 8 0 -2
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_body	0 0 0
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_head	0 0.25 -2 7 6.525 0
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_left_leg	-2 0 -2 0 -45 27
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_left_leg	-2 0 -0.6 0 -15 23
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_left_leg	-2 0 0.8 0 15 23
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_left_leg	-2 0 2.2 0 45 27
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_right_leg	2 0 -2 0 45 -27
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_right_leg	2 0 -0.6 0 15 -23
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_right_leg	2 0 0.8 0 -15 -23
+lunar_cave_spider	entities/lunar/cave_spider/cave_spider_right_leg	2 0 2.2 0 -45 -27
+lunar_chicken	entities/lunar/chicken/chicken_body	0 7.5 0 -90 0 0
+lunar_chicken	entities/lunar/chicken/chicken_head	0 8 -3 4 8.7 2
+lunar_chicken	entities/lunar/chicken/chicken_left_wing	2.9 10 0 -6 0 16
+lunar_chicken	entities/lunar/chicken/chicken_leg	-1.05 5 1 -5 0 0
+lunar_chicken	entities/lunar/chicken/chicken_right_wing	-2.9 10 0 -6 0 -16
+lunar_chicken	entities/lunar/chicken/chicken_leg	2.05 5 1 5 0 0
+lunar_chicken_baby	generated/lunar_chicken_baby/body	0 0 0
+lunar_chicken_baby	generated/lunar_chicken_baby/left_wing	1.87 0.3 1.4 4 0 -33
+lunar_chicken_baby	generated/lunar_chicken_baby/left_leg	0.97 -1.59 1.55 -12 0 0
+lunar_chicken_baby	generated/lunar_chicken_baby/right_wing	-1.87 0.3 1.4 4 0 33
+lunar_chicken_baby	generated/lunar_chicken_baby/right_leg	-0.97 -1.59 1.55 12 0 0
+lunar_chicken_baby	generated/lunar_chicken_baby/group	-0.46 0.78 3 2 -16 0
+lunar_chicken_baby	generated/lunar_chicken_baby/group2	0.46 0.78 3 2 16 0
+lunar_cow	entities/lunar/cow/cow_body	0 16 1 -90 0 0
+lunar_cow	entities/lunar/cow/cow_head	0 20 -7 5 14.5 -3
+lunar_cow	entities/lunar/cow/cow_leg	-4 12 -5 10 0 -2
+lunar_cow	entities/lunar/cow/cow_leg	-4 12 7 -10 0 -2
+lunar_cow	entities/lunar/cow/cow_leg	4 12 -5 -10 0 2
+lunar_cow	entities/lunar/cow/cow_leg	4 12 7 10 0 2
+lunar_cow_baby	generated/lunar_cow_baby/body	0 0 0 0 0 0 1 1 1 3 4 5
+lunar_cow_baby	generated/lunar_cow_baby/head	0 1 -5.5 5 7.975 -4
+lunar_cow_baby	generated/lunar_cow_baby/left_front_leg	2.5 -2.65 -4.5 8 0 2
+lunar_cow_baby	generated/lunar_cow_baby/left_hind_leg	2.5 -2.65 4.5 -8 0 2
+lunar_cow_baby	generated/lunar_cow_baby/right_front_leg	-2.5 -2.65 -4.5 -8 0 -2
+lunar_cow_baby	generated/lunar_cow_baby/right_hind_leg	-2.5 -2.65 4.5 8 0 -2
+lunar_creeper	entities/lunar/creeper/creeper_body	0 0 0
+lunar_creeper	entities/lunar/creeper/creeper_head	0 0 0 8 14.5 4
+lunar_creeper	entities/lunar/creeper/creeper_leg	-1.98 -11.88 -2 10 0 -2
+lunar_creeper	entities/lunar/creeper/creeper_leg	-1.98 -11.88 2 -10 0 -2
+lunar_creeper	entities/lunar/creeper/creeper_leg	1.98 -11.88 -2 -10 0 2
+lunar_creeper	entities/lunar/creeper/creeper_leg	1.98 -11.88 2 10 0 2
+lunar_eel	entities/lunar/eel/eel_head	0 0 0 24 0 0
+lunar_eel	entities/lunar/eel/eel_jaw	0 0 0 -14 0 0
+lunar_eel	entities/lunar/eel/eel_body_0	0 -1.6841 5.5083 17 0 0
+lunar_eel	entities/lunar/eel/eel_body_1	0 -5.9831 16.1488 27 0 0
+lunar_eel	entities/lunar/eel/eel_body_2	0 -7.996 27.0095 -6 0 0
+lunar_eel	entities/lunar/eel/eel_body_3	0 -7.3939 32.7379 -32 0 0
+lunar_enderman	entities/lunar/enderman/enderman_body	0 0 0
+lunar_enderman	entities/lunar/enderman/enderman_head	0 0 0 9 14.5 -3
+lunar_enderman	entities/lunar/enderman/enderman_left_leg	-1.05 -5.88 0 -4 0 -5
+lunar_enderman	entities/lunar/enderman/enderman_left_arm	-2.48 -1 0 7 0 -8
+lunar_enderman	entities/lunar/enderman/enderman_right_leg	1.05 -5.88 0 4 0 5
+lunar_enderman	entities/lunar/enderman/enderman_right_arm	2.48 -1 0 -7 0 8
+lunar_fox	entities/lunar/fox/fox_body	0 8 -9 -90 0 0
+lunar_fox	entities/lunar/fox/fox_head	1 8 -5 4 14.5 2
+lunar_fox	entities/lunar/fox/fox_tail	4 7 2 -100 0 0
+lunar_fox	entities/lunar/fox/fox_left_leg	1 6.5 -4 10 0 0
+lunar_fox	entities/lunar/fox/fox_left_leg	1 6.5 4 -10 0 0
+lunar_fox	entities/lunar/fox/fox_right_leg	5 6.5 -4 -10 0 0
+lunar_fox	entities/lunar/fox/fox_right_leg	5 6.5 4 10 0 0
+lunar_fox_baby	generated/lunar_fox_baby/body	0 0 0
+lunar_fox_baby	generated/lunar_fox_baby/head	0 1 -2.4 3 7.975 -4
+lunar_fox_baby	generated/lunar_fox_baby/left_front_leg	1.47 -1.77 -1.94 8 0 2
+lunar_fox_baby	generated/lunar_fox_baby/left_hind_leg	1.47 -1.77 1.94 -8 0 2
+lunar_fox_baby	generated/lunar_fox_baby/right_front_leg	-1.47 -1.77 -1.94 -8 0 -2
+lunar_fox_baby	generated/lunar_fox_baby/right_hind_leg	-1.47 -1.77 1.94 8 0 -2
+lunar_fox_baby	generated/lunar_fox_baby/tail	0 0.25 2.1 -22 -14 0
+lunar_glare	entities/lunar/glare/glare_head	0 0 0
+lunar_glare	entities/lunar/glare/glare_pupils	0 0 -0.15
+lunar_glare	entities/lunar/glare/glare_tail	0 -6 1 -12 0 0
+lunar_glare	entities/lunar/glare/glare_tail_end	0 -11 3 -20 0 0
+lunar_goat	entities/lunar/goat/goat_body	0 0 0
+lunar_goat	entities/lunar/goat/goat_head_both_horn	-1 10 0 0 5.8 0
+lunar_goat	entities/lunar/goat/goat_left_front_leg	-1 10.12 -6 6 0 0
+lunar_goat	entities/lunar/goat/goat_left_hind_leg	-1 10.12 4 -6 0 0
+lunar_goat	entities/lunar/goat/goat_right_front_leg	3 10.12 -6 -6 0 0
+lunar_goat	entities/lunar/goat/goat_right_hind_leg	3 10.12 4 6 0 0
+lunar_goat_baby	generated/lunar_goat_baby/body	0 0 0 0 0 0 1 1 1 0 -0.2 0
+lunar_goat_baby	generated/lunar_goat_baby/head	0 3 -5.72 -23 7.975 -4 1 1 1 0 1.8126 -2.1548
+lunar_goat_baby	generated/lunar_goat_baby/left_horn	-1.55 6.42 -3.8 -35 7.975 6 1 1 1 0 -2.9958 2.0063
+lunar_goat_baby	generated/lunar_goat_baby/left_front_leg	-1.5 -3.5 -2 -8 0 -2 1 1 1 0 -2 0
+lunar_goat_baby	generated/lunar_goat_baby/left_hind_leg	-1.5 -3.5 3 8 0 -2 1 1 1 0 -2 0
+lunar_goat_baby	generated/lunar_goat_baby/right_horn	1.55 6.42 -3.8 -35 7.975 -6 1 1 1 0 -2.9958 2.0063
+lunar_goat_baby	generated/lunar_goat_baby/right_front_leg	1.5 -3.5 -2 8 0 2 1 1 1 0 -2 0
+lunar_goat_baby	generated/lunar_goat_baby/right_hind_leg	1.5 -3.5 3 -8 0 2 1 1 1 0 -2 0
+lunar_grizzly_bear	entities/lunar/grizzly_bear/grizzly_bear_body	0 0 6
+lunar_grizzly_bear	entities/lunar/grizzly_bear/grizzly_bear_body_front	0 1 -6
+lunar_grizzly_bear	entities/lunar/grizzly_bear/grizzly_bear_head	0 7 -16 4 14.5 -2
+lunar_grizzly_bear	entities/lunar/grizzly_bear/grizzly_bear_leg_back	-6 -7 9 -10 0 0
+lunar_grizzly_bear	entities/lunar/grizzly_bear/grizzly_bear_leg_front	-5.5 -7 -9 10 0 0
+lunar_grizzly_bear	entities/lunar/grizzly_bear/grizzly_bear_leg_back	6 -7 9 10 0 0
+lunar_grizzly_bear	entities/lunar/grizzly_bear/grizzly_bear_leg_front	5.5 -7 -9 -10 0 0
+lunar_grizzly_bear_baby	generated/lunar_grizzly_bear_baby/body	0 0 0 0 0 0 0.4688 0.4688 0.4688 -0 0 -7.9627
+lunar_grizzly_bear_baby	generated/lunar_grizzly_bear_baby/head	0 1.6 -8.3 3 7.975 -4 0.4688 0.4688 0.4688 0 -2.8752 2.1333
+lunar_grizzly_bear_baby	generated/lunar_grizzly_bear_baby/left_front_leg	-2.94 -5.65 -4.35 -9 0 -3 0.5 0.5 0.5
+lunar_grizzly_bear_baby	generated/lunar_grizzly_bear_baby/left_back_leg	-2.94 -5.65 4.35 9 0 -3 0.5 0.5 0.5
+lunar_grizzly_bear_baby	generated/lunar_grizzly_bear_baby/right_front_leg	2.94 -5.65 -4.35 9 0 3 0.5 0.5 0.5
+lunar_grizzly_bear_baby	generated/lunar_grizzly_bear_baby/right_back_leg	2.94 -5.65 4.35 -9 0 3 0.5 0.5 0.5
+lunar_gullet	entities/lunar/gullet/gullet_head	0 11 -3 18 0 0
+lunar_gullet	entities/lunar/gullet/gullet_jaw	0 5 -3 -9 0 0
+lunar_gullet	entities/lunar/gullet/gullet_body	0 7 7 0 90 0
+lunar_gullet	entities/lunar/gullet/gullet_leg	0 2 6
+lunar_pig	entities/lunar/pig/pig_body	0 12 1 -90 0 0
+lunar_pig	entities/lunar/pig/pig_head	0 12 -7 5 14.5 -3
+lunar_pig	entities/lunar/pig/pig_leg	-3 6 -4 10 0 -2
+lunar_pig	entities/lunar/pig/pig_leg	-3 6 6 -10 0 -2
+lunar_pig	entities/lunar/pig/pig_leg	3 6 -4 -10 0 2
+lunar_pig	entities/lunar/pig/pig_leg	3 6 6 10 0 2
+lunar_pig_baby	generated/lunar_pig_baby/body	0 0 0
+lunar_pig_baby	generated/lunar_pig_baby/head	0 -0.2 -4.1 4 7.975 -4
+lunar_pig_baby	generated/lunar_pig_baby/left_front_leg	2.45 -2.75 -3.4 8 0 2
+lunar_pig_baby	generated/lunar_pig_baby/left_hind_leg	2.45 -2.75 3.4 -8 0 2
+lunar_pig_baby	generated/lunar_pig_baby/right_front_leg	-2.45 -2.75 -3.4 -8 0 -2
+lunar_pig_baby	generated/lunar_pig_baby/right_hind_leg	-2.45 -2.75 3.4 8 0 -2
+lunar_rabbit	entities/lunar/rabbit/rabbit_body	0 5 8 20 0 0
+lunar_rabbit	entities/lunar/rabbit/rabbit_head	0 8 -1 2 14.5 -3
+lunar_rabbit	entities/lunar/rabbit/rabbit_left_back_leg	-3 6.5133 3.7 22.5 0 0
+lunar_rabbit	entities/lunar/rabbit/rabbit_left_front_leg	-3 7 -1 10 0 0
+lunar_rabbit	entities/lunar/rabbit/rabbit_right_back_leg	3 6.5133 3.7 22.5 0 0
+lunar_rabbit	entities/lunar/rabbit/rabbit_right_front_leg	3 7 -1 10 0 0
+lunar_rabbit_baby	generated/lunar_rabbit_baby/body	0 3.433 0.25 0 0 0 1 1 1 0 2.433 -1.35
+lunar_rabbit_baby	generated/lunar_rabbit_baby/head	0 6 -1 3 7.975 -4
+lunar_rabbit_baby	generated/lunar_rabbit_baby/left_ear	-1.28 9.6195 -1.105 -11 7.975 10
+lunar_rabbit_baby	generated/lunar_rabbit_baby/left_front_leg	-1 1.576 -1.117 -22.5 0 0 1 1 1 0 -1 0
+lunar_rabbit_baby	generated/lunar_rabbit_baby/left_hind_leg	-2.268 0.5 1.646 0 0 0 1 1 1 0.7678 0 0.8536
+lunar_rabbit_baby	generated/lunar_rabbit_baby/right_ear	1.6838 9.4122 -1.5212 1 7.975 -10
+lunar_rabbit_baby	generated/lunar_rabbit_baby/right_front_leg	1 1.576 -1.117 -22.5 0 0 1 1 1 0 -1 0
+lunar_rabbit_baby	generated/lunar_rabbit_baby/right_hind_leg	2.354 0.5 1.632 0 0 0 1 1 1 -0.8536 0 0.8678
+lunar_rabbit_baby	generated/lunar_rabbit_baby/tail	0 3.415 4.28 0 0 0 1 1 1 0 0.2151 0.6811
+lunar_skeleton	entities/lunar/skeleton/skeleton_body	0 0 0 0 0 0 1 -1 1
+lunar_skeleton	entities/lunar/skeleton/skeleton_head	0 0 0 6 14.5 -3 1 -1 1
+lunar_skeleton	entities/lunar/skeleton/skeleton_left_leg	-2 -12 0.1 -23 0 -6 1 -1 1
+lunar_skeleton	entities/lunar/skeleton/skeleton_left_arm	-5 -2 0 26 0 -39 1 -1 1
+lunar_skeleton	entities/lunar/skeleton/skeleton_right_leg	2 -12 0.1 23 0 6 1 -1 1
+lunar_skeleton	entities/lunar/skeleton/skeleton_right_arm	5 -2 0 -26 0 39 1 -1 1
+lunar_spider	entities/lunar/spider/spider_body	0 0 0
+lunar_spider	entities/lunar/spider/spider_head	0 0.25 -2 7 6.525 0
+lunar_spider	entities/lunar/spider/spider_left_leg	-2 0 -2 0 -45 27
+lunar_spider	entities/lunar/spider/spider_left_leg	-2 0 -0.6 0 -15 23
+lunar_spider	entities/lunar/spider/spider_left_leg	-2 0 0.8 0 15 23
+lunar_spider	entities/lunar/spider/spider_left_leg	-2 0 2.2 0 45 27
+lunar_spider	entities/lunar/spider/spider_right_leg	2 0 -2 0 45 -27
+lunar_spider	entities/lunar/spider/spider_right_leg	2 0 -0.6 0 15 -23
+lunar_spider	entities/lunar/spider/spider_right_leg	2 0 0.8 0 -15 -23
+lunar_spider	entities/lunar/spider/spider_right_leg	2 0 2.2 0 -45 -27
+lunar_witch	entities/lunar/witch/witch_body	0 0 0
+lunar_witch	entities/lunar/witch/witch_head	0 0 0 3 14.5 2
+lunar_witch	entities/lunar/witch/witch_nose	-0.0099 2.9858 0.3647 3 14.5 2
+lunar_witch	entities/lunar/witch/witch_left_leg	-1.95 -12 0 -9 0 -2
+lunar_witch	entities/lunar/witch/witch_right_leg	1.95 -12 0 9 0 2
+lunar_zombie	entities/lunar/zombie/zombie_body	0 0 0
+lunar_zombie	entities/lunar/zombie/zombie_head	0 0 0 6 14.5 -3
+lunar_zombie	entities/lunar/zombie/zombie_left_leg	-1.96 -12 0 -37 0 -6
+lunar_zombie	entities/lunar/zombie/zombie_left_arm	-4.92 -2 0 48 0 -6
+lunar_zombie	entities/lunar/zombie/zombie_right_leg	1.96 -12 0 65 0 6
+lunar_zombie	entities/lunar/zombie/zombie_right_arm	4.92 -2 0 78 0 6
+lunar_zombie_baby	generated/lunar_zombie_baby/body	0 0 0
+lunar_zombie_baby	generated/lunar_zombie_baby/head	0 2.25 0 7 7.975 -4
+lunar_zombie_baby	generated/lunar_zombie_baby/left_leg	-1 -2.45 0 -27 0 -4
+lunar_zombie_baby	generated/lunar_zombie_baby/left_arm	-2.98 1.45 0 61 0 -10
+lunar_zombie_baby	generated/lunar_zombie_baby/right_leg	1 -2.45 0 27 0 4
+lunar_zombie_baby	generated/lunar_zombie_baby/right_arm	2.98 1.45 0 89 0 10
+macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_body	0 0 0
+macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_head	0 12 0 3 10 0
+macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_foot	-2.1 -1 -2.2 0 9 0
+macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_foot	2.1 -1 -2.2 0 -9 0
+macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_wing_left	-4.5 2 0 0 0 -20
+macaroni_penguin	entities/penguin/macaroni/macaroni_penguin_wing_right	4.5 2 0 0 0 20
+mangler	entities/raiders/mangler/mangler_head	0 15 -3
+mangler	entities/raiders/mangler/mangler_body	0 0 0
+mangler	entities/raiders/mangler/mangler_leg_left	-4 -10 0 -6 0 0
+mangler	entities/raiders/mangler/mangler_leg_right	4 -10 0 6 0 0
+mangler	entities/raiders/mangler/mangler_arm	-12 0 0 10 0 -9
+mangler	entities/raiders/mangler/mangler_arm	12 0 0 10 0 9
+mimic	generated/mimic/base	0 0 0
+mimic	generated/mimic/left_leg	-4 0 0
+mimic	generated/mimic/right_leg	4 0 0
+mimic	generated/mimic/lid	0 16 0 18 0 0
+mimic	generated/mimic/eye	0 11 -6
+moobloom	entities/moobloom/moobloom_body	0 0 0
+moobloom	entities/moobloom/moobloom_head	0 5 -10 0 7 0
+moobloom	entities/moobloom/moobloom_leg	-4 -10 -5 9 0 0
+moobloom	entities/moobloom/moobloom_leg	-4 -10 7 -9 0 0
+moobloom	entities/moobloom/moobloom_leg	4 -10 -5 -9 0 0
+moobloom	entities/moobloom/moobloom_leg	4 -10 7 9 0 0
+moobloom_allium	entities/moobloom/moobloom_body_allium	0 0 0
+moobloom_allium	entities/moobloom/moobloom_head_allium	0 5 -10 0 7 0
+moobloom_allium	entities/moobloom/moobloom_leg_magenta	-4 -10 -5 9 0 0
+moobloom_allium	entities/moobloom/moobloom_leg_magenta	-4 -10 7 -9 0 0
+moobloom_allium	entities/moobloom/moobloom_leg_magenta	4 -10 -5 -9 0 0
+moobloom_allium	entities/moobloom/moobloom_leg_magenta	4 -10 7 9 0 0
+moobloom_azure_bluet	entities/moobloom/moobloom_body_azure_bluet	0 0 0
+moobloom_azure_bluet	entities/moobloom/moobloom_head_azure_bluet	0 5 -10 0 7 0
+moobloom_azure_bluet	entities/moobloom/moobloom_leg_light_grey	-4 -10 -5 9 0 0
+moobloom_azure_bluet	entities/moobloom/moobloom_leg_light_grey	-4 -10 7 -9 0 0
+moobloom_azure_bluet	entities/moobloom/moobloom_leg_light_grey	4 -10 -5 -9 0 0
+moobloom_azure_bluet	entities/moobloom/moobloom_leg_light_grey	4 -10 7 9 0 0
+moobloom_blue_orchid	entities/moobloom/moobloom_body_blue_orchid	0 0 0
+moobloom_blue_orchid	entities/moobloom/moobloom_head_blue_orchid	0 5 -10 0 7 0
+moobloom_blue_orchid	entities/moobloom/moobloom_leg_light_blue	-4 -10 -5 9 0 0
+moobloom_blue_orchid	entities/moobloom/moobloom_leg_light_blue	-4 -10 7 -9 0 0
+moobloom_blue_orchid	entities/moobloom/moobloom_leg_light_blue	4 -10 -5 -9 0 0
+moobloom_blue_orchid	entities/moobloom/moobloom_leg_light_blue	4 -10 7 9 0 0
+moobloom_cornflower	entities/moobloom/moobloom_body_cornflower	0 0 0
+moobloom_cornflower	entities/moobloom/moobloom_head_cornflower	0 5 -10 0 7 0
+moobloom_cornflower	entities/moobloom/moobloom_leg_blue	-4 -10 -5 9 0 0
+moobloom_cornflower	entities/moobloom/moobloom_leg_blue	-4 -10 7 -9 0 0
+moobloom_cornflower	entities/moobloom/moobloom_leg_blue	4 -10 -5 -9 0 0
+moobloom_cornflower	entities/moobloom/moobloom_leg_blue	4 -10 7 9 0 0
+moobloom_lily_of_the_valley	entities/moobloom/moobloom_body_lily_of_the_valley	0 0 0
+moobloom_lily_of_the_valley	entities/moobloom/moobloom_head_lily_of_the_valley	0 5 -10 0 7 0
+moobloom_lily_of_the_valley	entities/moobloom/moobloom_leg_white	-4 -10 -5 9 0 0
+moobloom_lily_of_the_valley	entities/moobloom/moobloom_leg_white	-4 -10 7 -9 0 0
+moobloom_lily_of_the_valley	entities/moobloom/moobloom_leg_white	4 -10 -5 -9 0 0
+moobloom_lily_of_the_valley	entities/moobloom/moobloom_leg_white	4 -10 7 9 0 0
+moobloom_orange_tulip	entities/moobloom/moobloom_body_orange_tulip	0 0 0
+moobloom_orange_tulip	entities/moobloom/moobloom_head_orange_tulip	0 5 -10 0 7 0
+moobloom_orange_tulip	entities/moobloom/moobloom_leg_orange	-4 -10 -5 9 0 0
+moobloom_orange_tulip	entities/moobloom/moobloom_leg_orange	-4 -10 7 -9 0 0
+moobloom_orange_tulip	entities/moobloom/moobloom_leg_orange	4 -10 -5 -9 0 0
+moobloom_orange_tulip	entities/moobloom/moobloom_leg_orange	4 -10 7 9 0 0
+moobloom_oxeye_daisy	entities/moobloom/moobloom_body_oxeye_daisy	0 0 0
+moobloom_oxeye_daisy	entities/moobloom/moobloom_head_oxeye_daisy	0 5 -10 0 7 0
+moobloom_oxeye_daisy	entities/moobloom/moobloom_leg_white	-4 -10 -5 9 0 0
+moobloom_oxeye_daisy	entities/moobloom/moobloom_leg_white	-4 -10 7 -9 0 0
+moobloom_oxeye_daisy	entities/moobloom/moobloom_leg_white	4 -10 -5 -9 0 0
+moobloom_oxeye_daisy	entities/moobloom/moobloom_leg_white	4 -10 7 9 0 0
+moobloom_pink_tulip	entities/moobloom/moobloom_body_pink_tulip	0 0 0
+moobloom_pink_tulip	entities/moobloom/moobloom_head_pink_tulip	0 5 -10 0 7 0
+moobloom_pink_tulip	entities/moobloom/moobloom_leg_pink	-4 -10 -5 9 0 0
+moobloom_pink_tulip	entities/moobloom/moobloom_leg_pink	-4 -10 7 -9 0 0
+moobloom_pink_tulip	entities/moobloom/moobloom_leg_pink	4 -10 -5 -9 0 0
+moobloom_pink_tulip	entities/moobloom/moobloom_leg_pink	4 -10 7 9 0 0
+moobloom_poppy	entities/moobloom/moobloom_body_poppy	0 0 0
+moobloom_poppy	entities/moobloom/moobloom_head_poppy	0 5 -10 0 7 0
+moobloom_poppy	entities/moobloom/moobloom_leg_red	-4 -10 -5 9 0 0
+moobloom_poppy	entities/moobloom/moobloom_leg_red	-4 -10 7 -9 0 0
+moobloom_poppy	entities/moobloom/moobloom_leg_red	4 -10 -5 -9 0 0
+moobloom_poppy	entities/moobloom/moobloom_leg_red	4 -10 7 9 0 0
+moobloom_red_tulip	entities/moobloom/moobloom_body_red_tulip	0 0 0
+moobloom_red_tulip	entities/moobloom/moobloom_head_red_tulip	0 5 -10 0 7 0
+moobloom_red_tulip	entities/moobloom/moobloom_leg_red	-4 -10 -5 9 0 0
+moobloom_red_tulip	entities/moobloom/moobloom_leg_red	-4 -10 7 -9 0 0
+moobloom_red_tulip	entities/moobloom/moobloom_leg_red	4 -10 -5 -9 0 0
+moobloom_red_tulip	entities/moobloom/moobloom_leg_red	4 -10 7 9 0 0
+moobloom_white_tulip	entities/moobloom/moobloom_body_white_tulip	0 0 0
+moobloom_white_tulip	entities/moobloom/moobloom_head_white_tulip	0 5 -10 0 7 0
+moobloom_white_tulip	entities/moobloom/moobloom_leg_white	-4 -10 -5 9 0 0
+moobloom_white_tulip	entities/moobloom/moobloom_leg_white	-4 -10 7 -9 0 0
+moobloom_white_tulip	entities/moobloom/moobloom_leg_white	4 -10 -5 -9 0 0
+moobloom_white_tulip	entities/moobloom/moobloom_leg_white	4 -10 7 9 0 0
+moth	entities/bugs/moth_1	0 0 0 -30 15 0
+mummy	entities/mummy/mummy_body	0 0 0
+mummy	entities/mummy/mummy_head	0 11 0
+mummy	entities/mummy/mummy_leg_1	-1.7 -13 0 -8 0 0
+mummy	entities/mummy/mummy_leg_2	1.7 -13 0 8 0 0
+mummy	entities/mummy/mummy_arm_1	-5 1 -5 61 -9 0
+mummy	entities/mummy/mummy_arm_2	5 1 -5 61 9 0
+penguin	entities/penguin/penguin_head	0 9.75 -0.4 2 8 0
+penguin	entities/penguin/penguin_body	0 0 0
+penguin	entities/penguin/penguin_wing	-4 1 0 0 0 -12
+penguin	entities/penguin/penguin_wing_right	4 1 0 0 0 12
+penguin	entities/penguin/penguin_feet	-2.5 0 -3
+penguin	entities/penguin/penguin_feet	1 0 -3
+phyg	generated/phyg/body	0 0 0
+phyg	generated/phyg/left_wing	-5 3 -6 0 -24 -18
+phyg	generated/phyg/right_wing	5 3 -6 0 24 18
+phyg	generated/phyg/left_back_leg	-3.8 -4 7 -7 0 0
+phyg	generated/phyg/left_front_leg	-3.8 -4 -4 7 0 0
+phyg	generated/phyg/right_back_leg	3.8 -4 7 7 0 0
+phyg	generated/phyg/right_front_leg	3.8 -4 -4 -7 0 0
+pumpkin_spirit	generated/pet_pumpkin_spirit/head	0 0 0 0 0 0 1 1 1 0 -0.984 8
+pumpkin_spirit	generated/pet_pumpkin_spirit/jaw	0 4.15 -0.25 -34 0 0 1 1 1 0 4.016 0
+pumpkin_spirit	generated/pet_pumpkin_spirit/vine_bottom	-5.9772 -0.5229 3 -18 0 95 1 1 1 0 0.0625 -0.5312
+pumpkin_spirit	generated/pet_pumpkin_spirit/vine_left_plane	-0.835 5.9416 0 -42 0 8 1 1 1 0 0.0625 -0.0312
+pumpkin_spirit	generated/pet_pumpkin_spirit/vine_right_plane	0.4185 -5.9854 1.6 -49 0 184 1 1 1 0 0.0625 -0.0312
+pumpkin_spirit	generated/pet_pumpkin_spirit/vine_top	6 -0 0 -18 0 270 1 1 1 0 0.0625 -0.5312
+pyro_bandit	entities/raiders/pyro_raider/pyro_raider_head	0 12 0
+pyro_bandit	entities/raiders/pyro_raider/pyro_raider_body	0 0 0
+pyro_bandit	entities/raiders/pyro_raider/pyro_raider_leg_left	-2 -12 0 -6 0 0
+pyro_bandit	entities/raiders/pyro_raider/pyro_raider_leg_right	2 -12 0 6 0 0
+pyro_bandit	entities/raiders/pyro_raider/pyro_raider_arm	-6 0 0 10 0 -9
+pyro_bandit	entities/raiders/pyro_raider/pyro_raider_arm	6 0 0 10 0 9
+rascal	entities/rascal/rascal_body	0 0 0
+rascal	entities/rascal/rascal_head	0 16 -2
+rascal	entities/rascal/rascal_leg	-3 -9 0
+rascal	entities/rascal/rascal_leg	3 -9 0
+scarab	entities/scarab/scarab	0 0 0 -20 0 0
+scarab_army	entities/scarab/scarab_swarm_1	0 0 0 -20 0 0
+scoria_golem	entities/scoria_golem/scoria_golem_roll	0 0 0
+sheepuff	generated/sheepuff/body	0 0 0
+sheepuff	generated/sheepuff/fleece	0 0 -2
+sheepuff	generated/sheepuff/head	0 2 -10 4 7 0
+sheepuff	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_black	generated/sheepuff/body	0 0 0
+sheepuff_black	generated/sheepuff/black_fleece	0 0 -2
+sheepuff_black	generated/sheepuff/black_head	0 2 -10 4 7 0
+sheepuff_black	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_black	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_black	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_black	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_blue	generated/sheepuff/body	0 0 0
+sheepuff_blue	generated/sheepuff/blue_fleece	0 0 -2
+sheepuff_blue	generated/sheepuff/blue_head	0 2 -10 4 7 0
+sheepuff_blue	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_blue	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_blue	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_blue	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_brown	generated/sheepuff/body	0 0 0
+sheepuff_brown	generated/sheepuff/brown_fleece	0 0 -2
+sheepuff_brown	generated/sheepuff/brown_head	0 2 -10 4 7 0
+sheepuff_brown	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_brown	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_brown	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_brown	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_cyan	generated/sheepuff/body	0 0 0
+sheepuff_cyan	generated/sheepuff/cyan_fleece	0 0 -2
+sheepuff_cyan	generated/sheepuff/cyan_head	0 2 -10 4 7 0
+sheepuff_cyan	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_cyan	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_cyan	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_cyan	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_gray	generated/sheepuff/body	0 0 0
+sheepuff_gray	generated/sheepuff/gray_fleece	0 0 -2
+sheepuff_gray	generated/sheepuff/gray_head	0 2 -10 4 7 0
+sheepuff_gray	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_gray	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_gray	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_gray	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_green	generated/sheepuff/body	0 0 0
+sheepuff_green	generated/sheepuff/green_fleece	0 0 -2
+sheepuff_green	generated/sheepuff/green_head	0 2 -10 4 7 0
+sheepuff_green	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_green	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_green	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_green	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_light_blue	generated/sheepuff/body	0 0 0
+sheepuff_light_blue	generated/sheepuff/light_blue_fleece	0 0 -2
+sheepuff_light_blue	generated/sheepuff/light_blue_head	0 2 -10 4 7 0
+sheepuff_light_blue	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_light_blue	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_light_blue	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_light_blue	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_light_gray	generated/sheepuff/body	0 0 0
+sheepuff_light_gray	generated/sheepuff/light_gray_fleece	0 0 -2
+sheepuff_light_gray	generated/sheepuff/light_gray_head	0 2 -10 4 7 0
+sheepuff_light_gray	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_light_gray	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_light_gray	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_light_gray	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_lime	generated/sheepuff/body	0 0 0
+sheepuff_lime	generated/sheepuff/lime_fleece	0 0 -2
+sheepuff_lime	generated/sheepuff/lime_head	0 2 -10 4 7 0
+sheepuff_lime	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_lime	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_lime	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_lime	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_magenta	generated/sheepuff/body	0 0 0
+sheepuff_magenta	generated/sheepuff/magenta_fleece	0 0 -2
+sheepuff_magenta	generated/sheepuff/magenta_head	0 2 -10 4 7 0
+sheepuff_magenta	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_magenta	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_magenta	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_magenta	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_orange	generated/sheepuff/body	0 0 0
+sheepuff_orange	generated/sheepuff/orange_fleece	0 0 -2
+sheepuff_orange	generated/sheepuff/orange_head	0 2 -10 4 7 0
+sheepuff_orange	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_orange	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_orange	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_orange	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_pink	generated/sheepuff/body	0 0 0
+sheepuff_pink	generated/sheepuff/pink_fleece	0 0 -2
+sheepuff_pink	generated/sheepuff/pink_head	0 2 -10 4 7 0
+sheepuff_pink	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_pink	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_pink	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_pink	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_purple	generated/sheepuff/body	0 0 0
+sheepuff_purple	generated/sheepuff/purple_fleece	0 0 -2
+sheepuff_purple	generated/sheepuff/purple_head	0 2 -10 4 7 0
+sheepuff_purple	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_purple	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_purple	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_purple	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_red	generated/sheepuff/body	0 0 0
+sheepuff_red	generated/sheepuff/red_fleece	0 0 -2
+sheepuff_red	generated/sheepuff/red_head	0 2 -10 4 7 0
+sheepuff_red	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_red	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_red	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_red	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+sheepuff_yellow	generated/sheepuff/body	0 0 0
+sheepuff_yellow	generated/sheepuff/yellow_fleece	0 0 -2
+sheepuff_yellow	generated/sheepuff/yellow_head	0 2 -10 4 7 0
+sheepuff_yellow	generated/sheepuff/left_back_leg	-5 -7 5 -8 0 0
+sheepuff_yellow	generated/sheepuff/left_front_leg	-5 -7 -7 8 0 0
+sheepuff_yellow	generated/sheepuff/right_back_leg	5 -7 5 8 0 0
+sheepuff_yellow	generated/sheepuff/right_front_leg	5 -7 -7 -8 0 0
+skyak	generated/flying_cow/body	0 0 0
+skyak	generated/flying_cow/head	0 3 -19 0 5 0
+skyak	generated/flying_cow/left_wing	-8 5 -14 0 -24 -18
+skyak	generated/flying_cow/right_wing	8 5 -14 0 24 18
+skyak	generated/flying_cow/left_back_leg	-5 -8 0 7 0 0
+skyak	generated/flying_cow/left_front_leg	-5 -8 -14 -7 0 0
+skyak	generated/flying_cow/right_back_leg	5 -8 0 -7 0 0
+skyak	generated/flying_cow/right_front_leg	5 -8 -14 7 0 0
+spring_allay	entities/spring/allay/allay_head	0 5.45 0 0 14.5 2
+spring_allay	entities/spring/allay/allay_body	0 0 0 -7 0 0
+spring_allay	entities/spring/allay/allay_arms	0 0.6 -5.5 0 0 0 0.89 1 1
+spring_allay	entities/spring/allay/allay_wing	-0.87 -2.3 1 0 25 -24 1 1 1 0 -3 1
+spring_allay	entities/spring/allay/allay_wing	0.87 -2.3 1 0 -25 24 -1 1 1 0 -3 1
+spring_cave_spider	entities/spring/cave_spider/cave_spider_body	0 0 0
+spring_cave_spider	entities/spring/cave_spider/cave_spider_head	0 0.25 -2 7 6.525 0
+spring_cave_spider	entities/spring/cave_spider/cave_spider_left_leg	-2 0 -2 0 -45 27
+spring_cave_spider	entities/spring/cave_spider/cave_spider_left_leg	-2 0 -0.6 0 -15 23
+spring_cave_spider	entities/spring/cave_spider/cave_spider_left_leg	-2 0 0.8 0 15 23
+spring_cave_spider	entities/spring/cave_spider/cave_spider_left_leg	-2 0 2.2 0 45 27
+spring_cave_spider	entities/spring/cave_spider/cave_spider_right_leg	2 0 -2 0 45 -27
+spring_cave_spider	entities/spring/cave_spider/cave_spider_right_leg	2 0 -0.6 0 15 -23
+spring_cave_spider	entities/spring/cave_spider/cave_spider_right_leg	2 0 0.8 0 -15 -23
+spring_cave_spider	entities/spring/cave_spider/cave_spider_right_leg	2 0 2.2 0 -45 -27
+spring_chicken	entities/spring/chicken/chicken_body	0 7.5 0 -90 0 0
+spring_chicken	entities/spring/chicken/chicken_head	0 8 -3 4 8.7 2
+spring_chicken	entities/spring/chicken/chicken_left_wing	2.9 10 0 -6 0 16
+spring_chicken	entities/spring/chicken/chicken_leg	-1.05 5 1 -5 0 0
+spring_chicken	entities/spring/chicken/chicken_right_wing	-2.9 10 0 -6 0 -16
+spring_chicken	entities/spring/chicken/chicken_leg	2.05 5 1 5 0 0
+spring_chicken_baby	generated/spring_chicken_baby/body	0 0 0
+spring_chicken_baby	generated/spring_chicken_baby/left_wing	1.87 0.3 1.4 4 0 -33
+spring_chicken_baby	generated/spring_chicken_baby/left_leg	0.97 -1.59 1.55 -12 0 0
+spring_chicken_baby	generated/spring_chicken_baby/right_wing	-1.87 0.3 1.4 4 0 33
+spring_chicken_baby	generated/spring_chicken_baby/right_leg	-0.97 -1.59 1.55 12 0 0
+spring_chicken_baby	generated/spring_chicken_baby/shell	0 3.79 1.36 -11 0 -9 0.68 0.68 0.68
+spring_cow	entities/spring/cow/cow_body	0 16 1 -90 0 0
+spring_cow	entities/spring/cow/cow_head	0 20 -7 5 14.5 -3
+spring_cow	entities/spring/cow/cow_leg	-4 12 -5 10 0 -2
+spring_cow	entities/spring/cow/cow_leg	-4 12 7 -10 0 -2
+spring_cow	entities/spring/cow/cow_leg	4 12 -5 -10 0 2
+spring_cow	entities/spring/cow/cow_leg	4 12 7 10 0 2
+spring_cow_baby	generated/spring_cow_baby/body	0 0 0 0 0 0 1 1 1 3 4 5
+spring_cow_baby	generated/spring_cow_baby/head	0 1 -5.5 5 7.975 -4
+spring_cow_baby	generated/spring_cow_baby/left_front_leg	2.5 -2.65 -4.5 8 0 2
+spring_cow_baby	generated/spring_cow_baby/left_hind_leg	2.5 -2.65 4.5 -8 0 2
+spring_cow_baby	generated/spring_cow_baby/right_front_leg	-2.5 -2.65 -4.5 -8 0 -2
+spring_cow_baby	generated/spring_cow_baby/right_hind_leg	-2.5 -2.65 4.5 8 0 -2
+spring_creeper	entities/spring/creeper/creeper_body	0 0 0
+spring_creeper	entities/spring/creeper/creeper_head	0 0 0 8 14.5 4
+spring_creeper	entities/spring/creeper/creeper_leg	-1.98 -11.88 -2 10 0 -2
+spring_creeper	entities/spring/creeper/creeper_leg	-1.98 -11.88 2 -10 0 -2
+spring_creeper	entities/spring/creeper/creeper_leg	1.98 -11.88 -2 -10 0 2
+spring_creeper	entities/spring/creeper/creeper_leg	1.98 -11.88 2 10 0 2
+spring_eel	entities/spring/eel/eel_head	0 0 0 24 0 0
+spring_eel	entities/spring/eel/eel_jaw	0 0 0 -14 0 0
+spring_eel	entities/spring/eel/eel_body_0	0 -1.6841 5.5083 17 0 0
+spring_eel	entities/spring/eel/eel_body_1	0 -5.9831 16.1488 27 0 0
+spring_eel	entities/spring/eel/eel_body_2	0 -7.996 27.0095 -6 0 0
+spring_eel	entities/spring/eel/eel_body_3	0 -7.3939 32.7379 -32 0 0
+spring_enderman	entities/spring/enderman/enderman_body	0 0 0
+spring_enderman	entities/spring/enderman/enderman_head	0 0 0 9 14.5 -3
+spring_enderman	entities/spring/enderman/enderman_left_leg	-1.05 -5.88 0 -4 0 -5
+spring_enderman	entities/spring/enderman/enderman_left_arm	-2.48 -1 0 7 0 -8
+spring_enderman	entities/spring/enderman/enderman_right_leg	1.05 -5.88 0 4 0 5
+spring_enderman	entities/spring/enderman/enderman_right_arm	2.48 -1 0 -7 0 8
+spring_glare	entities/spring/glare/glare_head	0 0 0
+spring_glare	entities/spring/glare/glare_pupils	0 0 -0.15
+spring_glare	entities/spring/glare/glare_tail	0 -6 1 -12 0 0
+spring_glare	entities/spring/glare/glare_tail_end	0 -11 3 -20 0 0
+spring_grizzly_bear	entities/spring/grizzly_bear/grizzly_bear_body	0 0 6
+spring_grizzly_bear	entities/spring/grizzly_bear/grizzly_bear_body_front	0 1 -6
+spring_grizzly_bear	entities/spring/grizzly_bear/grizzly_bear_head	0 7 -16 4 14.5 -2
+spring_grizzly_bear	entities/spring/grizzly_bear/grizzly_bear_leg_back	-6 -7 9 -10 0 0
+spring_grizzly_bear	entities/spring/grizzly_bear/grizzly_bear_leg_front	-5.5 -7 -9 10 0 0
+spring_grizzly_bear	entities/spring/grizzly_bear/grizzly_bear_leg_back	6 -7 9 10 0 0
+spring_grizzly_bear	entities/spring/grizzly_bear/grizzly_bear_leg_front	5.5 -7 -9 -10 0 0
+spring_grizzly_bear_baby	generated/spring_grizzly_bear_baby/body	0 0 0 0 0 0 0.4688 0.4688 0.4688 -0 0 -3.7882
+spring_grizzly_bear_baby	generated/spring_grizzly_bear_baby/head	0 1.6 -8.3 3 7.975 -4 0.4688 0.4688 0.4688 0 -4.3918 2.1333
+spring_grizzly_bear_baby	generated/spring_grizzly_bear_baby/left_front_leg	-2.94 -5.65 -4.35 -9 0 -3 0.5 0.5 0.5
+spring_grizzly_bear_baby	generated/spring_grizzly_bear_baby/left_back_leg	-2.94 -5.65 4.35 9 0 -3 0.5 0.5 0.5
+spring_grizzly_bear_baby	generated/spring_grizzly_bear_baby/right_front_leg	2.94 -5.65 -4.35 9 0 3 0.5 0.5 0.5
+spring_grizzly_bear_baby	generated/spring_grizzly_bear_baby/right_back_leg	2.94 -5.65 4.35 -9 0 3 0.5 0.5 0.5
+spring_gullet	entities/spring/gullet/gullet_head	0 11 -3 18 0 0
+spring_gullet	entities/spring/gullet/gullet_jaw	0 5 -3 -9 0 0
+spring_gullet	entities/spring/gullet/gullet_body	0 7 7 0 90 0
+spring_gullet	entities/spring/gullet/gullet_leg	0 2 6
+spring_pig	entities/spring/pig/pig_body	0 12 1 -90 0 0
+spring_pig	entities/spring/pig/pig_head	0 12 -7 5 14.5 -3
+spring_pig	entities/spring/pig/pig_leg	-3 6 -4 10 0 -2
+spring_pig	entities/spring/pig/pig_leg	-3 6 6 -10 0 -2
+spring_pig	entities/spring/pig/pig_leg	3 6 -4 -10 0 2
+spring_pig	entities/spring/pig/pig_leg	3 6 6 10 0 2
+spring_pig_baby	generated/spring_pig_baby/body	0 0 0
+spring_pig_baby	generated/spring_pig_baby/head	0 -0.2 -4.1 4 7.975 -4
+spring_pig_baby	generated/spring_pig_baby/left_front_leg	2.45 -2.75 -3.4 8 0 2
+spring_pig_baby	generated/spring_pig_baby/left_hind_leg	2.45 -2.75 3.4 -8 0 2
+spring_pig_baby	generated/spring_pig_baby/right_front_leg	-2.45 -2.75 -3.4 -8 0 -2
+spring_pig_baby	generated/spring_pig_baby/right_hind_leg	-2.45 -2.75 3.4 8 0 -2
+spring_rabbit	entities/spring/rabbit/rabbit_body	0 5 8 20 0 0
+spring_rabbit	entities/spring/rabbit/rabbit_head	0 8 -1 2 14.5 -3
+spring_rabbit	entities/spring/rabbit/rabbit_left_back_leg	-3 6.5133 3.7 22.5 0 0
+spring_rabbit	entities/spring/rabbit/rabbit_left_front_leg	-3 7 -1 10 0 0
+spring_rabbit	entities/spring/rabbit/rabbit_right_back_leg	3 6.5133 3.7 22.5 0 0
+spring_rabbit	entities/spring/rabbit/rabbit_right_front_leg	3 7 -1 10 0 0
+spring_rabbit_baby	generated/spring_rabbit_baby/body	0 3.433 0.25 0 0 0 1 1 1 0 2.433 -1.35
+spring_rabbit_baby	generated/spring_rabbit_baby/head	0 6 -1 3 7.975 -4
+spring_rabbit_baby	generated/spring_rabbit_baby/left_ear	-1.28 9.6195 -1.105 -11 7.975 10
+spring_rabbit_baby	generated/spring_rabbit_baby/left_front_leg	-1 1.576 -1.117 0 0 0 1 1 1 0 -1 0.25
+spring_rabbit_baby	generated/spring_rabbit_baby/left_hind_leg	-2.268 0.5 1.646 0 90 0 1 1 1 -3.7929 0 0.8358
+spring_rabbit_baby	generated/spring_rabbit_baby/right_ear	1.6838 9.4122 -1.5212 1 7.975 -10
+spring_rabbit_baby	generated/spring_rabbit_baby/right_front_leg	1 1.576 -1.117 0 0 0 1 1 1 0 -1 0.25
+spring_rabbit_baby	generated/spring_rabbit_baby/right_hind_leg	2.354 0.5 1.632 0 -90 0 1 1 1 3.7929 0 0.8358
+spring_rabbit_baby	generated/spring_rabbit_baby/tail	0 3.415 4.28 0 0 0 1 1 1 0 0.2151 0.6811
+spring_skeleton	entities/spring/skeleton/skeleton_body	0 0 0 0 0 0 1 -1 1
+spring_skeleton	entities/spring/skeleton/skeleton_head	0 0 0 6 14.5 -3 1 -1 1
+spring_skeleton	entities/spring/skeleton/skeleton_left_leg	-2 -12 0.1 -23 0 -6 1 -1 1
+spring_skeleton	entities/spring/skeleton/skeleton_left_arm	-5 -2 0 26 0 -39 1 -1 1
+spring_skeleton	entities/spring/skeleton/skeleton_right_leg	2 -12 0.1 23 0 6 1 -1 1
+spring_skeleton	entities/spring/skeleton/skeleton_right_arm	5 -2 0 -26 0 39 1 -1 1
+spring_spider	entities/spring/spider/spider_body	0 0 0
+spring_spider	entities/spring/spider/spider_head	0 0.25 -2 7 6.525 0
+spring_spider	entities/spring/spider/spider_left_leg	-2 0 -2 0 -45 27
+spring_spider	entities/spring/spider/spider_left_leg	-2 0 -0.6 0 -15 23
+spring_spider	entities/spring/spider/spider_left_leg	-2 0 0.8 0 15 23
+spring_spider	entities/spring/spider/spider_left_leg	-2 0 2.2 0 45 27
+spring_spider	entities/spring/spider/spider_right_leg	2 0 -2 0 45 -27
+spring_spider	entities/spring/spider/spider_right_leg	2 0 -0.6 0 15 -23
+spring_spider	entities/spring/spider/spider_right_leg	2 0 0.8 0 -15 -23
+spring_spider	entities/spring/spider/spider_right_leg	2 0 2.2 0 -45 -27
+spring_witch	entities/spring/witch/witch_body	0 0 0
+spring_witch	entities/spring/witch/witch_head	0 0 0 3 14.5 2
+spring_witch	entities/spring/witch/witch_nose	-0.0099 2.9858 0.3647 3 14.5 2
+spring_witch	entities/spring/witch/witch_left_leg	-1.95 -12 0 -9 0 -2
+spring_witch	entities/spring/witch/witch_right_leg	1.95 -12 0 9 0 2
+spring_zombie	entities/spring/zombie/zombie_body	0 0 0
+spring_zombie	entities/spring/zombie/zombie_head	0 0 0 6 14.5 -3
+spring_zombie	entities/spring/zombie/zombie_left_leg	-1.96 -12 0 -23 0 -6
+spring_zombie	entities/spring/zombie/zombie_left_arm	-4.92 -2 0 48 0 -6
+spring_zombie	entities/spring/zombie/zombie_right_leg	1.96 -12 0 23 0 6
+spring_zombie	entities/spring/zombie/zombie_right_arm	4.92 -2 0 78 0 6
+spring_zombie_baby	generated/spring_zombie_baby/body	0 0 0
+spring_zombie_baby	generated/spring_zombie_baby/head	0 2.25 0 7 7.975 -4
+spring_zombie_baby	generated/spring_zombie_baby/left_leg	-1 -2.45 0 -27 0 -4
+spring_zombie_baby	generated/spring_zombie_baby/left_arm	-2.98 1.45 0 61 0 -10
+spring_zombie_baby	generated/spring_zombie_baby/right_leg	1 -2.45 0 27 0 4
+spring_zombie_baby	generated/spring_zombie_baby/right_arm	2.98 1.45 0 89 0 10
+strata_golem	entities/strata_golem/strata_golem_roll	0 0 0
+summer_cave_spider	entities/summer/cave_spider/cave_spider_body	0 0 0
+summer_cave_spider	entities/summer/cave_spider/cave_spider_head	0 0.25 -2 7 6.525 0
+summer_cave_spider	entities/summer/cave_spider/cave_spider_left_leg	-2 0 -2 0 -45 27
+summer_cave_spider	entities/summer/cave_spider/cave_spider_left_leg	-2 0 -0.6 0 -15 23
+summer_cave_spider	entities/summer/cave_spider/cave_spider_left_leg	-2 0 0.8 0 15 23
+summer_cave_spider	entities/summer/cave_spider/cave_spider_left_leg	-2 0 2.2 0 45 27
+summer_cave_spider	entities/summer/cave_spider/cave_spider_right_leg	2 0 -2 0 45 -27
+summer_cave_spider	entities/summer/cave_spider/cave_spider_right_leg	2 0 -0.6 0 15 -23
+summer_cave_spider	entities/summer/cave_spider/cave_spider_right_leg	2 0 0.8 0 -15 -23
+summer_cave_spider	entities/summer/cave_spider/cave_spider_right_leg	2 0 2.2 0 -45 -27
+summer_chicken	entities/summer/chicken/chicken_body	0 7.5 0 -90 0 0
+summer_chicken	entities/summer/chicken/chicken_head	0 8 -3 4 8.7 2
+summer_chicken	entities/summer/chicken/chicken_left_wing	2.9 10 0 -6 0 16
+summer_chicken	entities/summer/chicken/chicken_leg	-1.05 5 1 -5 0 0
+summer_chicken	entities/summer/chicken/chicken_right_wing	-2.9 10 0 -6 0 -16
+summer_chicken	entities/summer/chicken/chicken_leg	2.05 5 1 5 0 0
+summer_chicken_baby	generated/summer_chicken_baby/body	0 0 0
+summer_chicken_baby	generated/summer_chicken_baby/left_wing	1.87 0.3 1.4 4 0 -33
+summer_chicken_baby	generated/summer_chicken_baby/left_leg	0.97 -1.59 1.55 -12 0 0
+summer_chicken_baby	generated/summer_chicken_baby/right_wing	-1.87 0.3 1.4 4 0 33
+summer_chicken_baby	generated/summer_chicken_baby/right_leg	-0.97 -1.59 1.55 12 0 0
+summer_cow	entities/summer/cow/cow_body	0 16 1 -90 0 0
+summer_cow	entities/summer/cow/cow_head	0 20 -7 5 14.5 -3
+summer_cow	entities/summer/cow/cow_leg	-4 12 -5 10 0 -2
+summer_cow	entities/summer/cow/cow_leg	-4 12 7 -10 0 -2
+summer_cow	entities/summer/cow/cow_leg	4 12 -5 -10 0 2
+summer_cow	entities/summer/cow/cow_leg	4 12 7 10 0 2
+summer_cow_baby	generated/summer_cow_baby/body	0 0 0 0 0 0 1 1 1 3 4 5
+summer_cow_baby	generated/summer_cow_baby/head	0 1 -5.5 5 7.975 -4
+summer_cow_baby	generated/summer_cow_baby/left_front_leg	2.5 -2.65 -4.5 8 0 2
+summer_cow_baby	generated/summer_cow_baby/left_hind_leg	2.5 -2.65 4.5 -8 0 2
+summer_cow_baby	generated/summer_cow_baby/right_front_leg	-2.5 -2.65 -4.5 -8 0 -2
+summer_cow_baby	generated/summer_cow_baby/right_hind_leg	-2.5 -2.65 4.5 8 0 -2
+summer_cow_baby	generated/summer_cow_baby/hat	0 5.45 -7.75 6 7.975 -7
+summer_creeper	entities/summer/creeper/creeper_body	0 0 0
+summer_creeper	entities/summer/creeper/creeper_head	0 0 0 8 14.5 4
+summer_creeper	entities/summer/creeper/creeper_leg	-1.98 -11.88 -2 10 0 -2
+summer_creeper	entities/summer/creeper/creeper_leg	-1.98 -11.88 2 -10 0 -2
+summer_creeper	entities/summer/creeper/creeper_leg	1.98 -11.88 -2 -10 0 2
+summer_creeper	entities/summer/creeper/creeper_leg	1.98 -11.88 2 10 0 2
+summer_dolphin	entities/summer/dolphin/dolphin_body	0 0 0
+summer_dolphin	entities/summer/dolphin/dolphin_back_fin	0 7 -2 0 0 0 1 -1 1
+summer_dolphin	entities/summer/dolphin/dolphin_tail	0 3.6 12 23 0 0
+summer_dolphin	entities/summer/dolphin/dolphin_tail_fin	0 -0.6 21 -6 0 0
+summer_dolphin	entities/summer/dolphin/dolphin_left_fin	-3 1 3 10 -15 42
+summer_dolphin	entities/summer/dolphin/dolphin_right_fin	3 1 3 10 15 -42
+summer_dolphin_baby	generated/summer_dolphin_baby/body	0 0 0
+summer_dolphin_baby	generated/summer_dolphin_baby/head	0 -1 -4
+summer_dolphin_baby	generated/summer_dolphin_baby/nose	0 -1.19 -8
+summer_dolphin_baby	generated/summer_dolphin_baby/back_fin	0 2.4 -1.8 -24 0 0
+summer_dolphin_baby	generated/summer_dolphin_baby/tail	0 -0.3 3.33 16 0 0
+summer_dolphin_baby	generated/summer_dolphin_baby/tail_fin	0 -2.37 9.6 -11 0 0
+summer_dolphin_baby	generated/summer_dolphin_baby/left_fin	-2.46 -1 -2 12 -28 34
+summer_dolphin_baby	generated/summer_dolphin_baby/right_fin	2.46 -1 -2 12 28 -34
+summer_eel	entities/summer/eel/eel_head	0 0 0 24 0 0
+summer_eel	entities/summer/eel/eel_jaw	0 0 0 -14 0 0
+summer_eel	entities/summer/eel/eel_body_0	0 -1.6841 5.5083 17 0 0
+summer_eel	entities/summer/eel/eel_body_1	0 -5.9831 16.1488 27 0 0
+summer_eel	entities/summer/eel/eel_body_2	0 -7.996 27.0095 -6 0 0
+summer_eel	entities/summer/eel/eel_body_3	0 -7.3939 32.7379 -32 0 0
+summer_enderman	entities/summer/enderman/enderman_body	0 0 0
+summer_enderman	entities/summer/enderman/enderman_head	0 0 0 12 14.5 -3
+summer_enderman	entities/summer/enderman/enderman_left_leg	-1.05 -5.88 0 -4 0 -5
+summer_enderman	entities/summer/enderman/enderman_left_arm	-2.48 -1 0 7 0 -8
+summer_enderman	entities/summer/enderman/enderman_right_leg	1.05 -5.88 0 4 0 5
+summer_enderman	entities/summer/enderman/enderman_right_arm	2.48 -1 0 -7 0 8
+summer_glow_squid	entities/summer/glow_squid/glow_squid_body	0 0 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	1.7986 -7.5 4.3422 -23.3149 22.5 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	4.3422 -7.5 1.7986 -11.5558 67.5 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	4.3422 -7.5 -1.7986 -11.5558 112.5 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	1.7986 -7.5 -4.3422 -23.3149 157.5 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	-1.7986 -7.5 -4.3422 -6.6851 202.5 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	-4.3422 -7.5 -1.7986 -18.4442 247.5 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	-4.3422 -7.5 1.7986 -18.4442 292.5 0
+summer_glow_squid	entities/summer/glow_squid/glow_squid_tentacle	-1.7986 -7.5 4.3422 -6.6851 337.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/body	0 0 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle0	1.1098 -4.4 2.6793 -8.1732 22.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle1	2.6793 -4.4 1.1098 -21.2388 67.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle2	2.6793 -4.4 -1.1098 -2.7612 112.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle3	1.1098 -4.4 -2.6793 -15.8268 157.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle4	-1.1098 -4.4 -2.6793 -15.8268 202.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle5	-2.6793 -4.4 -1.1098 -2.7612 247.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle6	-2.6793 -4.4 1.1098 -21.2388 292.5 0
+summer_glow_squid_baby	generated/summer_glow_squid_baby/tentacle7	-1.1098 -4.4 2.6793 -8.1732 337.5 0
+summer_pig	entities/summer/pig/pig_body	0 12 1 -90 0 0
+summer_pig	entities/summer/pig/pig_head	0 12 -7 5 14.5 -3
+summer_pig	entities/summer/pig/pig_leg	-3 6 -4 10 0 -2
+summer_pig	entities/summer/pig/pig_leg_back	-3 6 6 -10 0 -2
+summer_pig	entities/summer/pig/pig_leg	3 6 -4 -10 0 2
+summer_pig	entities/summer/pig/pig_leg_back	3 6 6 10 0 2
+summer_pig_baby	generated/summer_pig_baby/body	0 0 0
+summer_pig_baby	generated/summer_pig_baby/head	0 -0.2 -4.1 4 7.975 -4
+summer_pig_baby	generated/summer_pig_baby/left_front_leg	2.45 -2.75 -3.4 8 0 2
+summer_pig_baby	generated/summer_pig_baby/left_hind_leg	2.45 -2.75 3.4 -8 0 2
+summer_pig_baby	generated/summer_pig_baby/right_front_leg	-2.45 -2.75 -3.4 -8 0 -2
+summer_pig_baby	generated/summer_pig_baby/right_hind_leg	-2.45 -2.75 3.4 8 0 -2
+summer_pig_baby	generated/summer_pig_baby/leftear	-3.2369 3.2012 -5.9213 4 7.975 -4
+summer_pig_baby	generated/summer_pig_baby/rightear	3.0463 2.7618 -6.8037 4 7.975 -4
+summer_pig_baby	generated/summer_pig_baby/lei	0 0.54 -2.3 0 0 0 0.84 0.84 0.84
+summer_pig_baby	generated/summer_pig_baby/tail	0 1.3 3.6
+summer_skeleton	entities/summer/skeleton/skeleton_body	0 0 0 0 0 0 1 -1 -1
+summer_skeleton	entities/summer/skeleton/skeleton_head	0 0 0 6 14.5 -3 1 -1 1
+summer_skeleton	entities/summer/skeleton/skeleton_left_leg	-2 -12 0.1 -23 0 -6 1 -1 1
+summer_skeleton	entities/summer/skeleton/skeleton_left_arm	-5 -2 0 26 0 -39 1 -1 1
+summer_skeleton	entities/summer/skeleton/skeleton_right_leg	2 -12 0.1 23 0 6 1 -1 1
+summer_skeleton	entities/summer/skeleton/skeleton_right_arm	5 -2 0 -26 0 39 1 -1 1
+summer_spider	entities/summer/spider/spider_body	0 0 0
+summer_spider	entities/summer/spider/spider_head	0 0.25 -2 7 6.525 0
+summer_spider	entities/summer/spider/spider_left_leg	-2 0 -2 0 -45 27
+summer_spider	entities/summer/spider/spider_left_leg	-2 0 -0.6 0 -15 23
+summer_spider	entities/summer/spider/spider_left_leg	-2 0 0.8 0 15 23
+summer_spider	entities/summer/spider/spider_left_leg	-2 0 2.2 0 45 27
+summer_spider	entities/summer/spider/spider_right_leg	2 0 -2 0 45 -27
+summer_spider	entities/summer/spider/spider_right_leg	2 0 -0.6 0 15 -23
+summer_spider	entities/summer/spider/spider_right_leg	2 0 0.8 0 -15 -23
+summer_spider	entities/summer/spider/spider_right_leg	2 0 2.2 0 -45 -27
+summer_squid	entities/summer/squid/squid_body	0 0 0
+summer_squid	entities/summer/squid/squid_tentacle	1.7986 -7.5 4.3422 -23.3149 22.5 0
+summer_squid	entities/summer/squid/squid_tentacle	4.3422 -7.5 1.7986 -11.5558 67.5 0
+summer_squid	entities/summer/squid/squid_tentacle	4.3422 -7.5 -1.7986 -11.5558 112.5 0
+summer_squid	entities/summer/squid/squid_tentacle	1.7986 -7.5 -4.3422 -23.3149 157.5 0
+summer_squid	entities/summer/squid/squid_tentacle	-1.7986 -7.5 -4.3422 -6.6851 202.5 0
+summer_squid	entities/summer/squid/squid_tentacle	-4.3422 -7.5 -1.7986 -18.4442 247.5 0
+summer_squid	entities/summer/squid/squid_tentacle	-4.3422 -7.5 1.7986 -18.4442 292.5 0
+summer_squid	entities/summer/squid/squid_tentacle	-1.7986 -7.5 4.3422 -6.6851 337.5 0
+summer_squid_baby	generated/summer_squid_baby/body	0 0 0
+summer_squid_baby	generated/summer_squid_baby/tentacle0	1.1098 -4.4 2.6793 -8.1732 22.5 0
+summer_squid_baby	generated/summer_squid_baby/tentacle1	2.6793 -4.4 1.1098 -21.2388 67.5 0
+summer_squid_baby	generated/summer_squid_baby/tentacle2	2.6793 -4.4 -1.1098 -2.7612 112.5 0
+summer_squid_baby	generated/summer_squid_baby/tentacle3	1.1098 -4.4 -2.6793 -15.8268 157.5 0
+summer_squid_baby	generated/summer_squid_baby/tentacle4	-1.1098 -4.4 -2.6793 -15.8268 202.5 0
+summer_squid_baby	generated/summer_squid_baby/tentacle5	-2.6793 -4.4 -1.1098 -2.7612 247.5 0
+summer_squid_baby	generated/summer_squid_baby/tentacle6	-2.6793 -4.4 1.1098 -21.2388 292.5 0
+summer_squid_baby	generated/summer_squid_baby/tentacle7	-1.1098 -4.4 2.6793 -8.1732 337.5 0
+summer_turtle	entities/summer/turtle/turtle_body	0 8 -13 -90 0 0
+summer_turtle	entities/summer/turtle/turtle_head	0 2 -12.6 2 14.5 0
+summer_turtle	entities/summer/turtle/turtle_left_front_leg	-8 -2 -7 0 18 12
+summer_turtle	entities/summer/turtle/turtle_left_hind_leg	-5 -3 8 5 -12 0
+summer_turtle	entities/summer/turtle/turtle_right_front_leg	8 -2 -7 0 -18 -12
+summer_turtle	entities/summer/turtle/turtle_right_hind_leg	5 -3 8 5 12 0
+summer_turtle_baby	generated/summer_turtle_baby/body	0 0 0
+summer_turtle_baby	generated/summer_turtle_baby/head	0 -0.4 -1.6 7 7.975 0
+summer_turtle_baby	generated/summer_turtle_baby/left_front_leg	-1.76 0 -1.14 0 24 11
+summer_turtle_baby	generated/summer_turtle_baby/left_hind_leg	-1.68 0 1.46 0 -38 -8
+summer_turtle_baby	generated/summer_turtle_baby/right_front_leg	1.76 0 -1.14 0 -24 -11
+summer_turtle_baby	generated/summer_turtle_baby/right_hind_leg	1.68 0 1.46 0 38 8
+summer_zombie	entities/summer/zombie/zombie_body	0 0 0
+summer_zombie	entities/summer/zombie/zombie_head	0 0 0 6 14.5 -3
+summer_zombie	entities/summer/zombie/zombie_left_leg	-1.96 -12 0 -23 0 -6
+summer_zombie	entities/summer/zombie/zombie_left_arm	-4.92 -2 0 48 0 -6
+summer_zombie	entities/summer/zombie/zombie_right_leg	1.96 -12 0 23 0 6
+summer_zombie	entities/summer/zombie/zombie_right_arm	4.92 -2 0 78 0 6
+summer_zombie_baby	generated/summer_zombie_baby/body	0 0 0
+summer_zombie_baby	generated/summer_zombie_baby/head	0 2.25 0 7 7.975 -4
+summer_zombie_baby	generated/summer_zombie_baby/left_leg	-1 -2.45 0 -27 0 -4
+summer_zombie_baby	generated/summer_zombie_baby/left_arm	-2.98 1.45 0 61 0 -10
+summer_zombie_baby	generated/summer_zombie_baby/right_leg	1 -2.45 0 27 0 4
+summer_zombie_baby	generated/summer_zombie_baby/right_arm	2.98 1.45 0 89 0 10
+toxic_sporent	entities/sporent/toxic/sporent_head_poison	0 7.5 0
+toxic_sporent	entities/sporent/toxic/sporent_toxic_body	0 0 0
+toxic_sporent	entities/sporent/toxic/sporent_toxic_arm	-8 0 0
+toxic_sporent	entities/sporent/toxic/sporent_toxic_arm	8 0 0
+toxic_sporent	entities/sporent/toxic/sporent_toxic_leg	-4 -7 -4
+toxic_sporent	entities/sporent/toxic/sporent_toxic_leg	-4 -7 4
+toxic_sporent	entities/sporent/toxic/sporent_toxic_leg	4 -7 -4
+toxic_sporent	entities/sporent/toxic/sporent_toxic_leg	4 -7 4
+wraith	entities/wraith/wraith_head	0 10 -1 5 0 0
+wraith	entities/wraith/wraith_body	0 0 0 -46 0 0
+wraith	entities/wraith/wraith_arm	0 1 -1 6 0 0
+zephyr	generated/zephyr/body	0 0 0
+zephyr	generated/zephyr/left_arm	-10 2 -2
+zephyr	generated/zephyr/right_arm	10 2 -2
+zephyr	generated/zephyr/tail_0	0 1 3
+zephyr	generated/zephyr/tail_1	0 1 18
+zephyr	generated/zephyr/tail_2	0 1 29

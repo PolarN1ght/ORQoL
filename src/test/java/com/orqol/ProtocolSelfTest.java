@@ -28,25 +28,71 @@ public final class ProtocolSelfTest {
 		expectEquals("name tag offset cleared on unload", OrState.nameOffset(7, -1.0), -1.0);
 
 		var cfg = new com.orqol.config.OrqolConfig();
+		expectTrue("city options default off", !cfg.mainCityPerformanceMode && !cfg.skipCityDisplayShadows);
+		for (boolean performance : new boolean[]{false, true}) {
+			for (boolean shadowsOnly : new boolean[]{false, true}) {
+				cfg.mainCityPerformanceMode = performance;
+				cfg.skipCityDisplayShadows = shadowsOnly;
+				String options = " performance=" + performance + " shadowsOnly=" + shadowsOnly;
+				for (String landmark : new String[]{"Origin Isles", "Founders Fountain", "Marketplace",
+						"Air Balloon Platform", "Cosmo's Cosmetics", "Fabrick Furniture", "Badger's Cabin"}) {
+					OrState.setLocation(landmark);
+					expectTrue("city " + landmark + options, cfg.mainCityPerformanceActive() == performance
+						&& cfg.skipDisplayShadows() == (performance || shadowsOnly));
+				}
+				for (String other : new String[]{"Alex's Realm", "Origin Isles's Realm", "Open World Red",
+						"Krampus Trap", "Unknown", "", null}) {
+					OrState.setLocation("Origin Isles");
+					OrState.setLocation(other);
+					expectTrue("leave for " + other + options, !cfg.mainCityPerformanceActive() && !cfg.skipDisplayShadows());
+				}
+				OrState.setLocation("Founders Fountain");
+				expectTrue("return to city" + options, cfg.mainCityPerformanceActive() == performance
+					&& cfg.skipDisplayShadows() == (performance || shadowsOnly));
+				OrState.clear();
+				expectTrue("disconnect resets city" + options, !cfg.mainCityPerformanceActive()
+					&& !cfg.skipDisplayShadows() && OrState.location() == null);
+			}
+		}
+		var bar = java.util.UUID.randomUUID();
+		var other = java.util.UUID.randomUUID();
+		OrState.LOCATION_BAR.updateName(bar, Component.literal("\uB002 Origin Isles\uF825"));
+		expectTrue("HUD alone cannot enable city rendering", !cfg.mainCityPerformanceActive() && !cfg.skipDisplayShadows());
+		var red = Component.literal("\uA201\uB002 Open World Red\uF825\uF822\uB001 12:26 AM\uF825");
+		OrState.LOCATION_BAR.add(bar, red, 1, null, null, false, false, false);
+		expectEquals("initial boss location", cfg.quickHomeLabel(), "OR1");
+		expectTrue("red scroll", cfg.scrollQuickHome(1) && cfg.scrollQuickHome(1));
+		OrState.LOCATION_BAR.updateName(other, Component.literal("Open World Yellow"));
+		OrState.LOCATION_BAR.remove(other);
+		expectEquals("unrelated boss ignored", cfg.quickHomeLabel(), "OR3");
+		OrState.LOCATION_BAR.updateName(bar, Component.literal("\uB002 Alex's ").append("Realm \uA459\uF825"));
+		expectEquals("boss location updated", cfg.quickHomeLabel(), "H1");
+		cfg.scrollQuickHome(1);
+		OrState.setLocation("Open World Yellow");
+		expectEquals("enhanced location takes priority", cfg.quickHomeLabel(), "OY1");
+		expectTrue("no change at minimum", !cfg.scrollQuickHome(-1));
+		OrState.setLocation("Open World Red");
+		expectEquals("red number shared between bar and enhanced", cfg.quickHomeLabel(), "OR3");
+		OrState.setLocation("Bob's Realm §f\uA45A");
+		expectEquals("realms share H", cfg.quickHomeLabel(), "H2");
+		OrState.setLocation("Marketplace");
+		cfg.scrollQuickHome(1);
 		OrState.setLocation("Origin Isles");
-		expectTrue("opt-in only", !cfg.skipDisplayShadows());
-		cfg.skipCityDisplayShadows = true;
-		for (String landmark : new String[]{"Origin Isles", "Founders Fountain", "Marketplace",
-				"Air Balloon Platform", "Cosmo's Cosmetics", "Fabrick Furniture", "Badger's Cabin"}) {
-			OrState.setLocation(landmark);
-			expectTrue("skip shadows in " + landmark, cfg.skipDisplayShadows() && !cfg.mainCityPerformanceMode);
-		}
-		for (String other : new String[]{"Alex's Realm", "Origin Isles's Realm", "Open World Red",
-				"Krampus Trap", "", null}) {
-			OrState.setLocation("Origin Isles");
-			OrState.setLocation(other);
-			expectTrue("restore shadows in " + other, !cfg.skipDisplayShadows());
-		}
-		OrState.setLocation("Founders Fountain");
+		expectEquals("landmarks share OI", cfg.quickHomeLabel(), "OI2");
+		OrState.setLocation(null);
+		expectEquals("level change clears both", cfg.quickHomeLabel(), "home1");
+		OrState.LOCATION_BAR.updateName(bar, red);
+		OrState.LOCATION_BAR.updateName(bar, Component.literal("\uB002 Open World Red"));
+		expectEquals("incomplete title replaces old location", cfg.quickHomeLabel(), "home1");
+		OrState.LOCATION_BAR.updateName(bar, red);
+		OrState.LOCATION_BAR.remove(bar);
+		expectEquals("location bar removed", cfg.quickHomeLabel(), "home1");
+		OrState.LOCATION_BAR.updateName(bar, red);
 		OrState.clear();
-		expectTrue("disconnect resets city", !cfg.skipDisplayShadows() && OrState.location() == null);
-		cfg.mainCityPerformanceMode = true;
-		expectTrue("original performance mode independent", cfg.skipDisplayShadows());
+		expectEquals("disconnect clears location bar", cfg.quickHomeLabel(), "home1");
+		OrState.setLocation("Red Open World");
+		expectEquals("red number after reconnect", cfg.quickHomeLabel(), "OR3");
+		OrState.clear();
 
 		if (failures > 0) {
 			System.out.println("FAILED: " + failures + " check(s)");

@@ -1,5 +1,6 @@
 package com.orqol.net;
 
+import com.orqol.lang.PlaceNames;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -14,6 +15,7 @@ import java.util.Map;
  * <p>目前只做数据落地与日志，渲染层随后接（多行名牌 / 背包背饰槽）。
  */
 public final class OrState {
+	public static final LocationBar LOCATION_BAR = new LocationBar();
 	private static volatile String location;
 	private static volatile boolean inOriginIsles;
 	private static final Map<Integer, List<Component>> NAME_LINES = new HashMap<>();
@@ -25,15 +27,16 @@ public final class OrState {
 
 	public static void setLocation(String value) {
 		location = value;
-		// The enhanced channel sends the local landmark instead of "Origin Isles" in town.
-		// Match only observed city names. Unknown locations and player realms retain shadows.
-		inOriginIsles = switch (value) {
-			case "Origin Isles", "Founders Fountain", "Air Balloon Platform", "Marketplace",
-				"Peanut's Pets", "Cosmo's Cosmetics", "Fabrick Furniture", "The Broken Record",
-				"Badger's Cabin", "Badger's Camp", "Ruby Exchange", "The Cemetery", "Greenhouse",
-				"Bundle Bazaar", "The Mines", "Museum of Artifacts", "Fracture Forge", "Auction House" -> true;
-			case null, default -> false;
-		};
+		inOriginIsles = PlaceNames.isOriginIsles(value);
+		if (value == null) {
+			LOCATION_BAR.clear();
+		}
+	}
+
+	/** Prefer the server's explicit position. Fall back to the untranslated HUD on clients without it. */
+	public static String locationOrBar() {
+		String current = location;
+		return current == null || current.isBlank() ? LOCATION_BAR.location() : current;
 	}
 
 	public static boolean inOriginIsles() {

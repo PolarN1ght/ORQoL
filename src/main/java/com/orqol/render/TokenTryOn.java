@@ -3,6 +3,7 @@ package com.orqol.render;
 import com.orqol.OrQol;
 import com.orqol.api.OrqolRenderState;
 import com.orqol.crafting.BrowserItems;
+import com.orqol.gui.AuctionListing;
 import com.orqol.render.TryOnModels.Outfit;
 import com.orqol.render.TryOnModels.Slot;
 import net.fabricmc.loader.api.FabricLoader;
@@ -13,6 +14,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState;
 import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Util;
@@ -27,26 +29,35 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
-/** Client-only presentation. Neither the player's equipment nor the REI stack is ever changed. */
+/** Client-only presentation. The player's equipment and the hovered stack are never changed. */
 public final class TokenTryOn {
 	private static Map<String, Outfit> outfits = Map.of();
 	private static String hovered, last;
 	private static long started, lastFrame;
-	private static boolean reported;
+	private static final com.orqol.util.RetryGuard<String> errors = new com.orqol.util.RetryGuard<>(512);
 
 	private TokenTryOn() {}
 
 	public static void reload(ResourceManager manager) {
 		hovered = last = null;
 		outfits = Map.of();
-		reported = false;
+		errors.clear();
+		CaptureNetPreview.reset();
 		var loader = FabricLoader.getInstance();
-		if (!loader.isModLoaded("itemzoomer") || !loader.isModLoaded("roughlyenoughitems")) return;
+		if (!loader.isModLoaded("itemzoomer")) return;
+		var stars = TryOnModels.dispatch(manager, "firework_star");
+		CaptureNetPreview.reload(manager, stars);
+		if (!(loader.isModLoaded("roughlyenoughitems") || loader.isModLoaded("jei"))) return;
 		try {
-			outfits = TryOnModels.load(manager);
+			outfits = TryOnModels.load(manager, stars);
 		} catch (IOException | RuntimeException ex) {
 			OrQol.LOGGER.warn("[ORQoL] Could not load cosmetic previews", ex);
 		}
+	}
+
+	public static void hoverAuction(ItemStack stack) {
+		if (outfits.isEmpty() || !stack.has(DataComponents.CUSTOM_DATA) || !BrowserItems.active()) return;
+		if (AuctionListing.matches(stack)) hover(stack);
 	}
 
 	// Item Zoomer copies its current stack for the animation. Keep only its canonical ID.
@@ -58,7 +69,7 @@ public final class TokenTryOn {
 	}
 
 	public static PictureInPictureRenderState preview(PictureInPictureRenderState picture, ItemStack token) {
-		if (hovered == null || !hovered.equals(BrowserItems.searchKey(token))) return picture;
+		if (hovered == null || errors.blocked(hovered) || !hovered.equals(BrowserItems.searchKey(token))) return picture;
 		var mc = Minecraft.getInstance();
 		int size = Math.min(picture.x1() - picture.x0(), picture.y1() - picture.y0());
 		if (mc.player == null || mc.level == null || size < 16) return picture;
@@ -67,10 +78,11 @@ public final class TokenTryOn {
 			if (!hovered.equals(last) || now - lastFrame > 400) started = now;
 			last = hovered;
 			lastFrame = now;
-			return pose(mc, outfits.get(hovered), picture, size, (now - started) / 1000f);
+			var result = pose(mc, outfits.get(hovered), picture, size, (now - started) / 1000f);
+			errors.success(hovered);
+			return result;
 		} catch (RuntimeException | LinkageError ex) {
-			if (!reported) OrQol.LOGGER.warn("[ORQoL] Falling back to the zoomed token for {}", hovered, ex);
-			reported = true;
+			if (errors.fail(hovered)) OrQol.LOGGER.warn("[ORQoL] Falling back to the zoomed token for {}", hovered, ex);
 			return picture;
 		}
 	}

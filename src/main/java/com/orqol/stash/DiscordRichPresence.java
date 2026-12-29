@@ -168,18 +168,8 @@ public final class DiscordRichPresence {
 	 * owner/trusted/visitor markers removed.
 	 */
 	public static String extractRealmName(String text) {
-		if (text == null) {
-			return null;
-		}
-		int start = text.indexOf('\uB002');
-		if (start < 0) {
-			return null;
-		}
-		int end = text.indexOf('\uF825', start + 1);
-		if (end < 0) {
-			return null;
-		}
-		String raw = text.substring(start + 1, end).strip();
+		String raw = com.orqol.net.LocationBar.extract(text);
+		if (raw == null) return null;
 		raw = raw.replace("\uA45A", "").replace("\uA457", "").replace("\uA459", "");
 		raw = raw.trim();
 		return raw.isEmpty() ? null : raw;

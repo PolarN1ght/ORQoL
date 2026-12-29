@@ -106,18 +106,19 @@ public final class OrqolConfigScreen extends RealmsScreen {
 		list.add(new Toggle("作物星级", "在物品格左上角用星星显示作物品质。", () -> OrqolConfig.get().cropStars, () -> flip(cfg -> cfg.cropStars = !cfg.cropStars)));
 		list.add(new Toggle("特殊颜色 Lore", "在可染色物品的说明中标明是否为特殊颜色。", () -> OrqolConfig.get().specialColorLore, () -> flip(cfg -> cfg.specialColorLore = !cfg.specialColorLore)));
 		list.add(new Toggle("表情选择器", "打开聊天时提供表情选择入口，点选即可插入表情。", () -> OrqolConfig.get().emojiPicker, () -> flip(cfg -> cfg.emojiPicker = !cfg.emojiPicker)));
-		list.add(new Toggle("快捷设家", "左键设家，Shift 加左键删除，右键查看列表。可用滚轮切换目标，操作会发送服务器命令。", () -> OrqolConfig.get().quickSethome, () -> flip(cfg -> cfg.quickSethome = !cfg.quickSethome)));
+		list.add(new Toggle("快捷设家", "名称随区域变化，滚轮切换编号，各区域分别记忆。左键设家，Shift 加左键删除，右键查看列表。操作会发送服务器命令。", () -> OrqolConfig.get().quickSethome, () -> flip(cfg -> cfg.quickSethome = !cfg.quickSethome)));
 		list.add(new Toggle("移除聊天指示条", "隐藏聊天消息旁的指示条，仅改变显示效果。", () -> OrqolConfig.get().removeChatIndicators, () -> flip(cfg -> cfg.removeChatIndicators = !cfg.removeChatIndicators)));
 		list.add(new Toggle("屏蔽 Genie 广告和提示音", "隐藏 Genie 随机推送的商店广告，并屏蔽对应提示音。", () -> OrqolConfig.get().hideGenieStoreAds, () -> flip(cfg -> cfg.hideGenieStoreAds = !cfg.hideGenieStoreAds)));
 		list.add(new Toggle("队伍消息提示音", "收到队伍聊天消息时播放提示音。", () -> OrqolConfig.get().partyPing, () -> flip(cfg -> cfg.partyPing = !cfg.partyPing)));
+		list.add(new Toggle("乐谱节奏补偿", "缓冲约 0.28 秒，按节奏对齐同拍音，保留原有音高。手动演奏也会延迟，想即时听音时可关闭。", () -> OrqolConfig.get().smoothInstruments, () -> flip(cfg -> cfg.smoothInstruments = !cfg.smoothInstruments)));
 		list.add(new Toggle("主播模式", "隐藏部分位置和领域信息，包括相关界面和 Discord 状态。不会遮挡所有聊天或个人信息。", () -> OrqolConfig.get().streamerMode, () -> flip(cfg -> cfg.streamerMode = !cfg.streamerMode)));
 		list.add(new Toggle("刷子大图预览", "刷可疑方块到第二阶段时，放大显示里面的物品。可用 /orqol brush 调整位置和大小。", () -> OrqolConfig.get().bigSusItem, () -> flip(cfg -> cfg.bigSusItem = !cfg.bigSusItem)));
 		list.add(new Toggle("自定义方块中键选取", "对准自定义方块按选取键（默认鼠标中键），尝试选中背包里对应的物品。", () -> OrqolConfig.get().blockPicker, () -> flip(cfg -> cfg.blockPicker = !cfg.blockPicker)));
 		list.add(new Toggle("服务器资源包顺序记忆", "记住服务器资源包与本地资源包的排列顺序，重新连接时尝试恢复。", () -> OrqolConfig.get().resourcePackOrder, () -> flip(cfg -> cfg.resourcePackOrder = !cfg.resourcePackOrder)));
 		list.add(new Toggle("自动启用 OR 资源包", "服务器资源包设为询问时，自动接受 Origin Realms 的资源包。明确禁用时仍不加载。", () -> OrqolConfig.get().autoAcceptOriginServerPacks, () -> flip(cfg -> cfg.autoAcceptOriginServerPacks = !cfg.autoAcceptOriginServerPacks)));
 		list.add(new Toggle("Discord 状态（需 App ID）", "向 Discord 提供游戏状态，好友可能看到你的活动。需要先设置应用 ID。", () -> OrqolConfig.get().discordRichPresence, () -> flip(cfg -> cfg.discordRichPresence = !cfg.discordRichPresence)));
-		list.add(new Toggle("主城性能模式（展示物视距/阴影）", "所有场景均缩短物品展示实体的视距并关闭其投影。仅需在主城减少投影时，请改用下一项。", () -> OrqolConfig.get().mainCityPerformanceMode, () -> flip(cfg -> cfg.mainCityPerformanceMode = !cfg.mainCityPerformanceMode)));
-		list.add(new Toggle("关闭主城展示物投影", "仅在起源群岛关闭物品展示实体的投影，保留视距。离开主城后恢复。若同时开启主城优化模式，将沿用该模式的全局设置。", () -> OrqolConfig.get().skipCityDisplayShadows, () -> flip(cfg -> cfg.skipCityDisplayShadows = !cfg.skipCityDisplayShadows)));
+		list.add(new Toggle("主城性能模式（展示物视距/阴影）", "仅在起源群岛缩短物品展示实体的视距并关闭其投影。离开主城后自动恢复。", () -> OrqolConfig.get().mainCityPerformanceMode, () -> flip(cfg -> cfg.mainCityPerformanceMode = !cfg.mainCityPerformanceMode)));
+		list.add(new Toggle("关闭主城展示物投影", "仅在起源群岛关闭物品展示实体的投影。若要保留视距，请关闭主城优化模式。", () -> OrqolConfig.get().skipCityDisplayShadows, () -> flip(cfg -> cfg.skipCityDisplayShadows = !cfg.skipCityDisplayShadows)));
 		return list;
 	}
 

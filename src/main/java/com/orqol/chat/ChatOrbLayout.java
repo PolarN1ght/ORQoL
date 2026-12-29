@@ -1,5 +1,9 @@
 package com.orqol.chat;
 
+import com.orqol.lang.PlaceNames;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
 /**
  * ORB（Origin Realms Beyond）聊天栏快捷设家 + 表情选择器的几何与文案。
  *
@@ -57,6 +61,7 @@ public final class ChatOrbLayout {
 	public static final int HOME_MAX = 10;
 	public static final String DEFAULT_HOME_NAME = "home";
 	public static final String HOMES_COMMAND = "homes";
+	private static final Pattern LOCATION_FORMAT = Pattern.compile("§[0-9a-fk-orA-FK-OR]|[\uA457-\uA45A]");
 	/** 页签汉化（8.9.6）：Faces → 表情，Symbols → 符号。 */
 	public static final String FACES_TAB_LABEL = "表情";
 	public static final String SYMBOLS_TAB_LABEL = "符号";
@@ -93,6 +98,19 @@ public final class ChatOrbLayout {
 
 		public boolean hit(Box designBox, double screenX, double screenY) {
 			return designBox.contains(designX(screenX), designY(screenY));
+		}
+
+		/** 名称只作显示。展开表情时右侧被面板占用，改为贴着小屋上沿右对齐。 */
+		public Box homeTag(int textWidth, boolean pickerOpen) {
+			int right = setHome.x() + setHome.width();
+			int height = 15;
+			if (pickerOpen) {
+				int width = Math.min(textWidth + 6, right - 2);
+				return new Box(right - width, setHome.y() - height - 2, width, height);
+			}
+			int x = right + 2;
+			return new Box(x, setHome.y() + (setHome.height() - height) / 2,
+				Math.min(textWidth + 6, DESIGN_WIDTH - x - 2), height);
 		}
 	}
 
@@ -142,17 +160,32 @@ public final class ChatOrbLayout {
 		return Math.max(HOME_MIN, Math.min(HOME_MAX, number));
 	}
 
+	/** 只把已识别的地名映射为固定前缀，不把标题文字或领域主人名拼进命令。 */
+	public static String homePrefix(String location, String fallback) {
+		if (location == null || location.isBlank()) return fallback;
+		String place = LOCATION_FORMAT.matcher(location).replaceAll("").strip();
+		if (PlaceNames.isPlayerRealm(place)) return "H";
+		if (PlaceNames.isOriginIsles(place) || place.equals("Town Hall") || place.equals("Wizard Tower")) {
+			return "OI";
+		}
+		return switch (place.toLowerCase(Locale.ROOT).replace("open world", "openworld")) {
+			case "openworld red", "red openworld" -> "OR";
+			case "openworld yellow", "yellow openworld" -> "OY";
+			case "openworld green", "green openworld" -> "OG";
+			case "openworld blue", "blue openworld" -> "OB";
+			case "openworld orange", "orange openworld" -> "OO";
+			case "openworld purple", "purple openworld" -> "OP";
+			default -> fallback;
+		};
+	}
+
 	public static String homeLabel(String homeName, int homeNumber) {
 		String name = homeName == null || homeName.isBlank() ? DEFAULT_HOME_NAME : homeName.trim();
 		return name + clampHomeNumber(homeNumber);
 	}
 
-	public static String setHomeCommand(String homeName, int homeNumber) {
-		return "sethome " + homeLabel(homeName, homeNumber);
-	}
-
-	public static String delHomeCommand(String homeName, int homeNumber) {
-		return "delhome " + homeLabel(homeName, homeNumber);
+	public static String homeCommand(String label, boolean delete) {
+		return (delete ? "delhome " : "sethome ") + label;
 	}
 
 	/**

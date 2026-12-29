@@ -46,6 +46,8 @@ public abstract class ClientLevelMiningMixin {
 	@Unique
 	private void orqol$verified(BlockPos pos, BlockState state) {
 		com.orqol.compat.projection.CoralCare.verified((ClientLevel)(Object)this, pos, state);
+		com.orqol.compat.projection.ProjectionPlacement.verified((ClientLevel)(Object)this, pos, state);
+		com.orqol.compat.projection.ProjectionStrip.verified((ClientLevel)(Object)this, pos, state);
 		Minecraft client = Minecraft.getInstance();
 		if (client.level == (Object) this && client.gameMode instanceof MiningFeedback.Listener listener) {
 			listener.orqol$verified(pos, state);

@@ -1,10 +1,14 @@
 package com.orqol.mixin;
 
+import com.orqol.chat.ChatChannels;
+import com.orqol.chat.ChatClickProbe;
 import com.orqol.chat.OutboundPreview;
 import com.orqol.config.OrqolConfig;
+import com.orqol.gui.MouseButtons;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import org.spongepowered.asm.mixin.Mixin;
@@ -24,11 +28,13 @@ import java.util.List;
 public abstract class ChatScreenOutboundMixin {
 	@Shadow
 	protected EditBox input;
+	@Shadow
+	private ChatComponent.DisplayMode displayMode;
 
 	/** 频道牌占位：把输入框右移，牌子放在原输入框左端，不遮挡输入与聊天。 */
 	@Inject(method = "init", at = @At("TAIL"), require = 0)
 	private void orqol$layoutInput(CallbackInfo ci) {
-		if (input == null) {
+		if (input == null || !ChatChannels.enabled()) {
 			return;
 		}
 		orqol$badgeLeft = input.getX();
@@ -36,18 +42,18 @@ public abstract class ChatScreenOutboundMixin {
 		input.setWidth(Math.max(40, input.getWidth() - 18));
 	}
 
-	/** 频道牌命中区。 */
-	private static int orqol$badgeX = -1;
-	private static int orqol$badgeY = -1;
-	private static int orqol$badgeW;
-	private static int orqol$badgeH;
-	private static int orqol$badgeLeft = -1;
+	@Inject(method = "removed", at = @At("TAIL"))
+	private void orqol$closeChannelMenu(CallbackInfo ci) {
+		ChatChannels.closeMenu();
+	}
+
+	private int orqol$badgeLeft = -1;
 
 	/** 聊天频道固定：输入框左侧频道牌（全/区/队/私），点击循环切换。 */
 	@Inject(method = "extractRenderState", at = @At("TAIL"), require = 0)
 	private void orqol$channelBadge(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick,
 			CallbackInfo ci) {
-		if (input == null || !com.orqol.chat.ChatChannels.enabled()) {
+		if (input == null || !ChatChannels.enabled()) {
 			return;
 		}
 		try {
@@ -55,7 +61,7 @@ public abstract class ChatScreenOutboundMixin {
 			if (client == null || client.font == null) {
 				return;
 			}
-			String text = com.orqol.chat.ChatChannels.badge();
+			String text = ChatChannels.badge();
 			Font font = client.font;
 			int w = font.width(text) + 8;
 			int h = 12;
@@ -64,21 +70,17 @@ public abstract class ChatScreenOutboundMixin {
 			if (x < 1) {
 				x = 1;
 			}
-			orqol$badgeX = x;
-			orqol$badgeY = y;
-			orqol$badgeW = w;
-			orqol$badgeH = h;
-			com.orqol.chat.ChatChannels.setBadgeBounds(x, y, w, h);
+			ChatChannels.setBadgeBounds(x, y, w, h);
 			graphics.fill(x, y, x + w, y + h, 0xCC100010);
 			graphics.fill(x, y, x + w, y + 1, 0xFF2E0057);
 			graphics.fill(x, y + h - 1, x + w, y + h, 0xFF2E0057);
 			graphics.fill(x, y, x + 1, y + h, 0xFF2E0057);
 			graphics.fill(x + w - 1, y, x + w, y + h, 0xFF2E0057);
 			graphics.text(font, text, x + 4, y + 2, 0xFFFFFFFF, false);
-			if (com.orqol.chat.ChatChannels.isDmMenuOpen()) {
+			if (ChatChannels.isDmMenuOpen()) {
 				drawDmMenu(graphics, font, mouseX, mouseY, x, y);
 			}
-			if (com.orqol.chat.ChatChannels.isMenuOpen()) {
+			if (ChatChannels.isMenuOpen()) {
 				drawChannelMenu(graphics, font, mouseX, mouseY, x, y);
 			}
 		} catch (Throwable ignored) {
@@ -93,7 +95,7 @@ public abstract class ChatScreenOutboundMixin {
 		if (event == null) {
 			return;
 		}
-		if (com.orqol.chat.ChatChannels.handleClick(event.x(), event.y())) {
+		if (ChatChannels.handleClick(event.x(), event.y())) {
 			cir.setReturnValue(true);
 			return;
 		}
@@ -103,29 +105,42 @@ public abstract class ChatScreenOutboundMixin {
 		}
 	}
 
+	/** 频道菜单、表情和命令补全已优先处理。仅接管右键命中玩家名的事件。 */
+	@Inject(method = "mouseClicked", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/gui/screens/Screen;mouseClicked(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z"),
+		cancellable = true)
+	private void orqol$fixDm(net.minecraft.client.input.MouseButtonEvent event, boolean doubled,
+			org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+		if (!MouseButtons.isRight(event.button()) || !ChatChannels.enabled()
+				|| OutboundPreview.hitPanel(event.x(), event.y())) return;
+		String name = ChatClickProbe.nameAt(Minecraft.getInstance(), displayMode, event.x(), event.y());
+		if (name != null) {
+			ChatChannels.openDm(name);
+			cir.setReturnValue(true);
+		}
+	}
+
 	@Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true, require = 0)
 	private void orqol$dmScroll(double mx, double my, double horizontal, double vertical,
 			org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
-		if (com.orqol.chat.ChatChannels.scrollDmMenu(mx, my, vertical)) {
+		if (ChatChannels.scrollDmMenu(mx, my, vertical)) {
 			cir.setReturnValue(true);
 		}
 	}
 
 	private void drawDmMenu(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY, int badgeX, int badgeY) {
-		java.util.List<String> names = com.orqol.chat.ChatChannels.dmMenuNames();
-		if (names.isEmpty()) {
-			return;
-		}
-		int rowH = com.orqol.chat.ChatChannels.MENU_ROW_H;
-		int visible = Math.min(com.orqol.chat.ChatChannels.DM_VISIBLE_ROWS, names.size());
-		int w = font.width("私聊") + 24;
-		for (String n : names) {
-			w = Math.max(w, font.width(n) + 18);
+		var names = ChatChannels.dmMenu();
+		String empty = "（未识别到玩家名）";
+		int rowH = ChatChannels.MENU_ROW_H;
+		int visible = Math.clamp(names.size(), 1, ChatChannels.DM_VISIBLE_ROWS);
+		int w = names.isEmpty() ? font.width(empty) + 18 : font.width("私聊") + 24;
+		for (var candidate : names) {
+			w = Math.max(w, font.width(candidate.name()) + 18);
 		}
 		w = Math.min(w, 150);
 		int h = rowH * visible + 2;
 		int chW = 0;
-		for (String r : com.orqol.chat.ChatChannels.menuRows()) {
+		for (String r : ChatChannels.menuRows()) {
 			chW = Math.max(chW, font.width(r));
 		}
 		chW += 14;
@@ -145,10 +160,15 @@ public abstract class ChatScreenOutboundMixin {
 		g.fill(x, y + h - 1, x + w, y + h, 0xFF2E0057);
 		g.fill(x, y, x + 1, y + h, 0xFF2E0057);
 		g.fill(x + w - 1, y, x + w, y + h, 0xFF2E0057);
-		int scroll = com.orqol.chat.ChatChannels.dmScroll();
+		int scroll = ChatChannels.dmScroll();
+		ChatChannels.setDmMenuBounds(x, y + 1, w, rowH * visible);
+		if (names.isEmpty()) {
+			g.text(font, empty, x + 6, y + 4, 0xFFAAAAAA, false);
+			return;
+		}
 		int hovered = -1;
-		if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h) {
-			hovered = Math.max(0, Math.min(visible - 1, (mouseY - y) / rowH));
+		if (mouseX >= x && mouseX < x + w && mouseY >= y + 1 && mouseY < y + h - 1) {
+			hovered = (mouseY - y - 1) / rowH;
 		}
 		for (int i = 0; i < visible; i++) {
 			int idx = scroll + i;
@@ -159,7 +179,8 @@ public abstract class ChatScreenOutboundMixin {
 			if (i == hovered) {
 				g.fill(x + 1, ry, x + w - 1, ry + rowH, 0x66FFFFFF);
 			}
-			g.text(font, names.get(idx), x + 6, ry + 3, 0xFFFFFFFF, false);
+			var candidate = names.get(idx);
+			g.text(font, candidate.name(), x + 6, ry + 3, candidate.gold() ? 0xFFFFAA00 : 0xFFFFFFFF, false);
 		}
 		if (names.size() > visible) {
 			int trackTop = y + 2;
@@ -171,11 +192,10 @@ public abstract class ChatScreenOutboundMixin {
 			int thumbY = trackTop + (trackH - thumbH) * scroll / Math.max(1, maxScroll);
 			g.fill(x + w - 2, thumbY, x + w - 1, thumbY + thumbH, 0xFFFFD24A);
 		}
-		com.orqol.chat.ChatChannels.setDmMenuBounds(x, y, w, rowH * visible);
 	}
 	private void drawChannelMenu(GuiGraphicsExtractor g, Font font, int mouseX, int mouseY, int badgeX, int badgeY) {
-		String[] rows = com.orqol.chat.ChatChannels.menuRows();
-		int rowH = com.orqol.chat.ChatChannels.MENU_ROW_H;
+		String[] rows = ChatChannels.menuRows();
+		int rowH = ChatChannels.MENU_ROW_H;
 		int w = 0;
 		for (String r : rows) {
 			w = Math.max(w, font.width(r));
@@ -199,18 +219,18 @@ public abstract class ChatScreenOutboundMixin {
 		g.fill(x, y, x + 1, y + h, 0xFF2E0057);
 		g.fill(x + w - 1, y, x + w, y + h, 0xFF2E0057);
 		int hovered = -1;
-		if (mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h) {
-			hovered = Math.max(0, Math.min(rows.length - 1, (mouseY - y) / rowH));
+		if (mouseX >= x && mouseX < x + w && mouseY >= y + 1 && mouseY < y + h - 1) {
+			hovered = (mouseY - y - 1) / rowH;
 		}
 		for (int i = 0; i < rows.length; i++) {
 			int ry = y + 1 + i * rowH;
 			if (i == hovered) {
 				g.fill(x + 1, ry, x + w - 1, ry + rowH, 0x66FFFFFF);
 			}
-			int color = i < 3 && rows[i].equals(com.orqol.chat.ChatChannels.badge()) ? 0xFFFFD24A : 0xFFFFFFFF;
+			int color = i < 3 && rows[i].equals(ChatChannels.badge()) ? 0xFFFFD24A : 0xFFFFFFFF;
 			g.text(font, rows[i], x + 7, ry + 3, color, false);
 		}
-		com.orqol.chat.ChatChannels.setMenuBounds(x, y, w, h);
+		ChatChannels.setMenuBounds(x, y + 1, w, rowH * rows.length);
 	}
 	/** TAB 采用候选：直接挂在 ChatScreen 自己的 keyPressed 上（父类 Screen 的那条会被子类提前吞掉）。 */
 	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true, require = 0)
@@ -273,6 +293,9 @@ public abstract class ChatScreenOutboundMixin {
 
 		int x = input.getX() - 2;
 		int bottom = input.getY() - 4;
+		if (ChatChannels.isMenuOpen() && ChatChannels.menuTop() > 0) {
+			bottom = Math.min(bottom, ChatChannels.menuTop() - 4);
+		}
 		int y = bottom - height;
 		if (x + width > g.guiWidth() - 4) {
 			x = g.guiWidth() - 4 - width;

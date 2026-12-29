@@ -1,8 +1,13 @@
 package com.orqol.chat;
 
+import com.orqol.client.ChatOrigin;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * FF14 式固定聊天频道：频道由 {@code /chat global|local|party} 切换，
@@ -122,15 +127,11 @@ public final class ChatChannels {
 		return menuOpen;
 	}
 
-	/** Top edge of the channel menu in GUI coordinates, or -1 before it has been drawn once. */
+	/** 出站译文预览避开两级菜单。 */
 	public static int menuTop() {
-		return menuY;
+		return dmMenuOpen && dmMenuH > 0 ? Math.min(menuY, dmMenuY) : menuY;
 	}
 
-	private static long lastClickHandled;
-
-
-	/** 统一点击入口：mixin 与轮询都走这里，100ms 去重。 */
 	private static int badgeX = -1;
 	private static int badgeY = -1;
 	private static int badgeW;
@@ -147,64 +148,91 @@ public final class ChatChannels {
 		if (!enabled()) {
 			return false;
 		}
-		long now = System.currentTimeMillis();
-		if (now - lastClickHandled < 100L) {
-			return false;
-		}
 		if (isDmMenuOpen()) {
 			clickDmMenu(mx, my);
 			closeMenu();
-			lastClickHandled = now;
 			return true;
 		}
 		if (isMenuOpen()) {
 			clickMenu(mx, my);
-			lastClickHandled = now;
 			return true;
 		}
 		if (badgeX >= 0 && mx >= badgeX && mx < badgeX + badgeW
 				&& my >= badgeY && my < badgeY + badgeH) {
 			openMenu();
-			lastClickHandled = now;
 			return true;
 		}
 		return false;
 	}
 
 
-	// —— 右键私聊对象选择菜单（坐标命中失败时兜底：列出当前聊天里的说话者）——
-	private static List<String> dmMenuNames = List.of();
+	public record DmCandidate(String name, boolean gold) {}
+	private static final int PUBLIC_MAX = 20;
+	private static final int INCOMING_MAX = 20;
+	private static final LinkedHashMap<String, String> recentPublic = new LinkedHashMap<>();
+	private static final LinkedHashMap<String, String> recentIncoming = new LinkedHashMap<>();
+	private static List<DmCandidate> dmMenu = List.of();
+	private static boolean dmMenuOpen;
 	private static int dmScroll;
-	public static final int DM_VISIBLE_ROWS = 6;
-	public static final int DM_MAX = 20;
+	public static final int DM_VISIBLE_ROWS = 5;
 	private static int dmMenuX = -1;
 	private static int dmMenuY = -1;
 	private static int dmMenuW;
 	private static int dmMenuH;
+
+	public static void observeMessage(String raw, GuiMessageSource source) {
+		if (source == GuiMessageSource.SYSTEM_CLIENT || !enabled()) return;
+		Minecraft client = Minecraft.getInstance();
+		if (client == null || client.player == null) return;
+		rememberSpeaker(raw, client.player.getGameProfile().name());
+	}
+
+	static void rememberSpeaker(String raw, String self) {
+		ChatOrigin.Speaker speaker = ChatOrigin.speaker(raw, self);
+		if (speaker == null) return;
+		String key = speaker.name().toLowerCase(Locale.ROOT);
+		if (speaker.incomingDm()) {
+			recentIncoming.putFirst(key, speaker.name());
+			if (recentIncoming.size() > INCOMING_MAX) recentIncoming.pollLastEntry();
+		} else {
+			recentPublic.putFirst(key, speaker.name());
+			// 最多有 INCOMING_MAX 人同时出现在两份记录里，留够去重后的公屏补位。
+			if (recentPublic.size() > PUBLIC_MAX + INCOMING_MAX) recentPublic.pollLastEntry();
+		}
+	}
+
+	public static void disconnect() {
+		closeMenu();
+		recentPublic.clear();
+		recentIncoming.clear();
+	}
 
 	public static int dmScroll() {
 		return dmScroll;
 	}
 
 	public static boolean isDmMenuOpen() {
-		return !dmMenuNames.isEmpty();
+		return dmMenuOpen;
 	}
 
-	public static void openDmMenu(List<String> names) {
-		if (names == null) {
-			dmMenuNames = List.of();
-		} else {
-			dmMenuNames = List.copyOf(names.subList(0, Math.min(DM_MAX, names.size())));
+	private static void openDmMenu() {
+		// 打开时固定顺序。新消息不挪动鼠标下的名字，下次打开时更新。
+		int limit = recentIncoming.size() + PUBLIC_MAX;
+		var rows = new ArrayList<DmCandidate>(limit);
+		for (String name : recentIncoming.values()) rows.add(new DmCandidate(name, true));
+		for (var entry : recentPublic.entrySet()) {
+			if (recentIncoming.containsKey(entry.getKey())) continue;
+			rows.add(new DmCandidate(entry.getValue(), false));
+			if (rows.size() == limit) break;
 		}
+		dmMenu = List.copyOf(rows);
+		dmMenuOpen = true;
 		dmScroll = 0;
+		dmMenuH = 0;
 	}
 
-	public static void closeDmMenu() {
-		dmMenuNames = List.of();
-	}
-
-	public static List<String> dmMenuNames() {
-		return dmMenuNames;
+	public static List<DmCandidate> dmMenu() {
+		return dmMenu;
 	}
 
 	public static void setDmMenuBounds(int x, int y, int w, int h) {
@@ -214,43 +242,23 @@ public final class ChatChannels {
 		dmMenuH = h;
 	}
 
-	/** 候选名单滚动：delta 正=向下。鼠标在名单内才处理。 */
+	/** Minecraft 的向下滚轮量为负，只在名单内接管。 */
 	public static boolean scrollDmMenu(double mx, double my, double delta) {
-		if (!enabled()) {
-			return false;
-		}
-		if (!isDmMenuOpen()) {
-			return false;
-		}
-		if (mx < dmMenuX || mx >= dmMenuX + dmMenuW || my < dmMenuY || my >= dmMenuY + dmMenuH) {
-			return false;
-		}
-		int max = Math.max(0, dmMenuNames.size() - DM_VISIBLE_ROWS);
-		dmScroll = Math.max(0, Math.min(max, dmScroll + (delta > 0 ? 1 : -1)));
+		if (delta == 0 || !isDmMenuOpen() || !insideDmMenu(mx, my) || !enabled()) return false;
+		int max = Math.max(0, dmMenu.size() - DM_VISIBLE_ROWS);
+		dmScroll = Math.clamp(dmScroll + (delta < 0 ? 1 : -1), 0, max);
 		return true;
 	}
-	public static boolean clickDmMenu(double mx, double my) {
-		if (!isDmMenuOpen()) {
-			return false;
-		}
-		if (mx < dmMenuX || mx >= dmMenuX + dmMenuW || my < dmMenuY || my >= dmMenuY + dmMenuH) {
-			closeDmMenu();
-			return false;
-		}
-		int row = (int) ((my - dmMenuY) / MENU_ROW_H);
-		int idx = dmScroll + row;
-		if (row >= 0 && row < Math.min(DM_VISIBLE_ROWS, dmMenuNames.size() - dmScroll)
-				&& idx >= 0 && idx < dmMenuNames.size()) {
-			String name = dmMenuNames.get(idx);
-			closeDmMenu();
-			openDm(name);
-		} else {
-			closeDmMenu();
-		}
-		return true;
+
+	private static boolean insideDmMenu(double mx, double my) {
+		return mx >= dmMenuX && mx < dmMenuX + dmMenuW && my >= dmMenuY && my < dmMenuY + dmMenuH;
 	}
-	// —— 右键人名私聊的兜底入口：轮询鼠标右键沿，避免依赖 ChatScreen 的 mixin 注入 ——
-	private static long lastRightHandled;
+
+	private static void clickDmMenu(double mx, double my) {
+		if (!insideDmMenu(mx, my)) return;
+		int idx = dmScroll + (int) ((my - dmMenuY) / MENU_ROW_H);
+		if (idx < dmMenu.size()) openDm(dmMenu.get(idx).name());
+	}
 
 	public static void openMenu() {
 		menuOpen = true;
@@ -258,6 +266,11 @@ public final class ChatChannels {
 
 	public static void closeMenu() {
 		menuOpen = false;
+		dmMenuOpen = false;
+		dmMenu = List.of();
+		dmScroll = 0;
+		dmMenuH = 0;
+		menuH = 0;
 	}
 
 	public static void setMenuBounds(int x, int y, int w, int h) {
@@ -278,13 +291,11 @@ public final class ChatChannels {
 		switch (index) {
 			case 0 -> {
 				closeMenu();
-				closeMenu();
 				switchTo(GLOBAL);
 				applyServerChannel("/chat global");
 
 			}
 			case 1 -> {
-				closeMenu();
 				closeMenu();
 				switchTo(LOCAL);
 				applyServerChannel("/chat local");
@@ -292,16 +303,11 @@ public final class ChatChannels {
 			}
 			case 2 -> {
 				closeMenu();
-				closeMenu();
 				switchTo(PARTY);
 				applyServerChannel("/chat party");
 
 			}
-			default -> {
-				List<String> names = com.orqol.chat.ChatClickProbe.visibleNames(
-					com.linguafranca.TextTranslator.chatComponent());
-				openDmMenu(names.isEmpty() ? List.of("（未识别到玩家名）") : names);
-			}
+			default -> openDmMenu();
 		}
 	}
 
@@ -394,7 +400,7 @@ public final class ChatChannels {
 	public static String dmPrefix() {
 		return "/msg " + dmTarget() + " ";
 	}
-	/** 右键人名：进入私聊固定并打开聊天框（预填 /msg 名字 ）。 */
+	/** 右键人名和菜单选名共用，只在本地固定，聊天框留空。 */
 	public static void openDm(String name) {
 		if (name == null || name.isBlank()) {
 			return;

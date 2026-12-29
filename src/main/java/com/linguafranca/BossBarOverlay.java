@@ -664,6 +664,8 @@ public final class BossBarOverlay {
         if (possessive != null) {
             return possessive;
         }
+        String label = com.orqol.lang.HudText.bossLabel(text);
+        if (label != null) return label;
         String local = TextTranslator.lookupLocalOnly(text);
         if (local != null && !local.isBlank() && !local.equalsIgnoreCase(text)) {
             return local;

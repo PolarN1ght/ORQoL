@@ -31,10 +31,12 @@ public final class BuildPrintHints {
 	}
 	private final Map<String,ItemStack> items=new HashMap<>();
 	private String hand;
+	private boolean axe;
 	public BuildPrintHints(Minecraft mc) {
 		if (mc==null || mc.player==null) return;
 		var inv=mc.player.getInventory();
 		try {
+			axe=BuildPrintOptions.axe() && ProjectionStrip.axeSlot(mc.player)>=0;
 			for (int slot=0;slot<36;slot++) {
 				var stack=inv.getItem(slot);
 				String id=ProjectionMaterials.stockId(stack);
@@ -42,21 +44,32 @@ public final class BuildPrintHints {
 				items.putIfAbsent(id,stack);
 				if (slot==inv.getSelectedSlot()) hand=id;
 			}
+			BuildPrintPull.find(mc.player,null,items);
 		} catch (ReflectiveOperationException ex) { items.clear(); hand=null; }
 	}
+	private String material(String id) {
+		if (!axe || items.containsKey(id)) return id;
+		String raw=ProjectionRecipes.unstripped(id);
+		return raw==null ? id : raw;
+	}
 	public boolean carries(String id,boolean last) {
+		id=material(id);
 		return last ? items.containsKey(id) : id.equals(hand);
 	}
 	public Object check(Minecraft mc,ProjectionPlacement.Target t,boolean last,boolean missingPass) {
-		String id=ProjectionMaterials.id(t.desired());
-		if (id==null || CHECK==null || HINT==null) return null;
+		String target=ProjectionMaterials.id(t.desired());
+		if (target==null || CHECK==null || HINT==null) return null;
+		String id=material(target);
 		try {
 			var stack=items.get(id);
 			var pos=t.pos().immutable();
 			if (missingPass ? stack!=null : !carries(id,last)) return CHECK.newInstance(null,false);
 			boolean nearby=!missingPass && mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos))<=
 				mc.player.blockInteractionRange()*mc.player.blockInteractionRange();
-			if (nearby && ProjectionPlacement.support(mc,pos,t.desired(),stack)==null) return CHECK.newInstance(null,true);
+			if (nearby) {
+				var state=target.equals(id)?t.desired():ProjectionMaterials.sameAxis(t.desired(),id);
+				if (state==null || ProjectionPlacement.support(mc,pos,state,stack,true,true)==null) return CHECK.newInstance(null,true);
+			}
 			var hint=HINT.newInstance(pos,Component.literal(ProjectionMaterials.name(id)),ProjectionMaterials.icon(id),false,missingPass);
 			return CHECK.newInstance(hint,nearby);
 		} catch (ReflectiveOperationException e) { return null; }

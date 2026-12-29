@@ -5,10 +5,14 @@
 	"package": "com.orqol.mixin.projection",
 	"plugin": "com.orqol.compat.projection.ProjectionPlugin",
 	"client": [
-		"BpConfig", "BpSettings", "BpWalk", "BpRecords", "BpCompletion",
+		"BpConfig", "BpSettings", "BpWalk", "BpRecords", "BpCompletion", "BpMaterialsScreen",
+		"BpGatherBill", "BpGathering", "BpGatherList", "BpRawCredit", "BpStorage", "BpStorageSync", "BpStorageClose",
 		"BpRef", "BpTarget", "BpList", "BpLayers", "BpDiff", "BpTallies", "BpGhost",
+		"BpPrintArea", "BpAreaSource", "BpAreaPrinter", "BpAreaOutlines", "BpAreaStatus", "BpAreaExtra", "BpAreaEntities", "BpAreaHud",
+		"BpCarried", "BpCarriedStores", "BpCarriedJob", "BpBoxDrop", "BpBoxSpot", "BpBreak",
 		"BpCompare", "BpTurn", "BpRows", "BpInventory", "BpPlace", "BpAssist", "BpAim", "BpAdjust", "BpLook",
-		"LtOptions", "LtBlockInfo", "LtCache", "LtCounts", "LtEntry", "LtPick", "LtPlace", "LtTurn", "LtWorld"
+		"LtOptions", "LtBlockInfo", "LtCache", "LtCounts", "LtEntry", "LtBill", "LtJson", "LtJsonCache",
+		"LtSession", "LtGathering", "LtPick", "LtPlace", "LtTurn", "LtWorld"
 	],
 	"injectors": { "defaultRequire": 1 }
 }

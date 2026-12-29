@@ -64,8 +64,13 @@ public final class LinguaPort {
 	/** Network settings are read directly by TranslationApi. Preserve the user's translation switch. */
 	public static void refreshChatAiSettings() {
 		var ours = OrqolConfig.get();
-		if (activeEngine != null) activeEngine.clearApiBackoff();
+		clearFailures();
 		applyEnabled(ours.translationEnabled());
+	}
+
+	public static void clearFailures() {
+		com.orqol.lang.ChatAi.clearUiFailures();
+		if (activeEngine != null) activeEngine.clearApiBackoff();
 	}
 
 	public static boolean ready() {

@@ -319,13 +319,15 @@ OR+ 连接/断开界面	OR+ Connection
 表情选择器	Emoji Picker
 打开聊天时提供表情选择入口，点选即可插入表情。	Choose an emoji to insert in chat.
 快捷设家	Quick Home
-左键设家，Shift 加左键删除，右键查看列表。可用滚轮切换目标，操作会发送服务器命令。	Click to set a home, Shift-click to delete, right-click for a list. Scroll to change targets. This sends server commands.
+名称随区域变化，滚轮切换编号，各区域分别记忆。左键设家，Shift 加左键删除，右键查看列表。操作会发送服务器命令。	Names follow your location. Scroll to select a number for each area. Click to set, Shift-click to delete, right-click to list homes. This sends server commands.
 移除聊天指示条	Hide Chat Bars
 隐藏聊天消息旁的指示条，仅改变显示效果。	Hide the indicator bars beside chat messages.
 屏蔽 Genie 广告和提示音	Mute Genie
 隐藏 Genie 随机推送的商店广告，并屏蔽对应提示音。	Hide random Genie ads and mute their sounds.
 队伍消息提示音	Party Chime
 收到队伍聊天消息时播放提示音。	Play a sound on party messages.
+乐谱节奏补偿	Music Timing
+缓冲约 0.28 秒，按节奏对齐同拍音，保留原有音高。手动演奏也会延迟，想即时听音时可关闭。	Buffer for about 0.28 s to align simultaneous notes without changing pitch. Turn off for immediate feedback when playing live.
 主播模式	Streamer Mode
 隐藏部分位置和领域信息，包括相关界面和 Discord 状态。不会遮挡所有聊天或个人信息。	Hide some location and realm details in menus and Discord. Chat and personal data may still be visible.
 刷子大图预览	Brush Preview
@@ -339,9 +341,9 @@ OR+ 连接/断开界面	OR+ Connection
 Discord 状态（需 App ID）	Discord Status
 向 Discord 提供游戏状态，好友可能看到你的活动。需要先设置应用 ID。	Share game activity with Discord friends. Requires an application ID.
 主城性能模式（展示物视距/阴影）	Hub Performance
-所有场景均缩短物品展示实体的视距并关闭其投影。仅需在主城减少投影时，请改用下一项。	Reduce item display range and shadows everywhere. For hub shadows only, use the next option.
+仅在起源群岛缩短物品展示实体的视距并关闭其投影。离开主城后自动恢复。	Reduce item display range and hide shadows only in Origin Isles. Both return to normal when you leave.
 关闭主城展示物投影	Hub Shadows Off
-仅在起源群岛关闭物品展示实体的投影，保留视距。离开主城后恢复。若同时开启主城优化模式，将沿用该模式的全局设置。	Hide item display shadows only in Origin Isles. Hub Performance takes priority.
+仅在起源群岛关闭物品展示实体的投影。若要保留视距，请关闭主城优化模式。	Hide item display shadows only in Origin Isles. Turn off Hub Performance to keep the full view range.
 仅本地	Local
 免费在线	Free Online
 个人 API	Personal API

@@ -10,13 +10,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * ORB 的两页表情表：原样读 ORB 的 {@code emoji_faces.md} / {@code emojis_symbols.md}
- * （markdown 表格，顺序、分块、click 事件 id 都保持不变）。
- *
- * <p>ORB 的 {@code paste_to_chat} 把它在 markdown 链接里的 click 事件 id 包成 {@code :id:} 插进
- * 输入框；这里照做（所以 {@code :kissing_heart} 会得到 {@code ::kissing_heart:}，与 ORB 相同）。
- */
+/** 快捷输入和聊天补全共用的两页表情表。表格保留 ORB 分块，click 后填写不带冒号的短码。 */
 public final class OrbEmojiCatalog {
 	public enum Tab {
 		FACES("orb_emoji_faces.md"),
@@ -101,7 +95,6 @@ public final class OrbEmojiCatalog {
 		return out;
 	}
 
-	/** 按 ORB markdown 表格的排版：首列 x+4，列距 10；首行 y+5，行距 11；表格之间空一行（+9）。 */
 	/** 每列宽度：该列最宽的 font.width(glyph) + markdown 表格左右内边距 2。 */
 	public static int[] columnWidths(Block block, java.util.function.ToIntFunction<Entry> glyphWidth) {
 		int[] widths = new int[ChatOrbLayout.GRID_COLUMNS];

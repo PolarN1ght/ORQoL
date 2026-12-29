@@ -101,8 +101,8 @@ public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
 	@Unique
 	private static boolean orqol$losslessCacheEnabled() {
 		OrqolConfig config = OrqolConfig.get();
-		return config.mainCityPerformanceMode
-			|| (config.mainCityLosslessOptimization && config.losslessEntityCache);
+		return (config.mainCityLosslessOptimization && config.losslessEntityCache)
+			|| config.mainCityPerformanceActive();
 	}
 
 	@Redirect(method = "isCurrentlyGlowing", at = @At(value = "INVOKE",

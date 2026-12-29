@@ -3,7 +3,9 @@ package com.orqol.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.orqol.OrQol;
+import com.orqol.chat.ChatOrbLayout;
 import com.orqol.lang.FreeService;
+import com.orqol.net.OrState;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
@@ -86,13 +88,17 @@ public final class OrqolConfig {
 	 * decorations that are off screen are no longer submitted.
 	 */
 	public boolean cullingOptimization = true;
-	/** 主城性能模式：缩短 item_display 的客户端渲染视距，并略过展示物的光影阴影 pass（远处展示物会隐藏）。 */
+	/** 仅在起源群岛缩短物品展示实体的视距并关闭投影。离开主城时保留开关选择。 */
 	public boolean mainCityPerformanceMode = false;
 	/** 仅在起源群岛省略物品展示实体的光影投影，不缩放视距。 */
 	public boolean skipCityDisplayShadows = false;
 
+	public boolean mainCityPerformanceActive() {
+		return mainCityPerformanceMode && OrState.inOriginIsles();
+	}
+
 	public boolean skipDisplayShadows() {
-		return mainCityPerformanceMode || (skipCityDisplayShadows && com.orqol.net.OrState.inOriginIsles());
+		return (mainCityPerformanceMode || skipCityDisplayShadows) && OrState.inOriginIsles();
 	}
 
 	/** 主城性能模式下的 item_display 视距倍率；1.0=关闭缩放，0.25=视距缩到四分之一。 */
@@ -325,16 +331,46 @@ public final class OrqolConfig {
 	public boolean emojiPicker = true;
 	/** ORB 聊天栏「快捷设家」按钮：左键 /sethome、Shift+左键 /delhome、右键 /homes、滚轮换家号。 */
 	public boolean quickSethome = true;
-	/** ORB 快捷设家的家名（和家号拼起来，如 home + 1 → home1）。 */
+	/** 未识别位置时使用的家名前缀。切换区域不改写这个值。 */
 	public String quickHomeName = "home";
-	/** ORB 快捷设家当前的家号（1–10，滚轮切换，持久化）。 */
+	/** 未知位置沿用旧编号。旧配置没有区域信息，不能把旧编号套到所有区域。 */
 	public int quickHomeNumber = 1;
+	/** 只保存滚轮选过的固定区域前缀，不保存玩家名或原始地名。 */
+	private Map<String, Integer> quickHomeNumbers;
+
+	private int quickHomeNumberFor(String region) {
+		if (region == null) return ChatOrbLayout.clampHomeNumber(quickHomeNumber);
+		Integer saved = quickHomeNumbers == null ? null : quickHomeNumbers.get(region);
+		return saved == null ? ChatOrbLayout.HOME_MIN : ChatOrbLayout.clampHomeNumber(saved);
+	}
+
+	public String quickHomeLabel() {
+		String region = ChatOrbLayout.homePrefix(OrState.locationOrBar(), null);
+		return ChatOrbLayout.homeLabel(region == null ? quickHomeName : region, quickHomeNumberFor(region));
+	}
+
+	public boolean scrollQuickHome(double amount) {
+		String region = ChatOrbLayout.homePrefix(OrState.locationOrBar(), null);
+		int current = quickHomeNumberFor(region);
+		int next = ChatOrbLayout.scrollHomeNumber(current, amount);
+		if (next == current) return false;
+		if (region == null) {
+			quickHomeNumber = next;
+		} else {
+			if (quickHomeNumbers == null) quickHomeNumbers = new LinkedHashMap<>();
+			quickHomeNumbers.put(region, next);
+		}
+		return true;
+	}
+
 	/** 去掉聊天消息左侧的灰色/未读指示条（GuiMessageTag）。 */
 	public boolean removeChatIndicators = true;
 	/** 隐藏 Genie 随机推送的 /store 广告和随附提示音。 */
 	public boolean hideGenieStoreAds = true;
 	/** 有人发队伍消息时播放提示音。 */
 	public boolean partyPing = true;
+	/** 在起源服短暂缓冲乐器音，平滑网络抖动。 */
+	public boolean smoothInstruments = true;
 	/** 主播模式：隐藏领域名（Boss 条/领域传送消息）并遮住 Discord 状态里的名字。 */
 	public boolean streamerMode = false;
 	/** 用刷子刷可疑方块到第二阶段后，把刷出的物品放大显示在屏幕左侧。 */

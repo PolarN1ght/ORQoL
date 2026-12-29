@@ -20,6 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AvatarRenderer.class)
 public abstract class AvatarRendererMixin {
+	@org.spongepowered.asm.mixin.Unique
+	private final com.orqol.util.RetryGuard<Object> orqol$backErrors = new com.orqol.util.RetryGuard<>(1024);
+
 	@SuppressWarnings({"rawtypes", "unchecked"})
 	@Inject(method = "<init>(Lnet/minecraft/client/renderer/entity/EntityRendererProvider$Context;Z)V", at = @At("TAIL"))
 	private void orqol$addBackSwagLayer(EntityRendererProvider.Context context, boolean slim, CallbackInfo ci) {
@@ -37,17 +40,26 @@ public abstract class AvatarRendererMixin {
 		at = @At("TAIL")
 	)
 	private void orqol$extractBackItem(Avatar entity, AvatarRenderState state, float partialTick, CallbackInfo ci) {
+		Object key = entity == null ? this : entity.getUUID();
+		ItemStackRenderState backItemState = null;
 		try {
-			ItemStackRenderState backItemState = ((OrqolRenderState) state).orqol$getBackItemState();
+			if (!orqol$backErrors.empty() && orqol$backErrors.blocked(key)) return;
+			backItemState = ((OrqolRenderState) state).orqol$getBackItemState();
+			backItemState.clear();
 			ItemStack stack = ((OrqolEntity) entity).orqol$getBackItem();
-			if (stack == null || stack.isEmpty()) {
-				backItemState.clear();
-				return;
-			}
+			orqol$backErrors.success(key);
+			if (stack == null || stack.isEmpty()) return;
+			// A replacement stack from the server is a fresh opportunity to resolve.
+			key = stack;
+			if (!orqol$backErrors.empty() && orqol$backErrors.blocked(key)) return;
 			Minecraft.getInstance().getItemModelResolver()
 				.updateForLiving(backItemState, stack, ItemDisplayContext.HEAD, entity);
+			orqol$backErrors.success(key);
 		} catch (Throwable t) {
-			com.orqol.OrQol.LOGGER.error("[ORQoL] failed to resolve a back item", t);
+			if (orqol$backErrors.fail(key)) {
+				com.orqol.OrQol.LOGGER.error("[ORQoL] failed to resolve a back item", t);
+			}
+			if (backItemState != null) backItemState.clear();
 		}
 	}
 }

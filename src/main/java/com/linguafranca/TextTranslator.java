@@ -18,7 +18,8 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 /** 把翻译引擎接到 Minecraft 的文本组件上。 */
 public final class TextTranslator {
     private static final String PREFIX = "\u00a78[\u8bd1] \u00a77";
-    private record PendingChat(ChatComponent target, String raw, NameGuard.Masked masked, Component prefix) {
+    private record PendingChat(ChatComponent target, String raw, NameGuard.Masked masked, Component prefix
+    ) {
     }
 
     private static final java.util.Queue<PendingChat> CHAT_QUEUE = new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -80,7 +81,6 @@ public final class TextTranslator {
 
     private static volatile TranslationEngine engine;
     private static volatile LinguaConfig config;
-    private static volatile ChatComponent chat;
 
     private TextTranslator() {
     }
@@ -97,15 +97,6 @@ public final class TextTranslator {
         config = cfg;
         engine = e;
         invalidateCaches();
-    }
-
-    /** 当前聊天组件（右键人名私聊用）。 */
-    public static ChatComponent chatComponent() {
-        return chat;
-    }
-
-    public static void setChat(ChatComponent component) {
-        chat = component;
     }
 
     /** 物品名 / Lore / 标题 / Boss 条：逐节点重建，保留颜色。 */
@@ -3074,7 +3065,8 @@ public final class TextTranslator {
             startChatFlusher();
         }
         if (CHAT_QUEUE.size() < 64) {
-            CHAT_QUEUE.add(new PendingChat(target, raw, NameGuard.mask(raw), parts.prefix()));
+            CHAT_QUEUE.add(new PendingChat(target, raw, NameGuard.mask(raw), parts.prefix()
+            ));
         }
     }
 
@@ -3218,37 +3210,38 @@ public final class TextTranslator {
                 }
                 try {
                     java.util.List<String> texts = new java.util.ArrayList<>(batch.size());
-                    for (PendingChat pc : batch) {
-                        texts.add(pc.masked().text());
-                    }
+                    for (PendingChat pc : batch) texts.add(pc.masked().text());
                     java.util.Map<String, String> done = engine.translateMany(texts).get(15, java.util.concurrent.TimeUnit.SECONDS);
-                    Minecraft mc = Minecraft.getInstance();
-                    if (mc == null) {
-                        continue;
-                    }
-                    for (PendingChat pc : batch) {
-                        String zh = done.get(pc.masked().text());
-                        if (zh == null) {
-                            continue;
-                        }
-                        String out = com.linguafranca.core.TermFix.apply(
-                                Normalizer.sanitize(pc.masked().restore(zh)))
-                                .replace('\n', ' ').replaceAll("\\s+", " ").trim();
-                        if (isUnchangedChatEcho(pc.raw(), out)) {
-                            continue;
-                        }
-                        final String finalOut = out;
-                        final net.minecraft.network.chat.Component prefixOut = pc.prefix();
-                        org.slf4j.LoggerFactory.getLogger("ORQoL/ChatTrans")
-                            .info("[聊天批] 完成：{} -> {}", pc.raw(), finalOut);
-                        mc.execute(() -> post(pc.target(), prefixOut, finalOut));
-                    }
+                    deliverChat(batch, done);
                 } catch (Exception ex) {
                 }
             }
         }, "lingua-chat-batch");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static void deliverChat(java.util.List<PendingChat> batch, java.util.Map<String, String> done) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null) {
+            return;
+        }
+        for (PendingChat pc : batch) {
+            String zh = done.get(pc.masked().text());
+            if (zh == null) {
+                continue;
+            }
+            String out = com.linguafranca.core.TermFix.apply(
+                    Normalizer.sanitize(pc.masked().restore(zh)))
+                    .replace('\n', ' ').replaceAll("\\s+", " ").trim();
+            if (isUnchangedChatEcho(pc.raw(), out)) {
+                continue;
+            }
+            final String finalOut = out;
+            final net.minecraft.network.chat.Component prefixOut = pc.prefix();
+            org.slf4j.LoggerFactory.getLogger("ORQoL/ChatTrans").info("[聊天批] 完成：{} -> {}", pc.raw(), finalOut);
+            mc.execute(() -> post(pc.target(), prefixOut, finalOut));
+        }
     }
 
     static Component translatedChatLine(Component prefix, String zh) {

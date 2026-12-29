@@ -1,8 +1,10 @@
 package com.orqol.mixin;
 
 import com.linguafranca.BossBarOverlay;
+import com.orqol.net.OrState;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.BossHealthOverlay;
+import net.minecraft.network.protocol.game.ClientboundBossEventPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,6 +21,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class BossHealthOverlayContextMixin {
 	private static final String DRAW_TEXT =
 		"Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V";
+
+	// 原始包同时覆盖首次添加与改名，不依赖 HUD 可见性、翻译或直播模式。
+	@Inject(method = "update", at = @At("TAIL"))
+	private void orqol$trackLocation(ClientboundBossEventPacket packet, CallbackInfo ci) {
+		packet.dispatch(OrState.LOCATION_BAR);
+	}
+
+	@Inject(method = "reset", at = @At("TAIL"))
+	private void orqol$clearLocationBar(CallbackInfo ci) {
+		OrState.LOCATION_BAR.clear();
+	}
 
 	@Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = DRAW_TEXT), require = 0)
 	private void orqol$enterBossBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {

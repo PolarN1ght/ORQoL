@@ -2,7 +2,7 @@
 | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
 | [렑](click:metal) | [띗](click:ok) | [렓](click:pinched_hand) | [렼](click:pew_right) | [렽](click:pew_left) | [띝](click:point_right) | [띞](click:point_left) | [띟](click:point_up) | [레](click:point_down) | [렒](click:open_hand) |
 | [렄](click:wave) | [띖](click:call_me) | [롯](click:grasp_right) | [롰](click:grasp_left) | [렐](click:grab_right) | [렏](click:grab_left) | [렍](click:muscle_right) | [렎](click:muscle_left) | [렆](click:pray) | [렲](click:nail_care) |
-| [롪](click:leg_right) | [롫](click:leg_left) | [롞](click:jeans) |   |   |   |   |   |   |   |
+| [롪](click:leg_right) | [롫](click:leg_left) | [롞](click:jeans) | [띄](click:frog) | [띅](click:snail) | [띇](click:bear) | [띈](click:fox) | [띉](click:pig) | [띊](click:chick) | [띆](click:sun) |
 
 | [렝](click:star) | [렸](click:sparkles) | [로](click:zap) | [롛](click:anger) | [롲](click:dash) | [려](click:fire) | [력](click:soul_fire) | [령](click:100) | [롴](click:tada) | [롬](click:pin) |
 | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |

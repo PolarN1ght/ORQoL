@@ -42,6 +42,7 @@ public final class ItemBackfaceCulling {
 		State state = STATE.get();
 		state.enabled = false;
 		state.reuse = false;
+		state.geometry = false;
 		OrqolConfig config = OrqolConfig.get();
 		if (!config.mainCityLosslessOptimization || !config.losslessQuadCulling) {
 			return;
@@ -56,6 +57,7 @@ public final class ItemBackfaceCulling {
 			|| submit.displayContext().firstPerson()) {
 			return;
 		}
+		state.geometry = config.losslessGeometryCache;
 		state.reuse = config.losslessReuseQuadPositions && !config.losslessGeometryCache;
 		state.enabled = Minecraft.getInstance().gui.screen() == null
 			&& (config.losslessQuadCullingShadow || !ExternalShaderPipeline.isShadowPass());
@@ -64,7 +66,10 @@ public final class ItemBackfaceCulling {
 	public static void submit(VertexConsumer consumer, PoseStack.Pose pose, BakedQuad quad, QuadInstance instance) {
 		State state = STATE.get();
 		boolean tested = state.enabled && quad.materialInfo().itemRenderType().pipeline().isCull();
-		if (tested && shouldCull(state, pose, quad)) return;
+		if (tested && shouldCull(state, pose, quad)) {
+			if (state.geometry) StaticItemGeometryCache.skip(quad);
+			return;
+		}
 		if (state.reuse && consumer.getClass() == BufferBuilder.class) {
 			// Let Sodium track sprites or choose its native path before the default CPU transform.
 			state.pending = quad;
@@ -138,6 +143,7 @@ public final class ItemBackfaceCulling {
 	static final class State {
 		boolean enabled;
 		boolean reuse;
+		boolean geometry;
 		boolean tested;
 		BakedQuad pending;
 		PoseStack.Pose pose;

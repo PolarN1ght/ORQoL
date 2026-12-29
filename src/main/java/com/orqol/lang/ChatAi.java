@@ -39,6 +39,14 @@ import java.util.concurrent.Executors;
  * 查不到时调用，使用同一翻译接口。
  */
 public final class ChatAi {
+	private static volatile com.linguafranca.core.TranslationFailures uiFailures =
+		new com.linguafranca.core.TranslationFailures();
+	private static volatile long uiLimitedUntil;
+
+	public static void clearUiFailures() {
+		uiFailures = new com.linguafranca.core.TranslationFailures();
+		uiLimitedUntil = 0;
+	}
 	private static final Logger LOGGER = LoggerFactory.getLogger("ORQoL/ChatAi");
 
 	/** 译文前缀，与 lingua-franca 一致：原文不删，译文另起一行。 */
@@ -141,13 +149,12 @@ public final class ChatAi {
 			onMain(() -> onResult.accept(styled));
 			return;
 		}
-		if (!INFLIGHT.add(key)) {
-			onMain(() -> onResult.accept(null));
-			return;
-		}
+		var service = uiFailures;
+		if (service.blocked(key) || System.currentTimeMillis() < uiLimitedUntil || !INFLIGHT.add(key)) return;
 		POOL.execute(() -> {
 			try {
 				if (!allow()) {
+					uiLimitedUntil = System.currentTimeMillis() + 1000L;
 					onMain(() -> onResult.accept(null));
 					return;
 				}
@@ -165,12 +172,15 @@ public final class ChatAi {
 		}
 		String translated = MyMemory.active() ? MyMemory.translate(text, false) : request(prompt.append(text).toString());
 				if (translated != null && !translated.isBlank()) {
+					service.success(key);
 					putCache(key, translated);
 					onMain(() -> onResult.accept(translated));
 				} else {
+					service.fail(key);
 					onMain(() -> onResult.accept(null));
 				}
 			} catch (Exception e) {
+				service.fail(key);
 				LOGGER.debug("界面文本补翻失败：{}", e.toString());
 			} finally {
 				INFLIGHT.remove(key);
@@ -399,6 +409,7 @@ public final class ChatAi {
 				INFLIGHT.remove(key);
 			}
 		});
+
 	}
 
 	/** 第一个汉字的下标；没有汉字返回 -1。 */

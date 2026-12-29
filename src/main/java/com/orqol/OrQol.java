@@ -54,6 +54,11 @@ public class OrQol implements ClientModInitializer {
 				@Override
 				public void onResourceManagerReload(
 						net.minecraft.server.packs.resources.ResourceManager manager) {
+					com.orqol.util.RetryGuard.onReload();
+					com.orqol.lang.Lang.clearInputFailures();
+					com.orqol.render.finish.ExternalShaderPipeline.reset();
+					com.orqol.render.IrisProbe.reset();
+					com.orqol.render.StaticItemGeometryCache.reset();
 					com.orqol.render.finish.FinishTextureCache.INSTANCE.clear();
 					com.orqol.render.CullingBoxes.invalidateModelBoxCache();
 					com.orqol.stash.BlockPicker.reload(manager);
@@ -65,9 +70,15 @@ public class OrQol implements ClientModInitializer {
 				}
 			});
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE
-			.register((client, level) -> com.orqol.compat.jade.JadeEntityNames.clearTargets());
+			.register((client, level) -> {
+				com.orqol.compat.jade.JadeEntityNames.clearTargets();
+				com.orqol.render.CaptureNetPreview.clear();
+			});
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
-			.register((handler, client) -> com.orqol.compat.jade.JadeEntityNames.clearTargets());
+			.register((handler, client) -> {
+				com.orqol.compat.jade.JadeEntityNames.clearTargets();
+				com.orqol.render.CaptureNetPreview.clear();
+			});
 		OrqolNetworking.register();
 		OrqolBlockRegistry.bootstrap();
 		CustomBlockItemPredictor.bootstrap();
@@ -82,6 +93,8 @@ public class OrQol implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(LangHotkey::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(CustomBlockItemPredictor::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.compat.projection.CoralCare::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.compat.projection.ProjectionStrip::tick);
+		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.compat.projection.PrintArea::clientTick);
 		// 可选 Discord Rich Presence（需自备 Application ID；未配置时完全不连接）。
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.stash.DiscordRichPresence.tick());
 		// 提交清单（/streaks）：界面打开时把物品与数量抄下来，界面关掉后 HUD 继续显示。
@@ -97,10 +110,16 @@ public class OrQol implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.client.JackoTrades::tick);
 		com.orqol.keys.JackoHotkey.register();
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.keys.JackoHotkey::tick);
+		com.orqol.keys.QuickHomeHotkey.register();
+		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.keys.QuickHomeHotkey::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.gui.RequestConfirmScreen.tick());
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			com.orqol.gui.RequestConfirmScreen.clear();
+			com.orqol.compat.projection.BuildPrintGather.clear();
+			com.orqol.lingua.LinguaPort.clearFailures();
+			com.orqol.lang.Lang.clearInputFailures();
 			com.orqol.client.InteractionAlerts.disconnect();
+			com.orqol.chat.ChatChannels.disconnect();
 		});
 		// 快速上架：点拍卖行「+」后的开窗与确认步骤（换手 → 两次 /auction 价格）。
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.client.AuctionQuickList::tick);

@@ -40,9 +40,10 @@ final class TryOnModels {
 		ItemStack part(int index) { return item(carrier, models.get(index)); }
 	}
 
-	static Map<String, Outfit> load(ResourceManager manager) throws IOException {
+	static Map<String, Outfit> load(ResourceManager manager, Map<String, Float> stars) throws IOException {
 		var result = new HashMap<String, Outfit>();
 		var carriers = new HashMap<String, Map<String, Float>>();
+		carriers.put("firework_star", stars);
 		var file = TryOnModels.class.getResourceAsStream("/assets/orqol/rei_tryon.tsv");
 		if (file == null) throw new IOException("Missing REI cosmetic list");
 		try (var reader = new BufferedReader(new InputStreamReader(file, StandardCharsets.US_ASCII))) {
@@ -76,7 +77,7 @@ final class TryOnModels {
 		return Map.copyOf(result);
 	}
 
-	private static ItemStack item(Item carrier, float model) {
+	static ItemStack item(Item carrier, float model) {
 		var stack = new ItemStack(carrier);
 		stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(model), List.of(), List.of(), List.of()));
 		if (carrier == Items.FIREWORK_STAR) {
@@ -88,7 +89,7 @@ final class TryOnModels {
 
 	// The pack uses a composite for stars, held/GUI switches for spears and instruments,
 	// and using_item conditions for bows and shields. Never search unrelated nested ranges.
-	private static Map<String, Float> dispatch(ResourceManager manager, String carrier) {
+	static Map<String, Float> dispatch(ResourceManager manager, String carrier) {
 		var file = manager.getResource(Identifier.withDefaultNamespace("items/" + carrier + ".json"));
 		if (file.isEmpty()) return Map.of();
 		try (var reader = file.get().openAsReader()) {
