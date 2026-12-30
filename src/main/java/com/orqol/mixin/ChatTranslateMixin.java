@@ -9,6 +9,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.orqol.chat.ChatTranslationRows;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 
 /**
  * 头像气泡对话原位翻译；只有玩家发言与私聊进入聊天 AI。
@@ -35,9 +39,30 @@ public abstract class ChatTranslateMixin {
 		com.orqol.client.InteractionAlerts.inspect(message, source);
 		// 拍卖成交提示音要在翻译之前用原文匹配（翻成中文后就认不出句式了）。
 		com.orqol.client.AuctionPing.inspect(message);
-		if (!npc && com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
-			TextTranslator.onChat((ChatComponent) (Object) this, message);
+	}
+
+	// All three entry points converge here once, after cancellation, filtering and storage.
+	@Inject(method = "addMessageToQueue", at = @At("TAIL"))
+	private void orqol$translateStored(GuiMessage stored, CallbackInfo ci) {
+		Component message = stored.content();
+		if (!Lang.isNpcDialogueBlock(message.getString())
+				&& (stored.source() == net.minecraft.client.multiplayer.chat.GuiMessageSource.PLAYER
+				|| com.orqol.client.ChatOrigin.isPlayerSpeech(message))) {
+			TextTranslator.onStoredChat((ChatComponent) (Object) this, stored);
 		}
+	}
+
+	@WrapOperation(method = "addMessageToDisplayQueue",
+		at = @At(value = "INVOKE", target = "Ljava/util/List;addFirst(Ljava/lang/Object;)V"))
+	private void orqol$insertTranslation(java.util.List<Object> rows, Object row, Operation<Void> original) {
+		int index = ChatTranslationRows.insertionIndex(((GuiMessage.Line) row).parent());
+		if (index == 0) original.call(rows, row);
+		else rows.add(index, row);
+	}
+
+	@Inject(method = "addMessageToDisplayQueue", at = @At("TAIL"))
+	private void orqol$restoreTranslation(GuiMessage stored, CallbackInfo ci) {
+		ChatTranslationRows.restore((ChatComponentAccessor) (Object) this, stored);
 	}
 
 	// Inspect the original request and auction text at HEAD, then localize the stored display.
@@ -57,8 +82,6 @@ public abstract class ChatTranslateMixin {
 			return Lang.translateNpcChat(message);
 		}
 		com.orqol.chat.ChatChannels.inspectFeedback(raw);
-		// 这条入口本身就是玩家发言，无需再判定。
-		TextTranslator.onChat((ChatComponent) (Object) this, message);
 		return message;
 	}
 
@@ -70,9 +93,6 @@ public abstract class ChatTranslateMixin {
 			return Lang.translateNpcChat(message);
 		}
 		com.orqol.chat.ChatChannels.inspectFeedback(raw);
-		if (com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
-			TextTranslator.onChat((ChatComponent) (Object) this, message);
-		}
 		return message;
 	}
 
@@ -82,9 +102,6 @@ public abstract class ChatTranslateMixin {
 			return Lang.translateNpcChat(message);
 		}
 		com.orqol.chat.ChatChannels.inspectFeedback(message.getString());
-		if (com.orqol.client.ChatOrigin.isPlayerSpeech(message)) {
-			TextTranslator.onChat((ChatComponent) (Object) this, message);
-		}
 		return message;
 	}
 }

@@ -59,6 +59,13 @@ public final class CullingBoxes {
 		if (!(entity instanceof OrqolCullBox holder)) {
 			return;
 		}
+		// An off-screen car stops reaching extractRenderState. Its old world box can then
+		// keep it culled through the next pass in front of the camera.
+		if (CityTrain.isPart(entity)) {
+			holder.orqol$setCullingBox(null);
+			holder.orqol$setModelBoxCache(null);
+			return;
+		}
 		Display.ItemDisplay.ItemRenderState displayItem = entity.itemRenderState();
 		ItemStack displayStack = displayItem != null ? displayItem.itemStack() : null;
 		if (displayStack != null && JadeEntityNames.speciesFromStack(displayStack) != null) {
@@ -110,6 +117,17 @@ public final class CullingBoxes {
 				matrix.mul(transformation.getMatrix());
 			}
 			matrix.rotateY((float) Math.PI);
+			CityDisplayCache geometry = CityDisplayCache.forBounds(entity);
+			if (geometry != null && geometry.matches(modelBox, matrix, entity.getX(), entity.getY(), entity.getZ())) {
+				// Re-evaluate the vanilla size gate even if only the server's display dimensions changed.
+				AABB vanilla = entity.getInterpolatedBoundingBox(1.0F);
+				double volume = vanilla.getXsize() * vanilla.getYsize() * vanilla.getZsize();
+				boolean allowZero = !entity.affectedByCulling() && volume <= 0.0D;
+				if (geometry.hasDecision(volume, allowZero)) {
+					holder.orqol$setCullingBox(geometry.currentBox(volume, allowZero));
+					return;
+				}
+			}
 
 			float minX = Float.MAX_VALUE;
 			float minY = Float.MAX_VALUE;
@@ -153,6 +171,10 @@ public final class CullingBoxes {
 			boolean allowZeroVanilla = OrqolConfig.get().mainCityLosslessOptimization
 				&& OrqolConfig.get().losslessCulling && noCulling && vanillaVolume <= 0.0D;
 			if (!allowZeroVanilla && sizeX * sizeY * sizeZ >= vanillaVolume) {
+				if (geometry != null) {
+					geometry.remember(modelBox, matrix, entity.getX(), entity.getY(), entity.getZ(),
+						sizeX * sizeY * sizeZ, null);
+				}
 				holder.orqol$setCullingBox(null);
 				return;
 			}
@@ -164,6 +186,9 @@ public final class CullingBoxes {
 				minX + dx - INFLATE, minY + dy - INFLATE, minZ + dz - INFLATE,
 				maxX + dx + INFLATE, maxY + dy + INFLATE, maxZ + dz + INFLATE);
 			holder.orqol$setCullingBox(world);
+			if (geometry != null) {
+				geometry.remember(modelBox, matrix, dx, dy, dz, sizeX * sizeY * sizeZ, world);
+			}
 			if (!loggedFirst) {
 				loggedFirst = true;
 				OrQol.LOGGER.info("[ORQoL] culling box from model: {} (entity box {})", world, vanilla);

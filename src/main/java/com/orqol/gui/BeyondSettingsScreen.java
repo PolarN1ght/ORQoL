@@ -735,6 +735,7 @@ public final class BeyondSettingsScreen extends RealmsScreen {
 	}
 
 	private static final class OrbToggleRow extends AbstractWidget {
+		private final boolean cycle;
 		private final Runnable action;
 		private final Component display;
 		private final BooleanSupplier checked;
@@ -744,10 +745,11 @@ public final class BeyondSettingsScreen extends RealmsScreen {
 
 		OrbToggleRow(Box box, OrqolConfigScreen.Toggle toggle, float pageScale, Runnable action) {
 			super(box.x(), box.y(), box.width(), box.height(),
-				Component.literal(MenuText.tr(toggle.label()) + (toggle.get().getAsBoolean() ? MenuText.pick("：开", " On") : MenuText.pick("：关", " Off"))));
+				Component.literal(toggle.buttonLabel(false)));
 			this.action = action;
 			this.checked = toggle.get();
-			this.display = Lang.cjkComponent(toggle.compactLabel(), net.minecraft.network.chat.Style.EMPTY);
+			this.cycle = toggle.choice() != null;
+			this.display = Lang.cjkComponent(cycle ? toggle.buttonLabel(true) : toggle.compactLabel(), net.minecraft.network.chat.Style.EMPTY);
 			this.row = BeyondSettingsOrbLayout.row(box);
 			this.pageScale = pageScale;
 		}
@@ -755,10 +757,17 @@ public final class BeyondSettingsScreen extends RealmsScreen {
 		@Override
 		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
 				float partialTick) {
-			Texture texture = this.checked.getAsBoolean() ? ORB_SWITCH_ON : ORB_SWITCH_OFF;
-			graphics.blit(RenderPipelines.GUI_TEXTURED, texture.id(), getX() + row.iconX(), getY() + row.iconY(),
-				0.0F, 0.0F, row.iconW(), row.iconH(), texture.width(), texture.height(),
-				texture.width(), texture.height());
+			if (cycle) {
+				int side = row.iconH();
+				graphics.blit(RenderPipelines.GUI_TEXTURED, ORB_PAGE_NEXT.id(),
+					getX() + row.iconX() + (row.iconW() - side) / 2, getY() + row.iconY(),
+					0.0F, 0.0F, side, side, 16, 16, 16, 16);
+			} else {
+				Texture texture = this.checked.getAsBoolean() ? ORB_SWITCH_ON : ORB_SWITCH_OFF;
+				graphics.blit(RenderPipelines.GUI_TEXTURED, texture.id(), getX() + row.iconX(), getY() + row.iconY(),
+					0.0F, 0.0F, row.iconW(), row.iconH(), texture.width(), texture.height(),
+					texture.width(), texture.height());
+			}
 			Font font = Minecraft.getInstance().font;
 			int width = font.width(display);
 			float scale = MenuText.english() ? pageScale : row.textScale(width, font.lineHeight);

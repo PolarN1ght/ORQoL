@@ -9,6 +9,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
 import net.minecraft.network.chat.MutableComponent;
@@ -19,6 +20,7 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 public final class TextTranslator {
     private static final String PREFIX = "\u00a78[\u8bd1] \u00a77";
     private record PendingChat(ChatComponent target, String raw, NameGuard.Masked masked, Component prefix
+                               , GuiMessage source
     ) {
     }
 
@@ -3022,14 +3024,20 @@ public final class TextTranslator {
         e.prefetch(batch);
     }
 
-    private static final java.util.Map<String, Long> RECENT = new java.util.concurrent.ConcurrentHashMap<>();
-    private static volatile boolean reposting;
 
     /** 聊天：原文保留，翻好之后在下面补一行 [译]。 */
     public static void onChat(ChatComponent target, Component message) {
+        // Compatibility entry point for LinguaPort. Never guess from matching text.
+        var rows = ((com.orqol.mixin.ChatComponentAccessor) target).orqol$trimmedMessages();
+        if (!rows.isEmpty() && rows.getFirst().parent().content() == message)
+            onStoredChat(target, rows.getFirst().parent());
+    }
+
+    public static void onStoredChat(ChatComponent target, GuiMessage source) {
+        Component message = source.content();
         LinguaConfig cfg = config;
         TranslationEngine e = engine;
-        if (reposting || cfg == null || e == null || !cfg.enabled || !cfg.translateChat || message == null) {
+        if (cfg == null || e == null || !cfg.enabled || !cfg.translateChat || message == null) {
             return;
         }
         int codeCount = 0;
@@ -3053,19 +3061,12 @@ public final class TextTranslator {
         if (Normalizer.isMostlyCjk(raw) || looksLikeCommandOrUrl(raw)) {
             return;
         }
-        long now = System.currentTimeMillis();
-        if (RECENT.size() > 512) {
-            RECENT.clear();
-        }
-        Long last = RECENT.put(parts.dedupKey(), now);
-        if (last != null && now - last < 10_000L) {
-            return;
-        }
         if (CHAT_FLUSHER.compareAndSet(false, true)) {
             startChatFlusher();
         }
         if (CHAT_QUEUE.size() < 64) {
             CHAT_QUEUE.add(new PendingChat(target, raw, NameGuard.mask(raw), parts.prefix()
+                    , source
             ));
         }
     }
@@ -3226,6 +3227,7 @@ public final class TextTranslator {
         if (mc == null) {
             return;
         }
+        var ready = new java.util.ArrayList<ChatResult>(batch.size());
         for (PendingChat pc : batch) {
             String zh = done.get(pc.masked().text());
             if (zh == null) {
@@ -3237,12 +3239,27 @@ public final class TextTranslator {
             if (isUnchangedChatEcho(pc.raw(), out)) {
                 continue;
             }
-            final String finalOut = out;
-            final net.minecraft.network.chat.Component prefixOut = pc.prefix();
-            org.slf4j.LoggerFactory.getLogger("ORQoL/ChatTrans").info("[聊天批] 完成：{} -> {}", pc.raw(), finalOut);
-            mc.execute(() -> post(pc.target(), prefixOut, finalOut));
+            ready.add(new ChatResult(pc, out));
         }
+        if (!ready.isEmpty()) mc.execute(() -> {
+            if (mc.gui == null) return;
+            var hud = mc.gui.hud;
+            for (ChatResult result : ready) {
+                PendingChat pc = result.pending();
+                if (pc.target() != hud.getChat()) continue;
+                Component line = translatedChatLine(pc.prefix(), result.text());
+                if (line == null || com.orqol.stash.ChatFeatures.shouldHideRealmTeleport(line)) continue;
+                var tag = com.orqol.stash.ChatFeatures.removeIndicator(
+                        net.minecraft.client.multiplayer.chat.GuiMessageTag.systemSinglePlayer());
+                var translation = new GuiMessage(hud.getGuiTicks(), line, null,
+                        net.minecraft.client.multiplayer.chat.GuiMessageSource.SYSTEM_CLIENT, tag);
+                com.orqol.chat.ChatTranslationRows.attach((com.orqol.mixin.ChatComponentAccessor) pc.target(),
+                        pc.source(), translation);
+            }
+        });
     }
+
+    private record ChatResult(PendingChat pending, String text) {}
 
     static Component translatedChatLine(Component prefix, String zh) {
         String safe = Normalizer.sanitize(zh);
@@ -3252,15 +3269,5 @@ public final class TextTranslator {
         return line.append(Component.literal(PREFIX)).append(Component.literal(safe));
     }
 
-    private static void post(ChatComponent target, Component prefix, String zh) {
-        Component line = translatedChatLine(prefix, zh);
-        if (line == null) return;
-        reposting = true;
-        try {
-            target.addClientSystemMessage(line);
-        } finally {
-            reposting = false;
-        }
-    }
 
 }

@@ -63,6 +63,9 @@ public abstract class EntityMixin implements OrqolEntity, OrqolCullBox {
 
 	@Override
 	public AABB orqol$cullingBox() {
+		// A reused display or a late pack/location update can precede the first extraction.
+		if (this.orqol$cullingBox != null && (Object) this instanceof Display.ItemDisplay display
+				&& com.orqol.render.CityTrain.isPart(display)) return null;
 		return this.orqol$cullingBox;
 	}
 

@@ -112,6 +112,7 @@ public final class OrqolConfig {
 	public boolean mainCityLosslessOptimization = true;
 	public boolean losslessCulling = true;
 	public boolean losslessEntityCache = true;
+	public boolean cityDisplayReuse = true;
 	public boolean losslessNoopSkip = true;
 	/**
 	 * 主城无损优化 D：静态 item_display 的 ItemFeatureRenderer 顶点变换预烘焙缓存。

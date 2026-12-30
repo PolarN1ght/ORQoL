@@ -1,5 +1,6 @@
 package com.orqol;
 
+import com.orqol.client.CityDisplayMode;
 import com.orqol.net.OrState;
 import com.orqol.net.OrqolPayload;
 import io.netty.buffer.Unpooled;
@@ -29,11 +30,17 @@ public final class ProtocolSelfTest {
 
 		var cfg = new com.orqol.config.OrqolConfig();
 		expectTrue("city options default off", !cfg.mainCityPerformanceMode && !cfg.skipCityDisplayShadows);
+		expectTrue("city reuse default on", cfg.cityDisplayReuse);
 		for (boolean performance : new boolean[]{false, true}) {
 			for (boolean shadowsOnly : new boolean[]{false, true}) {
 				cfg.mainCityPerformanceMode = performance;
 				cfg.skipCityDisplayShadows = shadowsOnly;
 				String options = " performance=" + performance + " shadowsOnly=" + shadowsOnly;
+				var mode = CityDisplayMode.selected(cfg);
+				expectEquals("legacy city display mode" + options, mode, performance ? CityDisplayMode.SHORT_RANGE
+					: shadowsOnly ? CityDisplayMode.NO_SHADOWS : CityDisplayMode.ORIGINAL);
+				expectTrue("reading city mode preserves both keys" + options,
+					cfg.mainCityPerformanceMode == performance && cfg.skipCityDisplayShadows == shadowsOnly);
 				for (String landmark : new String[]{"Origin Isles", "Founders Fountain", "Marketplace",
 						"Air Balloon Platform", "Cosmo's Cosmetics", "Fabrick Furniture", "Badger's Cabin"}) {
 					OrState.setLocation(landmark);
@@ -53,6 +60,19 @@ public final class ProtocolSelfTest {
 				expectTrue("disconnect resets city" + options, !cfg.mainCityPerformanceActive()
 					&& !cfg.skipDisplayShadows() && OrState.location() == null);
 			}
+		}
+		cfg.mainCityPerformanceMode = cfg.skipCityDisplayShadows = false;
+		cfg.itemDisplayViewRangeScale = 0.625;
+		cfg.cityDisplayReuse = false;
+		for (var next : new CityDisplayMode[]{CityDisplayMode.NO_SHADOWS, CityDisplayMode.SHORT_RANGE, CityDisplayMode.ORIGINAL}) {
+			CityDisplayMode.advance(cfg);
+			expectEquals("next city display mode " + next, CityDisplayMode.selected(cfg), next);
+			OrState.setLocation("Origin Isles");
+			expectTrue("mode range and shadows " + next, cfg.mainCityPerformanceActive() == (next == CityDisplayMode.SHORT_RANGE)
+				&& cfg.skipDisplayShadows() == (next != CityDisplayMode.ORIGINAL));
+			OrState.clear();
+			expectTrue("leave preserves independent settings " + next, !cfg.mainCityPerformanceActive()
+				&& !cfg.skipDisplayShadows() && cfg.itemDisplayViewRangeScale == 0.625 && !cfg.cityDisplayReuse);
 		}
 		var bar = java.util.UUID.randomUUID();
 		var other = java.util.UUID.randomUUID();

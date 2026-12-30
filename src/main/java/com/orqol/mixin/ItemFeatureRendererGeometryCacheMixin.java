@@ -24,10 +24,12 @@ public abstract class ItemFeatureRendererGeometryCacheMixin {
 	private void orqol$beginGeometryCache(ItemFeatureRenderer.Submit submit, CallbackInfo ci) {
 		StaticItemGeometryCache.begin(submit);
 		ItemBackfaceCulling.begin(submit);
+		com.orqol.render.CityItemDraw.begin(submit);
 	}
 
 	@Inject(method = "prepareMainSubmit", at = @At("RETURN"))
 	private void orqol$endGeometryCache(ItemFeatureRenderer.Submit submit, CallbackInfo ci) {
+		com.orqol.render.CityItemDraw.end();
 		StaticItemGeometryCache.end();
 	}
 

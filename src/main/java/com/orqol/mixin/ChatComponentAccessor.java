@@ -10,4 +10,16 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ChatComponentAccessor {
 	@Accessor("trimmedMessages")
 	List<GuiMessage.Line> orqol$trimmedMessages();
+
+	@org.spongepowered.asm.mixin.gen.Invoker("addMessageToDisplayQueue")
+	void orqol$displayMessage(GuiMessage message);
+
+	@org.spongepowered.asm.mixin.gen.Invoker("logChatMessage")
+	void orqol$logMessage(GuiMessage message);
+
+	@Accessor("chatScrollbarPos")
+	int orqol$scrollPosition();
+
+	@Accessor("chatScrollbarPos")
+	void orqol$scrollPosition(int position);
 }

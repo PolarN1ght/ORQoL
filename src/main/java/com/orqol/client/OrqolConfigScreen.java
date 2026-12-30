@@ -24,8 +24,19 @@ import java.util.List;
  */
 public final class OrqolConfigScreen extends RealmsScreen {
 	/** 单个 OR+ 开关条目；供本界面和 ESC 设置里的 OR+ 页共用同一份目录。 */
-	public record Toggle(String label, String description, java.util.function.BooleanSupplier get, Runnable flip) {
+	public record Toggle(String label, String description, java.util.function.BooleanSupplier get, Runnable flip,
+			java.util.function.Supplier<String> choice) {
+		public Toggle(String label, String description, java.util.function.BooleanSupplier get, Runnable flip) {
+			this(label, description, get, flip, null);
+		}
+
+		public String buttonLabel(boolean compact) {
+			String text = compact ? compactLabel() : MenuText.tr(label);
+			if (choice != null) return text + MenuText.pick("：", " ") + choice.get();
+			return text + (get.getAsBoolean() ? MenuText.pick("：开", " On") : MenuText.pick("：关", " Off"));
+		}
         public Component tooltip() {
+			if (choice != null) return Component.literal(buttonLabel(false) + "\n" + description);
             if (MenuText.english()) return Component.literal(MenuText.tr(label) + (get.getAsBoolean() ? " (On)" : " (Off)") + "\n" + MenuText.tr(description));
             return Component.literal(label + (get.getAsBoolean() ? "（已开启）" : "（已关闭）") + "\n" + description);
         }
@@ -35,7 +46,6 @@ public final class OrqolConfigScreen extends RealmsScreen {
 		}
 	}
 
-	private final List<Toggle> toggles;
 	private int page;
 	private final Screen parent;
 
@@ -46,7 +56,6 @@ public final class OrqolConfigScreen extends RealmsScreen {
 	public OrqolConfigScreen(Screen parent) {
 		super(Component.literal("OR+ 设置"));
 		this.parent = parent;
-		this.toggles = buildToggles();
 	}
 
 	/** 返回一份新的 OR+ 开关目录；标签、顺序与本界面完全一致。 */
@@ -117,8 +126,14 @@ public final class OrqolConfigScreen extends RealmsScreen {
 		list.add(new Toggle("服务器资源包顺序记忆", "记住服务器资源包与本地资源包的排列顺序，重新连接时尝试恢复。", () -> OrqolConfig.get().resourcePackOrder, () -> flip(cfg -> cfg.resourcePackOrder = !cfg.resourcePackOrder)));
 		list.add(new Toggle("自动启用 OR 资源包", "服务器资源包设为询问时，自动接受 Origin Realms 的资源包。明确禁用时仍不加载。", () -> OrqolConfig.get().autoAcceptOriginServerPacks, () -> flip(cfg -> cfg.autoAcceptOriginServerPacks = !cfg.autoAcceptOriginServerPacks)));
 		list.add(new Toggle("Discord 状态（需 App ID）", "向 Discord 提供游戏状态，好友可能看到你的活动。需要先设置应用 ID。", () -> OrqolConfig.get().discordRichPresence, () -> flip(cfg -> cfg.discordRichPresence = !cfg.discordRichPresence)));
-		list.add(new Toggle("主城性能模式（展示物视距/阴影）", "仅在起源群岛缩短物品展示实体的视距并关闭其投影。离开主城后自动恢复。", () -> OrqolConfig.get().mainCityPerformanceMode, () -> flip(cfg -> cfg.mainCityPerformanceMode = !cfg.mainCityPerformanceMode)));
-		list.add(new Toggle("关闭主城展示物投影", "仅在起源群岛关闭物品展示实体的投影。若要保留视距，请关闭主城优化模式。", () -> OrqolConfig.get().skipCityDisplayShadows, () -> flip(cfg -> cfg.skipCityDisplayShadows = !cfg.skipCityDisplayShadows)));
+		list.add(new Toggle(MenuText.pick("主城无损优化", "Hub optimization"), MenuText.pick(
+			"仅在主城复用展示物和阴影的计算结果，减少临时对象。保留当前视距和投影设置。切换后下一帧生效。",
+			"Reuse display and shadow calculations in the hub and reduce temporary allocations. Keeps your current range and shadow settings. Takes effect next frame."),
+			() -> OrqolConfig.get().cityDisplayReuse, () -> flip(cfg -> cfg.cityDisplayReuse = !cfg.cityDisplayReuse)));
+		list.add(new Toggle(MenuText.pick("主城极限优化", "Hub Extreme"),
+			CityDisplayMode.description(OrqolConfig.get().itemDisplayViewRangeScale),
+			() -> CityDisplayMode.selected(OrqolConfig.get()) != CityDisplayMode.ORIGINAL,
+			() -> flip(CityDisplayMode::advance), () -> CityDisplayMode.selected(OrqolConfig.get()).caption()));
 		return list;
 	}
 
@@ -131,6 +146,7 @@ public final class OrqolConfigScreen extends RealmsScreen {
 
 	@Override
 	protected void init() {
+		List<Toggle> toggles = buildToggles();
 		ConfigPageLayout layout = ConfigPageLayout.fit(width, height);
 		int perColumn = layout.rows();
 		int buttonWidth = layout.buttonWidth();
@@ -146,8 +162,7 @@ public final class OrqolConfigScreen extends RealmsScreen {
 			int row = index % perColumn;
 			int x = left + column * (buttonWidth + ConfigPageLayout.GAP);
 			int y = layout.top() + row * ConfigPageLayout.STEP;
-			String state = toggle.get().getAsBoolean() ? MenuText.pick("：开", " On") : MenuText.pick("：关", " Off");
-			String label = toggle.compactLabel() + state;
+			String label = toggle.buttonLabel(true);
 			Button.Builder builder = Button.builder(Component.literal(label), button -> {
 				toggle.flip().run();
 				rebuildWidgets();
