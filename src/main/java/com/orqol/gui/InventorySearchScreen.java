@@ -76,7 +76,7 @@ public final class InventorySearchScreen extends Screen {
 	/** 输入变化/关闭窗口时递增，丢弃已经过期的 API 回调。 */
 	private int requestSerial;
 	private java.util.List<CatalogSearch.Choice> choices = java.util.List.of();
-	private int selected;
+	private int selected = -1;
 
 	public InventorySearchScreen(Screen parent, Mode mode) {
 		super(Component.literal(MenuText.tr(mode.title())));
@@ -111,7 +111,7 @@ public final class InventorySearchScreen extends Screen {
 			this.requestSerial++;
 			if (mode == Mode.CATALOG) {
 				choices = CatalogSearch.choices(value);
-				selected = 0;
+				selected = CatalogSearch.initialSelection(choices);
 				if (!value.isBlank()) showChoice();
 			}
 		});
@@ -165,7 +165,8 @@ public final class InventorySearchScreen extends Screen {
 			});
 		}
 		DialogUi.close(graphics, layout.close(), layout.hitsClose(mouseX, mouseY));
-		boolean enabled = !waitingForTranslation && !input.getValue().isBlank();
+		boolean enabled = !waitingForTranslation && !input.getValue().isBlank()
+			&& (mode != Mode.CATALOG || selected >= 0);
 		DialogUi.button(graphics, font, layout.submit(), "搜索", enabled ? DialogUi.Tone.BLUE : DialogUi.Tone.DISABLED,
 			layout.submit().contains(mouseX, mouseY));
 		int fieldX = layout.fieldX();
@@ -209,7 +210,9 @@ public final class InventorySearchScreen extends Screen {
 		}
 		if (mode == Mode.CATALOG) {
 			if (!choices.isEmpty() && (event.key() == InputConstants.KEY_UP || event.key() == InputConstants.KEY_DOWN)) {
-				selected = Math.floorMod(selected + (event.key() == InputConstants.KEY_DOWN ? 1 : -1), choices.size());
+				boolean down = event.key() == InputConstants.KEY_DOWN;
+				if (selected < 0) selected = down ? 0 : choices.size() - 1;
+				else selected = Math.floorMod(selected + (down ? 1 : -1), choices.size());
 				showChoice();
 				return true;
 			}
@@ -222,11 +225,18 @@ public final class InventorySearchScreen extends Screen {
 			setStatus("未匹配，请换词或用英文", 0xffffad72);
 			return;
 		}
+		if (selected < 0) {
+			setStatus("↑↓ 选择物品或换词", 0xffffad72);
+			return;
+		}
 		var choice = choices.get(selected);
 		String prefix = choices.size() > 1 ? "↑↓ " + (selected + 1) + "/" + choices.size() + " " : "";
-		String label = choice.chinese().isEmpty() || choice.chinese().equals(input.getValue().strip())
-			? choice.english() : choice.chinese() + " · " + choice.english();
-		setStatus(font.plainSubstrByWidth(prefix + label, 202), 0xff9adebc);
+		String label = switch (choice.match()) {
+			case KEYWORD -> MenuText.tr("模糊搜索") + " · " + choice.english();
+			case EXACT -> choice.english();
+			case SUGGESTION -> choice.chinese() + " · " + choice.english();
+		};
+		setStatus(font.plainSubstrByWidth(prefix + label, layout.tip().w()), 0xff9adebc);
 	}
 
 	private void submit() {
@@ -248,7 +258,7 @@ public final class InventorySearchScreen extends Screen {
 			return;
 		}
 		if (this.mode == Mode.CATALOG) {
-			if (!choices.isEmpty()) sendAndClose(choices.get(selected).english());
+			if (selected >= 0) sendAndClose(choices.get(selected).english());
 			else showChoice();
 			return;
 		}

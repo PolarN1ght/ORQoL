@@ -142,8 +142,8 @@ public final class ChatAi {
 			return;
 		}
 		loadCache();
-		String key = "ui:" + text;
-		String hit = CACHE.get(key);
+		String key = routeKey("ui:" + text);
+		String hit = readCache(key);
 		if (hit != null) {
 			String styled = OutboundStyle.casualize(hit);
 			onMain(() -> onResult.accept(styled));
@@ -170,7 +170,7 @@ public final class ChatAi {
 			}
 			prompt.append("。\n");
 		}
-		String translated = MyMemory.active() ? MyMemory.translate(text, false) : request(prompt.append(text).toString());
+		String translated = FreeRoute.single(text, false, part -> MyMemory.active() ? MyMemory.translate(part, false) : request(prompt.append(part).toString()));
 				if (translated != null && !translated.isBlank()) {
 					service.success(key);
 					putCache(key, translated);
@@ -277,8 +277,8 @@ public final class ChatAi {
 			return;
 		}
 		loadCache();
-		String key = "search:" + text;
-		String hit = CACHE.get(key);
+		String key = routeKey("search:" + text);
+		String hit = readCache(key);
 		if (hit != null) {
 			onMain(() -> onResult.accept(hit));
 			return;
@@ -305,7 +305,7 @@ public final class ChatAi {
 					}
 					prompt.append("。\n");
 				}
-				String translated = cleanSearchTerm(MyMemory.active() ? MyMemory.translate(text, true) : request(prompt.append(text).toString()));
+				String translated = cleanSearchTerm(FreeRoute.single(text, true, part -> MyMemory.active() ? MyMemory.translate(part, true) : request(prompt.append(part).toString())));
 				if (translated != null) {
 					putCache(key, translated);
 				}
@@ -364,8 +364,8 @@ public final class ChatAi {
 		final String outPrefix = prefix;
 		final String outBody = body;
 		loadCache();
-		String key = "out:" + text;
-		String hit = CACHE.get(key);
+		String key = routeKey("out:" + text);
+		String hit = readCache(key);
 		if (hit != null) {
 			String styled = OutboundStyle.casualize(hit);
 			onMain(() -> onResult.accept(styled));
@@ -393,7 +393,7 @@ public final class ChatAi {
 					}
 					outPrompt.append("。\n");
 				}
-				String core = OutboundStyle.casualize(MyMemory.active() ? MyMemory.translate(outBody, true) : request(outPrompt.append(outBody).toString()));
+				String core = OutboundStyle.casualize(FreeRoute.single(outBody, true, part -> MyMemory.active() ? MyMemory.translate(part, true) : request(outPrompt.append(part).toString())));
 				String translated = core == null ? null : (outPrefix.isEmpty() ? core : outPrefix + core);
 				LOGGER.info("[出站] 收到译文：{}", translated);
 				if (translated != null && !translated.isBlank()) {
@@ -456,8 +456,8 @@ public final class ChatAi {
 
 	/** 一次请求翻 ≤8 行，按行号拆回后逐行显示；格式异常时退回逐行请求。 */
 	private static void translateRankedBatch(java.util.List<String> batch) {
-		if (MyMemory.active()) {
-			var done = MyMemory.batch(batch);
+		if (FreeRoute.active()) {
+			var done = translateChatLines(batch);
 			for (String raw : batch) {
 				String zh = done.get(raw);
 				if (zh != null) onMain(() -> display(zh));
@@ -674,7 +674,7 @@ public final class ChatAi {
 	private static boolean enabled() {
 		OrqolConfig config = OrqolConfig.get();
 		if (!config.onlineTranslation()) return false;
-		if (MyMemory.active()) return true;
+		if (FreeRoute.active()) return true;
 		if (!announced) {
 			announced = true;
 			LOGGER.info("聊天 AI 翻译已启用：模型={}，端点={}。玩家聊天与私聊的英文内容会发送到该地址。",
@@ -696,7 +696,8 @@ public final class ChatAi {
 			return;
 		}
 		loadCache();
-		String hit = CACHE.get(text);
+		String routed = routeKey(text);
+        String hit = readCache(routed);
 		if (hit != null) {
 			display(hit);
 			return;
@@ -709,9 +710,9 @@ public final class ChatAi {
 				if (!allow()) {
 					return;
 				}
-				String translated = MyMemory.active() ? MyMemory.translate(text, false) : request(UI_PROMPT + text);
+				String translated = FreeRoute.single(text, false, part -> MyMemory.active() ? MyMemory.translate(part, false) : request(UI_PROMPT + part));
 				if (translated != null && !translated.isBlank() && !translated.equals(text)) {
-					putCache(text, translated);
+					putCache(routed, translated);
 					display(translated);
 				}
 			} catch (Exception e) {
@@ -737,6 +738,12 @@ public final class ChatAi {
 
 	/** 聊天批量：一次请求翻多行（编号格式），返回 原文->译文；格式异常返回空表。 */
 	public static java.util.Map<String, String> translateChatLines(java.util.List<String> lines) {
+        if (lines == null || lines.isEmpty()) return java.util.Map.of();
+        try { return FreeRoute.batch(lines, false, ChatAi::selectedChatLines); }
+        catch (Exception ignored) { return java.util.Map.of(); }
+    }
+
+    private static java.util.Map<String,String> selectedChatLines(java.util.List<String> lines) {
 		java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
 		if (lines == null || lines.isEmpty()) {
 			return out;
@@ -830,7 +837,27 @@ public final class ChatAi {
 
 	// ---- 缓存 -------------------------------------------------------------
 
-	private static void putCache(String key, String value) {
+	private static final String FREE_PREFIX = "lf-free:";
+    private static String routeKey(String key) {
+        return FreeRoute.active() ? FREE_PREFIX + key : key;
+    }
+
+    private static String readCache(String key) {
+        if (!key.startsWith(FREE_PREFIX)) return CACHE.get(key);
+        var free = com.orqol.lingua.LinguaPort.freeCache();
+        var entry = free == null ? null : free.get(key);
+        return entry == null ? null : entry.text();
+    }
+
+    private static void putCache(String key, String value) {
+        boolean freeKey = key.startsWith(FREE_PREFIX);
+        if (freeKey != FreeRoute.active()) return;
+        if (freeKey) {
+            var free = com.orqol.lingua.LinguaPort.freeCache();
+            if (free != null && value != null && !value.isBlank() && !looksLikeMeta(value))
+                free.put(key, value, "lf-free");
+            return;
+        }
 		if (value == null || value.isBlank() || looksLikeMeta(value)) {
 			return;
 		}

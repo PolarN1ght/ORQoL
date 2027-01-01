@@ -205,10 +205,57 @@ public final class NameGuard {
     }
 
     /** 从“卖家: [ELITE] Extracted”这类行里把名字抠出来并记住，之后所有翻译都会保护它。 */
+    // Scope social IDs to explicit fields. "Hidden" and "Not Linked" are UI states.
+    private static final Pattern SOCIAL = Pattern.compile(
+            "(?i)\\b(?:discord|twitter|twitch|youtube|tiktok|instagram|steam|github|ign|username|handle)"
+            + "\\h*[:：]\\h*(?!(?:not\\h+(?:linked|set|connected|available)|unlinked|hidden|private|none|disabled|unknown)\\b)"
+            + "(@?[a-z0-9._-]{2,40}(?:#\\d{4})?)(?=$|[\\s\\p{Co}|,])");
+    private static final Pattern PROFILE = Pattern.compile(
+            "(?i)(?<![a-z0-9_])([a-z0-9_]{3,16})['’]s?\\h+(?:profile|realm|island|shop|auctions)\\b");
+    private static final Pattern EMOTES = Pattern.compile("(?::[:]?+[A-Za-z][A-Za-z0-9_+-]{0,39}:)+");
+    private static final Pattern CHAT_LINE = Pattern.compile("^([a-zA-Z0-9_]{3,16})\\h*[:：]\\h+.+$");
+    public static boolean isInternalOutput(String s) {
+        return s != null && (s.startsWith("[译]") || s.startsWith("[译发]") || s.startsWith("[OR+]")
+                || s.startsWith("[Lingua Franca]") || s.matches("^\\{\\{\\d+}}[:：]\\s+.+$"));
+    }
+    static boolean isChatLine(String s) {
+        if (isInternalOutput(s)) return true;
+        var m = CHAT_LINE.matcher(s);
+        return m.matches() && (isKnownName(m.group(1)) || m.group(1).matches(".*[0-9_].*|[A-Z]?[a-z]+[A-Z].*"));
+    }
+    // These are server labels, not account names. Masking and learning must agree.
+    private static boolean staticProfileLabel(String line, Matcher match) {
+        String field = match.group().replace('’', '\'');
+        return field.equalsIgnoreCase("user's auctions") && line.regionMatches(true, match.start() - 5, "view ", 0, 5)
+                || field.equalsIgnoreCase("player's realm") && line.regionMatches(true, match.start() - 14, "visit another ", 0, 14)
+                || field.equalsIgnoreCase("friend's realm") && line.startsWith("===", match.start() - 3)
+                        && line.startsWith("===", match.end());
+    }
+
+    private static String protectFields(String s, Pattern pattern, List<String> tokens) {
+        Matcher m = pattern.matcher(s);
+        int last = 0;
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            if (pattern == PROFILE && staticProfileLabel(s, m)) continue;
+            out.append(s, last, m.start(1)).append("{{").append(tokens.size()).append("}}");
+            tokens.add(m.group(1));
+            last = m.end(1);
+        }
+        return last == 0 ? s : out.append(s, last, s.length()).toString();
+    }
+
     public static Set<String> protectedTokens(String line) {
         Set<String> out = new java.util.HashSet<>();
         if (line == null || line.isEmpty()) {
             return out;
+        }
+        for (Pattern pattern : List.of(SOCIAL, PROFILE, EMOTES)) {
+            Matcher extra = pattern.matcher(line);
+            while (extra.find()) {
+                if (pattern == PROFILE && staticProfileLabel(line, extra)) continue;
+                out.add(extra.group(pattern == EMOTES ? 0 : 1));
+            }
         }
         Matcher mEn = COLON_LABEL_EN.matcher(line);
         if (mEn.find()) {
@@ -244,6 +291,18 @@ public final class NameGuard {
             }
             if (LEARNED.addAll(out)) {
                 refreshedAt = 0L;
+            }
+        }
+        // A separately styled key or subcommand must survive the per-run fallback.
+        // Keep it local to this hint. Never learn it as a player's name.
+        Matcher key = KEY_ARGUMENT.matcher(line);
+        while (key.find()) out.add(key.group());
+        if (line.indexOf('/') >= 0) {
+            List<String> commands = new ArrayList<>();
+            maskSlashCommands(line, commands, COMMAND_LINE_PREFIX.matcher(line).find());
+            for (String command : commands) {
+                out.add(command);
+                for (String word : command.split("\\h+")) out.add(word);
             }
         }
         return out;
@@ -332,10 +391,25 @@ public final class NameGuard {
     private static final Pattern COMMAND_LINE_PREFIX = Pattern.compile(
             "(?i)^\\s*(?:(?:cmd|command|usage|alias|aliases|run|type|\u547d\u4ee4|\u6307\u4ee4|\u7528\u6cd5)\\s*[:\\uff1a]\\s*)?/[A-Za-z]"
     );
+    private static final String COMMAND_HEAD = "/[A-Za-z][A-Za-z0-9_:-]{0,31}";
+    // Parenthesized hints have an explicit end. Mask all their arguments in the same pass
+    // as ordinary slash commands so mixed lines keep their placeholder order.
     private static final Pattern SLASH_COMMAND = Pattern.compile(
-            "(?:^|(?<=[\\s:\\uff1a\"'`\\u201c\\u2018(\\uff08\\[\\u3010,\\uff0c;\\uff1b|]))(/[A-Za-z][A-Za-z0-9_:-]{0,31})"
-    );
+            "(?<=[(（])(?:/\\?|" + COMMAND_HEAD + "(?:\\h+[A-Za-z0-9_:-]+)*)(?=[)）])"
+            + "|(?:^|(?<=[\\s:\\uff1a\"'`\\u201c\\u2018(\\uff08\\[\\u3010,\\uff0c;\\uff1b|]))" + COMMAND_HEAD);
     private static final Pattern SUBCMD_WORD = Pattern.compile("^\\s+([a-z][a-z0-9_-]{0,24})(?![A-Za-z0-9_'-])");
+    // Only explicit key instructions. "Hold Shift" and "press F3" have reviewed whole-line translations.
+    private static final Pattern KEY_ARGUMENT = Pattern.compile(
+            "(?i)(?<=\\bpress |\\bhold |\\bhit |\\bkey: )(?:esc|alt|ctrl|tab|page (?:up|down)|home|end|insert"
+            + "|delete|space|enter|backspace)(?![a-z0-9_-])");
+    // Embedded commands do not have a closing delimiter. Limit extra words to their own
+    // command so prose like "use /friend to add ..." remains available for translation.
+    private static final Pattern COMMAND_ARGS = Pattern.compile(
+            "(?i)(?:/ah\\h+find|/navigator\\h+(?:worlds|realms)|/(?:g|gesture)\\h+wave"
+            + "|/orqol\\h+(?:fish|lang|music|macro|brush|cosmetics|alert|protect|hud|streak|discord|interact"
+            + "|cull|safe|skins|statue|tint|finish|gesture|backswag|debug|config|info|help)"
+            + "(?:\\h+(?:on|off|start|stop|list|set|toggle|reload|dump|import|tracks|scale|pos|offset|reset|test))?)"
+            + "(?![a-z0-9_-])");
     private static final Pattern AT_MENTION = Pattern.compile("(?<![A-Za-z0-9_])@[A-Za-z0-9_]{3,16}(?![A-Za-z0-9_])");
     private static final Pattern RANK_TIER_ALL_CAPS = Pattern.compile(
             "(?<![A-Za-z0-9_{])(VIP|PRO|MVP|ELITE|ULTRA|MYTHIC)(\\+)?(?![A-Za-z0-9_}])");
@@ -388,8 +462,14 @@ public final class NameGuard {
 
         // 1. 网址与域名（先于斜杠命令，避免把 https://.../path 里的 /path 当成命令）
         s = maskUrls(s, tokens);
+        if (s.indexOf(':') >= 0 || s.indexOf('：') >= 0) {
+            s = protectFields(s, SOCIAL, tokens);
+            s = maskSimplePattern(s, EMOTES, tokens);
+        }
+        if (s.indexOf(39) >= 0 || s.indexOf('’') >= 0) s = protectFields(s, PROFILE, tokens);
         // 2. Minecraft 斜杠命令（如 /realm invite、/auction、/msg、/ah player）
         s = maskSlashCommands(s, tokens, COMMAND_LINE_PREFIX.matcher(text).find());
+        s = maskSimplePattern(s, KEY_ARGUMENT, tokens);
         // 3. @提及
         s = maskSimplePattern(s, AT_MENTION, tokens);
         // 3.5 服务器会员等级名（全大写 VIP/PRO/MVP/ELITE/ULTRA/MYTHIC，或紧邻等级提示词时保留大写英文）
@@ -460,12 +540,14 @@ public final class NameGuard {
         int cursor = 0;
         Matcher m = SLASH_COMMAND.matcher(s);
         while (m.find(cursor)) {
-            int start = m.start(1);
-            int end = m.end(1);
+            int start = m.start();
+            int end = m.end();
             if (isInsidePlaceholder(s, start, end)) {
                 cursor = end;
                 continue;
             }
+            Matcher args = COMMAND_ARGS.matcher(s).region(start, s.length());
+            if (args.lookingAt()) end = Math.max(end, args.end());
             int subLimit = syntaxLine ? 3 : 2;
             int absorbed = 0;
             while (absorbed < subLimit && end < s.length()) {

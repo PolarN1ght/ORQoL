@@ -14,8 +14,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 
 /** 背包底部的完整分组按钮条。每种焦点状态只绘制一张原尺寸贴图。 */
@@ -45,11 +43,7 @@ public final class NavigatorBarWidget extends AbstractWidget {
 	/** 第一行白色标题，其余灰色说明；说明里带具体命令。 */
 	private void showTooltip(GuiGraphicsExtractor graphics, NavigatorButtons.Slot hovered,
 			int mouseX, int mouseY) {
-		List<Component> lines = new ArrayList<>();
-		lines.add(Component.literal(MenuText.tr(hovered.title())).withColor(0xFFFFFFFF));
-		for (String detail : hovered.details(OrqolConfig.get().auctionQuickList)) {
-			lines.add(Component.literal(MenuText.tr(detail)).withColor(0xFFA0A0A0));
-		}
+		var lines = MenuText.navigatorTooltip(hovered, OrqolConfig.get().auctionQuickList);
 		graphics.setTooltipForNextFrame(Minecraft.getInstance().font, lines, Optional.empty(),
 			mouseX, mouseY);
 	}

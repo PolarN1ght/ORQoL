@@ -87,6 +87,7 @@ public class OrQol implements ClientModInitializer {
 		LangHotkey.register();
 		com.orqol.keys.ProtectHotkey.register();
 		ClientTickEvents.END_CLIENT_TICK.register(CommandMacros::tick);
+		com.orqol.client.BalloonAlerts.register();
 		// 光影状态每个 tick 刷新一次，渲染热路径只读缓存（见 IrisProbe）。
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.render.IrisProbe.tick());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.lang.PlayerNames.tick());
@@ -111,6 +112,7 @@ public class OrQol implements ClientModInitializer {
 		com.orqol.keys.JackoHotkey.register();
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.keys.JackoHotkey::tick);
 		com.orqol.keys.QuickHomeHotkey.register();
+		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.net.QuickHomeSync::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(com.orqol.keys.QuickHomeHotkey::tick);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> com.orqol.gui.RequestConfirmScreen.tick());
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {

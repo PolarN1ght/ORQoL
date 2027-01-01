@@ -137,6 +137,8 @@ OR+ 主菜单 Origin Realms 按钮使用的地址（可带 :端口）	Address fo
 搜索物品图鉴	Item Catalog
 中文或英文名称	Chinese or English
 回车搜索 · ↑↓ 选词	Enter to search · ↑↓ to select
+模糊搜索	Keyword search
+↑↓ 选择物品或换词	↑↓ Select an item or refine your search
 搜索拍卖行	Auction Search
 输入物品名…	Item name…
 建议使用英文搜索	Try English item names
@@ -434,7 +436,7 @@ API Key 无效	Invalid API key
 火鸡可以帮你收割作物，但收下来的只会是一星作物……	Turkeys harvest crops, but only at one-star quality.
 气球补给箱里有时会装着非常值钱的东西……	Balloon crates can hold valuable loot.
 蜗牛吃掉 8 个枯叶堆后会产出黏液球	Snails drop slimeballs after eating eight piles of dead leaves.
-考古神器一共有 270 多件	There are over 270 archaeological artifacts.
+考古文物一共有 270 多件	There are over 270 archaeological artifacts.
 在开放世界碰到 Brine，记得告诉他，他是真正的英雄！	If you meet Brine in the resource worlds, tell him he is a hero!
 不要在你的领域里把不认识的成员设成居民或受信任成员！	Only grant resident or trusted status to people you know.
 用拍卖历史来找出你物品的最佳价格	Check auction history to set your prices.

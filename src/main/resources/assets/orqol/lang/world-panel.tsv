@@ -1,3 +1,6 @@
+Stay around to kick off 2027!	留下来一起迎接2027年！
+Get 3 exclusive cosmetics!	获得 3 件专属饰品！
+Get # exclusive cosmetics!	获得 # 件专属饰品！
 Fertilizer: #x Produce Multiplier Fertilizer	肥料：# 倍增产肥料
 Fertilizer: # Produce Multiplier Fertilizer	肥料：# 倍增产肥料
 Fertilizer:#x Produce Multiplier Fertilizer	肥料：# 倍增产肥料
@@ -15,8 +18,8 @@ cm	厘米
 - Right-Click with Water Bucket toTake	- 手持水桶右键点击以拿取
 - Right-Click with Water Bucket to Refill	- 手持水桶右键点击以重新装满
 - Right-Click with Water Bucket toRefill	- 手持水桶右键点击以重新装满
-- Right-Click to Open	- 右键打开
-- Right-Click toOpen	- 右键打开
+- Right-Click to Open	- 右键点击打开
+- Right-Click toOpen	- 右键点击打开
 - Right-Click to Add	- 右键添加
 - Right-Click toAdd	- 右键添加
 Regions:	区域：
@@ -418,5 +421,5 @@ show uses	显示用途
 throw	投掷
 change status	更改状态
 preview in this color	以该颜色预览
-remove and collect item	移除并收集物品
+remove and collect item	移除并取回物品
 harvest	采集

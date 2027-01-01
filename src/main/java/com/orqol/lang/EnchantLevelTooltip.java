@@ -29,7 +29,7 @@ public final class EnchantLevelTooltip {
 
 		String displayName(boolean chinese) {
 			if (!chinese) return name;
-			// Match the visible enchantment, e.g. Leech I is 吸血 I even though Leech alone is 水蛭.
+			// Use the visible, leveled name so the hint also follows custom dictionaries.
 			String suffix = " " + numeral(current);
 			String row = Lang.dictionaryExact(name + suffix);
 			if (row != null && row.endsWith(suffix)) return row.substring(0, row.length() - suffix.length());

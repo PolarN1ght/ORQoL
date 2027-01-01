@@ -1,5 +1,6 @@
 package com.orqol.net;
 
+import com.orqol.chat.QuickHomeSlots;
 import com.orqol.lang.PlaceNames;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -16,6 +17,7 @@ import java.util.Map;
  */
 public final class OrState {
 	public static final LocationBar LOCATION_BAR = new LocationBar();
+	public static final QuickHomeSlots HOMES = new QuickHomeSlots();
 	private static volatile String location;
 	private static volatile boolean inOriginIsles;
 	private static final Map<Integer, List<Component>> NAME_LINES = new HashMap<>();
@@ -144,6 +146,8 @@ public final class OrState {
 
 	public static void clear() {
 		setLocation(null);
+		QuickHomeSync.reset();
+		HOMES.clear();
 		synchronized (NAME_LINES) {
 			NAME_LINES.clear();
 		}

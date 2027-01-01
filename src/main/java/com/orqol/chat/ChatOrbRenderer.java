@@ -2,6 +2,7 @@ package com.orqol.chat;
 
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
 import com.orqol.config.OrqolConfig;
+import com.orqol.lang.PackText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -108,6 +109,8 @@ public final class ChatOrbRenderer {
 		lines.add(Component.literal("• 滚轮：切换编号，各区域分别记忆").withColor(0xFFAAAAAA));
 		lines.add(Component.literal("传送点名称：").withColor(0xFFAAAAAA)
 			.append(Component.literal(homeLabel).withColor(0xFFFFFFFF)));
+		// Shift is a physical key here. The last row also contains a user-defined home name.
+		lines.replaceAll(PackText::preserveLabel);
 		return lines;
 	}
 

@@ -16,6 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -49,9 +50,18 @@ public abstract class NoteBlockUseSneakMixin {
 		if (!CustomBlockRules.enabled()) return original.call(player, hand, hit);
 		Minecraft client = Minecraft.getInstance();
 		var connection = client.getConnection();
-		if (player != client.player || client.level == null || connection == null || player.isSpectator()
-				|| player.isSecondaryUseActive()) return original.call(player, hand, hit);
+		if (player != client.player || client.level == null || connection == null || player.isSpectator()) {
+			return original.call(player, hand, hit);
+		}
 		OrqolConfig cfg = OrqolConfig.get();
+		// Vanilla sends the block packet even if useWithoutItem consumes the click.
+		// Stop before prediction, without a swing or a second attempt from the off hand.
+		if (!cfg.safeMode && player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty()
+				&& hit.getType() == HitResult.Type.BLOCK
+				&& CustomBlockRules.buildingSurface(client.level.getBlockState(hit.getBlockPos()))) {
+			return InteractionResult.CONSUME;
+		}
+		if (player.isSecondaryUseActive()) return original.call(player, hand, hit);
 		Input input = player.input == null ? null : player.input.keyPresses;
 		boolean sneak = !cfg.safeMode && cfg.customBlockServerSneak && input != null && !input.shift()
 			&& BlockPlacePredictor.canBuild(player, hand, hit);

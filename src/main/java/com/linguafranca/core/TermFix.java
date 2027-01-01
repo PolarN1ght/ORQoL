@@ -53,6 +53,29 @@ public final class TermFix {
         return apply(text);
     }
 
+    private static final java.util.regex.Pattern ARTIFACT = java.util.regex.Pattern.compile(
+            "(?i)(?<![a-z0-9_])artifacts?(?![a-z0-9_])");
+    private static final java.util.regex.Pattern STAFF_PICK = java.util.regex.Pattern.compile(
+            "(?i)(?<![a-z0-9_])staff\\s*pick(?![a-z0-9_])");
+
+    private static final java.util.regex.Pattern CREDIT = java.util.regex.Pattern.compile(
+            "由\\h*([A-Za-z0-9_]{3,16})\\h*(?:制作|绘制)");
+
+    /** Only fix old machine choices backed by the corresponding English game term. */
+    public static String game(String source, String value) {
+        if (source == null || value == null) return value;
+        // Legacy cache keys are lowercase. Copy a credited name's casing from the server.
+        if (source.regionMatches(true, 0, "by ", 0, 3) && value.startsWith("由")) {
+            var credit = CREDIT.matcher(value);
+            if (credit.matches() && credit.group(1).equalsIgnoreCase(source.substring(3)))
+                return value.substring(0, credit.start(1)) + source.substring(3) + value.substring(credit.end(1));
+        }
+        if (value.contains("神器") && ARTIFACT.matcher(source).find()) value = value.replace("神器", "文物");
+        if ((value.contains("精选法杖") || value.contains("员工精选")) && STAFF_PICK.matcher(source).find())
+            value = value.replace("精选法杖", "官方精选").replace("员工精选", "官方精选");
+        return value;
+    }
+
     private TermFix() {
     }
 

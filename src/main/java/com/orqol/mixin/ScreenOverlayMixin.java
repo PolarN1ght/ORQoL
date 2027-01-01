@@ -14,6 +14,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** 画面过渡、查询中间页与交互请求确认窗。 */
 @Mixin(Screen.class)
 public abstract class ScreenOverlayMixin {
+    @com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod(method =
+        "extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V")
+    private void orqol$dialogScope(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tick,
+            com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+        boolean dialog = (Object) this instanceof net.minecraft.client.gui.screens.dialog.DialogScreen<?>;
+        if (dialog) com.linguafranca.DialogOverlay.enterDialogRender();
+        try {
+            original.call(graphics, mouseX, mouseY, tick);
+        } finally {
+            if (dialog) com.linguafranca.DialogOverlay.exitDialogRender();
+        }
+    }
+
 	// 只替代背景这一层。保留后面的状态文字、区块进度、按钮，以及原版连接和超时逻辑。
 	@WrapWithCondition(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/screens/Screen;extractBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V"))

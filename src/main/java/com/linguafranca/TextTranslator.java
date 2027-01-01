@@ -30,6 +30,7 @@ public final class TextTranslator {
     private static final java.util.regex.Pattern DIGIT = java.util.regex.Pattern.compile("\\d");
     private static final java.util.regex.Pattern RANK_NAME = java.util.regex.Pattern.compile("^\\[[A-Za-z0-9]{2,12}\\]\\s+[A-Za-z0-9_]{2,16}$");
     private static final java.util.concurrent.ConcurrentHashMap<String, String> HIT = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, String> WORLD_HIT = new ConcurrentHashMap<>();
     private static final java.util.Set<String> SKIP = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final java.util.regex.Pattern CHAT_HEADER = java.util.regex.Pattern.compile(
@@ -87,8 +88,30 @@ public final class TextTranslator {
     private TextTranslator() {
     }
 
-    static LinguaConfig configRef() {
+    public static LinguaConfig configRef() {
         return config;
+    }
+
+    public static boolean hasSubstantialCjk(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        int cjk = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= 0x4E00 && c <= 0x9FFF) {
+                if (++cjk >= 4) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static String translateBookSegment(String text) {
+        if (text == null || text.isBlank() || NameGuard.isInternalOutput(text)) return null;
+        String exact = com.orqol.lang.Lang.dictionaryExact(text);
+        return exact != null ? exact : translateUi(text);
     }
 
     static TranslationEngine engineRef() {
@@ -1154,8 +1177,36 @@ public final class TextTranslator {
     private static final ResultCache RESULTS = new ResultCache();
 
     /** 词表热更新后清掉内存结论，让新词条立刻生效。 */
+    private record MissKey(String operation, Channel channel, String scope, String source) {}
+    private record Miss(long generation, long expires) {}
+    private static final java.util.concurrent.ConcurrentHashMap<MissKey,Miss> MISSES =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A local-only miss must never block the first request. Never suppress a world completion callback. */
+    private static TranslationEngine.Result query(TranslationEngine e, String text, Channel channel,
+            String op, Runnable ready) {
+        if (ready != null || channel == Channel.WORLD) {
+            return op.equals("local") ? e.lookupOnly(text, channel) : e.quickWithEnqueue(text, channel, ready);
+        }
+        if (channel == Channel.TOOLTIP && !op.equals("local")
+                && com.linguafranca.world.LoreParagraphTranslator.isPendingParagraphLine(text)) op = "local";
+        var key = new MissKey(op, channel, ServerScope.current(), text);
+        long revision = e.revision();
+        long now = System.nanoTime();
+        Miss prior = MISSES.get(key);
+        if (prior != null && prior.generation == revision && now - prior.expires < 0) return null;
+        var value = op.equals("local") ? e.lookupOnly(text, channel) : e.quickWithEnqueue(text, channel);
+        if (value.text() == null || value.text().isBlank()) {
+            if (MISSES.size() >= 4096) MISSES.clear();
+            MISSES.put(key, new Miss(revision, now + (value.pending() ? 2_000_000_000L : 700_000_000L)));
+        } else MISSES.remove(key);
+        return value;
+    }
+
     public static void invalidateCaches() {
+        MISSES.clear();
         HIT.clear();
+        WORLD_HIT.clear();
         SKIP.clear();
         RESULTS.clear();
         SEQ_CACHE.clear();
@@ -1336,7 +1387,7 @@ public final class TextTranslator {
         if (e == null || !Normalizer.hasLatinLetter(clean)) {
             return null;
         }
-        TranslationEngine.Result res = e.lookupOnly(clean, channel());
+        TranslationEngine.Result res = query(e, clean, channel(), "local", null);
         if (res == null || res.text() == null || res.text().isBlank()) {
             return null;
         }
@@ -1599,6 +1650,26 @@ public final class TextTranslator {
         return e == null ? safe(input) : withLane(e.worldLane(), () -> safe(input));
     }
 
+    private static final ThreadLocal<Runnable> WORLD_READY = new ThreadLocal<>();
+
+    public static Component worldDisplay(Component original, Runnable onReady) {
+        Runnable previous = WORLD_READY.get();
+        WORLD_READY.set(onReady);
+        try {
+            return withChannel(Channel.WORLD, () -> com.orqol.lang.HudText.worldDisplay(original));
+        } finally {
+            if (previous == null) WORLD_READY.remove();
+            else WORLD_READY.set(previous);
+        }
+    }
+
+    public static String worldSentence(String line) {
+        TranslationEngine e = engine;
+        if (e == null || isTooltipAuthor(line) || isMusicAuthor(line) || isSongTitle(line)) return null;
+        return withChannel(Channel.WORLD, () -> withLane(e.worldLane(),
+                () -> com.orqol.lingua.LinguaPort.translateString(line)));
+    }
+
     public static String translateString(String text) {
         return translateString(text, java.util.Set.of());
     }
@@ -1703,7 +1774,7 @@ public final class TextTranslator {
         if (memo != null) {
             return cleanTranslated(memo);
         }
-        TranslationEngine.Result now = e.quickWithEnqueue(text.trim(), Channel.UI);
+        TranslationEngine.Result now = query(e, text.trim(), Channel.UI, "ui", null);
         if (now == null || now.pending() || now.text() == null || now.text().isBlank()) {
             return text;
         }
@@ -2702,7 +2773,10 @@ public final class TextTranslator {
         if (source.isBlank()) {
             return null;
         }
-        String memo = HIT.get(source);
+        // Other channels may cache a partial phrase under this same source.
+        boolean world = channel() == Channel.WORLD;
+        var hits = world ? WORLD_HIT : HIT;
+        String memo = hits.get(source);
         if (memo != null) {
             return memo;
         }
@@ -2770,7 +2844,8 @@ public final class TextTranslator {
             }
             return null;
         }
-        TranslationEngine.Result now = e.quickWithEnqueue(masked.text(), channel());
+        TranslationEngine.Result now = query(e, masked.text(), channel(), "lookup", world ? WORLD_READY.get() : null);
+        if (now == null) return null;
         String rawOut = now.text();
         if (rawOut != null && masked.hasCommandToken()
                 && (!masked.allCommandTokensPresent(rawOut) || CORRUPTED_SLASH_ZH.matcher(rawOut).find())) {
@@ -2779,8 +2854,8 @@ public final class TextTranslator {
         String result = rawOut == null ? null
                 : com.linguafranca.core.TermFix.apply(Normalizer.sanitize(masked.restore(rawOut)));
         result = cleanTranslated(result);
-        if (result != null && HIT.size() < 20000) {
-            HIT.put(source, result);
+        if (result != null && hits.size() < 20000) {
+            hits.put(source, result);
         }
         return result;
     }
@@ -3098,7 +3173,7 @@ public final class TextTranslator {
     }
 
     /** 译文必须用带中文字形的字体，否则服务器自定义字体会把中文画成方框。 */
-    private static net.minecraft.network.chat.Style cjkStyle(net.minecraft.network.chat.Style style) {
+    public static net.minecraft.network.chat.Style cjkStyle(net.minecraft.network.chat.Style style) {
         LinguaConfig cfg = config;
         if (cfg == null || !cfg.useDefaultFontForChinese || style == null) {
             return style;

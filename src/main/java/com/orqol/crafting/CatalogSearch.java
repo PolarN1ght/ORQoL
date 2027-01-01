@@ -14,6 +14,7 @@ public final class CatalogSearch {
 	private static final String PREFIX = "catalog search ";
 	private static final Pattern HAN = Pattern.compile("[\\u3400-\\u9fff]");
 	private static final Pattern LABEL = Pattern.compile("[\\p{IsLatin}0-9 &'’.,()!+\\-]{1,64}");
+	private static final Set<String> CONNECTORS = Set.of("of", "the", "and", "to", "with", "in", "on", "for", "an");
 	private static volatile Map<String, String> index;
 
 	private CatalogSearch() {}
@@ -73,37 +74,76 @@ public final class CatalogSearch {
 		return map;
 	}
 
-	public record Choice(String chinese, String english) {}
+	public enum Match { EXACT, KEYWORD, SUGGESTION }
+	public record Choice(String chinese, String english, Match match) {}
+
+	/** Do not turn an ambiguous fragment into a search for an arbitrary item. */
+	public static int initialSelection(List<Choice> choices) {
+		if (choices.isEmpty()) return -1;
+		return choices.size() == 1 || choices.getFirst().match() != Match.SUGGESTION ? 0 : -1;
+	}
 
 	public static List<Choice> choices(String input) {
 		String value = input.strip();
 		if (value.isEmpty()) return List.of();
 		if (!HAN.matcher(value).find()) {
 			String query = CatalogRules.clean(value.replace('_', ' '));
-			return query.isEmpty() ? List.of() : List.of(new Choice("", query));
+			return query.isEmpty() ? List.of() : List.of(new Choice("", query, Match.EXACT));
 		}
-		String key = value.replace(" ", "");
+		String key = value.replaceAll("\\p{javaWhitespace}+", "");
 		Map<String, String> map = terms();
 		List<Choice> choices = new ArrayList<>();
+		Set<String> labels = new HashSet<>();
 		String exact = map.get(key);
-		if (exact != null) choices.add(new Choice(key, exact));
+		if (exact != null) {
+			choices.add(new Choice(key, exact, Match.EXACT));
+			labels.add(exact.toLowerCase(Locale.ROOT));
+		}
 		for (int pass = 0; pass < 2; pass++) {
 			for (var entry : map.entrySet()) {
 				String zh = entry.getKey();
 				if (zh.equals(key) || !zh.contains(key) || zh.startsWith(key) != (pass == 0)) continue;
-				if (choices.stream().anyMatch(c -> c.english().equals(entry.getValue()))) continue;
-				choices.add(new Choice(zh, entry.getValue()));
-				if (choices.size() == 16) return choices;
+				if (!labels.add(entry.getValue().toLowerCase(Locale.ROOT))) continue;
+				choices.add(new Choice(zh, entry.getValue(), Match.SUGGESTION));
+			}
+		}
+		// Check the whole family before suggesting a keyword. Keep an exact name first.
+		if (choices.size() > 1) {
+			String shortest = choices.stream().map(Choice::english)
+				.min(Comparator.comparingInt(String::length)).orElseThrow();
+			String keyword = sharedKeyword(shortest, labels);
+			if (keyword != null && !keyword.equalsIgnoreCase(exact)) {
+				choices.removeIf(c -> c.english().equalsIgnoreCase(keyword));
+				choices.add(exact == null ? 0 : 1, new Choice(key, keyword, Match.KEYWORD));
 			}
 		}
 		return choices;
 	}
 
+	/** Try whole phrases from the shortest name, longest first. A tie has no safe default. */
+	private static String sharedKeyword(String shortest, Set<String> labels) {
+		String[] words = shortest.split(" +");
+		for (int size = words.length; size > 0; size--) {
+			String found = null;
+			for (int start = 0; start + size <= words.length; start++) {
+				String phrase = String.join(" ", Arrays.copyOfRange(words, start, start + size));
+				String lower = phrase.toLowerCase(Locale.ROOT);
+				if (lower.length() < 2 || !Character.isLetter(lower.charAt(0)) || CONNECTORS.contains(lower)) continue;
+				if (!labels.stream().allMatch(label -> label.contains(lower))) continue;
+				if (found != null && !found.equalsIgnoreCase(phrase)) return null;
+				found = phrase;
+			}
+			if (found != null) return found;
+		}
+		return null;
+	}
+
 	static String translateCommand(String command) {
 		if (!command.startsWith(PREFIX) || !HAN.matcher(command).find() || !OrqolGate.isOriginRealms()
 				|| OrqolConfig.get().safeMode) return command;
-		String query = command.substring(PREFIX.length()).strip().replace(" ", "");
-		String match = terms().get(query);
-		return match != null && LABEL.matcher(match).matches() ? PREFIX + match : command;
+		var options = choices(command.substring(PREFIX.length()));
+		if (options.isEmpty() || options.getFirst().match() == Match.SUGGESTION) return command;
+		String query = options.getFirst().english();
+		return LABEL.matcher(query).matches() ? PREFIX + query : command;
 	}
 }

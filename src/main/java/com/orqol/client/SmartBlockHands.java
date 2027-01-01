@@ -134,7 +134,7 @@ public final class SmartBlockHands {
 		if (item.isEmpty() || item.has(DataComponents.CONSUMABLE)) return false;
 		if (BlockPlacePredictor.isBlock(item)) return true;
 		String id = CustomBlockItemPredictor.polymerId(item);
-		return id != null && CustomBlockItemPredictor.isPlaceableProxy(item) && JadeBlockNames.hasNoteItem(id);
+		return id != null && CustomBlockItemPredictor.isPlaceableProxy(item) && JadeBlockNames.canLearnPlacement(item, id);
 	}
 
 	private static boolean chisel(ItemStack item) {

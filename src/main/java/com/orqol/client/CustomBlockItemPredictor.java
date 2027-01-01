@@ -109,9 +109,10 @@ public final class CustomBlockItemPredictor {
 
 	/** Old saved files may contain tools or obsolete mappings. Never use them to simulate sneak. */
 	public static BlockState knownState(ItemStack stack, String id) {
-		if (id == null || !id.startsWith("originrealms:") || looksLikeTool(id) || !isPlaceableProxy(stack)) return null;
+		if (!canPredict(stack, id)) return null;
 		BlockState indexed = indexedState(stack, id, Direction.UP);
-		return indexed != null ? indexed : learnedState(id);
+		if (indexed != null) return indexed;
+		return JadeBlockNames.canLearnPlacement(stack, id) ? learnedState(id) : null;
 	}
 
 	private static BlockState indexedState(ItemStack stack, String id, Direction face) {
@@ -122,7 +123,8 @@ public final class CustomBlockItemPredictor {
 		NoteState note = LEARNED.get(id);
 		if (note == null) return null;
 		BlockState state = note.toState();
-		return state != null && CustomBlockRules.family(state) != CustomBlockRules.Family.VANILLA ? state : null;
+		return state != null && CustomBlockRules.family(state) != CustomBlockRules.Family.VANILLA
+			&& JadeBlockNames.matchesLearnedPlacement(id, state) ? state : null;
 	}
 
 	private static void switchLevel(ClientLevel level) {
@@ -148,7 +150,7 @@ public final class CustomBlockItemPredictor {
 		switchLevel(level);
 		ItemStack stack = client.player.getItemInHand(hand);
 		String id = polymerId(stack);
-		if (id == null || !id.startsWith("originrealms:") || looksLikeTool(id) || !isPlaceableProxy(stack)
+		if (!canPredict(stack, id)
 				|| client.player.getCooldowns().isOnCooldown(stack)) return false;
 		BlockState clicked = level.getBlockState(hit.getBlockPos());
 		if (clicked.hasBlockEntity() || clicked.is(Blocks.NOTE_BLOCK) && !CustomBlockRules.buildingSurface(clicked)) return false;
@@ -157,6 +159,7 @@ public final class CustomBlockItemPredictor {
 		if (!level.getWorldBorder().isWithinBounds(target) || level.isOutsideBuildHeight(target) || !context.canPlace()
 				|| !client.player.mayUseItemAt(target, hit.getDirection(), stack)) return false;
 		BlockState indexed = indexedState(stack, id, hit.getDirection());
+		if (indexed == null && !JadeBlockNames.canLearnPlacement(stack, id)) return false;
 		BlockState state = indexed != null ? indexed : learnedState(id);
 		if (sequence >= 0 && (state == null || !target.equals(hit.getBlockPos().relative(hit.getDirection()))
 				|| !level.getBlockState(target).isAir() || indexed == null && !CustomBlockRules.buildingSurface(state))) return false;
@@ -209,17 +212,12 @@ public final class CustomBlockItemPredictor {
 	}
 
 	private static void settle(BlockPos pos, BlockState incoming) {
-		Guess guess = GUESSES.remove(pos);
+		GUESSES.remove(pos);
 		Candidate candidate = CANDIDATES.remove(pos);
 		if (candidate == null || System.currentTimeMillis() > candidate.until()
 				|| !CustomBlockRules.enabled() || CustomBlockRules.family(incoming) == CustomBlockRules.Family.VANILLA) return;
-		// A correction to a different material must not replace a working mapping.
-		if (guess != null && guess.sequence() >= 0 && guess.state() != incoming) {
-			String model = JadeBlockNames.noteModel(incoming);
-			if (model == null) return;
-			String item = "originrealms:" + model.substring(model.lastIndexOf('/') + 1);
-			if (!item.equals(candidate.itemKey()) && !item.equals(candidate.itemKey() + "_1")) return;
-		}
+		// The other hand (or another player) can change this cell during the learning window.
+		if (!JadeBlockNames.matchesLearnedPlacement(candidate.itemKey(), incoming)) return;
 		NoteState state = NoteState.of(incoming);
 		if (!state.equals(LEARNED.put(candidate.itemKey(), state))) {
 			LOGGER.info("[ORQoL] learned {} -> {}", candidate.itemKey(), state);
@@ -273,13 +271,24 @@ public final class CustomBlockItemPredictor {
 		return false;
 	}
 
-	/**
-	 * Whether the held stack behaves like a placeable block item. Origin Realms block items are fake
-	 * stackable sticks; a damageable or tool carrying stack is a tool, so it cannot place anything.
-	 */
+	private static boolean excludedId(String id) {
+		// The server may handle eating without sending vanilla food components.
+		return looksLikeTool(id) || "originrealms:blueberry_pie".equals(id);
+	}
+
+	private static boolean canPredict(ItemStack stack, String id) {
+		return id != null && id.startsWith("originrealms:") && !excludedId(id) && eligibleCarrier(stack);
+	}
+
 	public static boolean isPlaceableProxy(ItemStack stack) {
+		return eligibleCarrier(stack) && !excludedId(polymerId(stack));
+	}
+
+	// Food shares the same carriers. Reject it before both lookup and learning.
+	private static boolean eligibleCarrier(ItemStack stack) {
 		return (stack.is(net.minecraft.world.item.Items.STICK) || stack.is(net.minecraft.world.item.Items.PAPER)
 				|| stack.is(net.minecraft.world.item.Items.FIREWORK_STAR))
+			&& !stack.has(DataComponents.FOOD) && !stack.has(DataComponents.CONSUMABLE)
 			&& !stack.isDamageableItem()
 			&& !stack.hasNonDefault(DataComponents.TOOL)
 			&& !stack.hasNonDefault(DataComponents.MAX_DAMAGE)
@@ -349,8 +358,8 @@ public final class CustomBlockItemPredictor {
 	private static void apply(Map<String, NoteState> parsed, String source) {
 		int added = 0;
 		for (Map.Entry<String, NoteState> entry : parsed.entrySet()) {
-			if (looksLikeTool(entry.getKey()) || entry.getValue() == null) {
-				OrQol.LOGGER.info("[ORQoL] dropped learned entry for tool {}", entry.getKey());
+			if (excludedId(entry.getKey()) || entry.getValue() == null) {
+				OrQol.LOGGER.info("[ORQoL] dropped invalid learned entry {}", entry.getKey());
 				continue;
 			}
 			LEARNED.put(entry.getKey(), entry.getValue());

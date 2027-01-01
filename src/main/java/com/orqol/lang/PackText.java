@@ -68,10 +68,41 @@ public final class PackText {
 		return "购买" + item + "，价格 " + price;
 	}
 
+	// The ordinal, the item and "(Locked)" can arrive in three differently styled spans.
+	// Resolve the whole label in both translators, without rewriting unrelated dates or ordinals.
+	private static final Pattern ANNIVERSARY = Pattern.compile(
+		"(?i)(•\\h*)?([1-9][0-9]?)(st|nd|rd|th)\\h*Anniversary\\h+(Hat|Trophy|Cake|Exclusive)(?:\\h*(\\(Locked\\)))?");
+
+	static String anniversaryLabel(String key) {
+		if (key.length() < 18 || key.length() > 64 || (key.charAt(0) != '•' && !Character.isDigit(key.charAt(0)))) return null;
+		Matcher m = ANNIVERSARY.matcher(key);
+		if (!m.matches()) return null;
+		int n = Integer.parseInt(m.group(2));
+		String suffix = switch (n / 10 == 1 ? 0 : n % 10) {
+			case 1 -> "st";
+			case 2 -> "nd";
+			case 3 -> "rd";
+			default -> "th";
+		};
+		if (!suffix.equalsIgnoreCase(m.group(3))) return null;
+		String digits = "零一二三四五六七八九";
+		String year = n < 10 ? "" : n < 20 ? "十" : digits.charAt(n / 10) + "十";
+		if (n % 10 != 0) year += digits.charAt(n % 10);
+		String name = switch (m.group(4).toLowerCase(Locale.ROOT)) {
+			case "hat" -> "周年纪念帽";
+			case "trophy" -> "周年纪念奖杯";
+			case "cake" -> "周年蛋糕";
+			default -> "周年限定";
+		};
+		return (m.group(1) == null ? "" : m.group(1)) + year + name + (m.group(5) == null ? "" : "（未解锁）");
+	}
+
 	/** Resolve the complete sentence before either translation path splits a localized name. */
 	public static String namedFormula(String text, Function<String, String> lookup) {
 		if (text == null || text.length() > 320) return null;
 		String key = text.strip();
+		String anniversary = anniversaryLabel(key);
+		if (anniversary != null) return anniversary;
 		if (key.regionMatches(true, 0, "Use this on your ", 0, 17)
 				|| key.regionMatches(true, 0, "Its ", 0, 4)) return Lang.petUseTranslation(key);
 		return offer(key, lookup);
@@ -102,8 +133,12 @@ public final class PackText {
 	private static final Pattern DURATION_ROW = Pattern.compile(
 		"(• |- |\ue007 )?(Playtime|Completed|Last Online|Joined|Next available|Time Left): (\\d+ (?:year|month|day|hour|minute|second)s?"
 		+ "(?: and \\d+ (?:year|month|day|hour|minute|second)s?)?)( ago)?");
+	// Single server action only. Keep the icon, separator and whitespace as rendered.
 	private static final Pattern ACTION = Pattern.compile(
-		"(\\s*[\ue100-\ue103\ue200-\ue203] *- *)(Left|Right|Shift)-Click to *(Heal|Reveal|Sell All|Sell)(\\s*)");
+		"(?i)(\\h*(?:[\ue100-\ue103\ue200-\ue203]\\h*)?(?:-\\h*)?)(Left|Right|Shift)-Click\\h+"
+		+ "(to\\h*|for\\h+)([a-z][a-z '’!?]*?)(\\h*)");
+	private static final Pattern ARTIST = Pattern.compile("by ([A-Za-z0-9_]{3,16})");
+	private static final Pattern ART_SIZE = Pattern.compile("\\d+\\h*[×x]\\h*\\d+");
 	private static final Pattern PRESET = Pattern.compile("Preset \\d+ - click to load");
 	// Match this panel as a unit. The last field is a user-supplied name.
 	private static final String[][] HOME_SPANS = {
@@ -153,19 +188,22 @@ public final class PackText {
 		return (m.group(1).equals("Uses") ? "用途：" : "配方：") + zh + page;
 	}
 
-	private static String actionLabel(Matcher m) {
-		return switch (m.group(2)) {
-			case "Left" -> "左键";
-			case "Right" -> "右键";
-			default -> "Shift+左键";
-		};
-	}
-
+	// Only use a complete dictionary entry. A verb or a guessed player name is
+	// insufficient to reconstruct a click hint, especially "View user's Auctions".
 	private static String actionHint(String key) {
 		Matcher m = ACTION.matcher(key);
 		if (!m.matches()) return null;
-		String hit = Lang.dictionaryLoose(m.group(2) + "-Click to " + m.group(3));
-		return hit != null && hit.startsWith(actionLabel(m)) ? m.group(1) + hit : null;
+		String body = m.group(2) + "-Click " + m.group(3).strip() + " " + m.group(4).replace('’', '\'');
+		// Bare "- " may just be a list marker (Show Recipes/Uses). Only the
+		// matching marked entry can override its normal action translation.
+		if (key.startsWith("-")) return Lang.dictionaryLoose("- " + body);
+		String hit = Lang.dictionaryLoose(body);
+		if (hit == null) {
+			hit = Lang.dictionaryLoose("- " + body);
+			if (hit == null || !hit.startsWith("- ")) return null;
+			hit = hit.substring(2);
+		}
+		return m.group(1) + hit;
 	}
 
 	public static String formula(String text) {
@@ -210,7 +248,7 @@ public final class PackText {
 			String label = tooltipLabel(key);
 			if (label != null) return label;
 		}
-		if (key.contains("-Click to") && key.charAt(0) >= '\ue100' && key.charAt(0) <= '\ue203') {
+		if (key.length() >= 13 && key.indexOf('-', 2) >= 0) {
 			String hint = actionHint(key);
 			if (hint != null) return hint;
 		}
@@ -282,14 +320,40 @@ public final class PackText {
 	// character styles. Only the words between them are replaced.
 	private static List<Style> mapStyles(String source, String target, List<Style> input, String name) {
 		List<Style> styles = new ArrayList<>(target.length());
-		if (source.contains("-Click to")) {
+		// The bullet often has its own colour. Once "6th" becomes "六" the generic
+		// digit anchors no longer exist, so use the original span boundaries instead.
+		String raw = source.strip();
+		if (target.contains("周年") && target.strip().equals(anniversaryLabel(raw))) {
+			Matcher label = ANNIVERSARY.matcher(raw);
+			if (label.matches()) {
+				int offset = source.length() - source.stripLeading().length();
+				int year = offset + label.start(2);
+				int title = target.indexOf("周年");
+				int lock = label.start(5) < 0 ? target.stripTrailing().length() : target.indexOf("（未解锁）");
+				styles.addAll(input.subList(0, year));
+				styles.addAll(java.util.Collections.nCopies(title - year, input.get(year)));
+				styles.addAll(java.util.Collections.nCopies(lock - title, input.get(offset + label.start(4))));
+				if (label.start(5) >= 0)
+					styles.addAll(java.util.Collections.nCopies("（未解锁）".length(), input.get(offset + label.start(5))));
+				styles.addAll(input.subList(offset + raw.length(), input.size()));
+				return styles;
+			}
+		}
+		if (source.indexOf('-', 2) >= 0) {
 			Matcher action = ACTION.matcher(source);
-			if (action.matches() && target.startsWith(action.group(1) + actionLabel(action))) {
-				styles.addAll(input.subList(0, action.start(2)));
-				int verb = action.start(2) + actionLabel(action).length();
+			if (action.matches() && target.startsWith(action.group(1))) {
+				int button = action.start(2);
+				int verb = button;
+				for (String label : List.of("Shift+左键", "按住 Shift 点击", "左键点击", "右键点击", "左键", "右键")) {
+					if (target.startsWith(label, button)) {
+						verb += label.length();
+						break;
+					}
+				}
+				styles.addAll(input.subList(0, button));
 				while (styles.size() < target.stripTrailing().length())
-					styles.add(input.get(styles.size() < verb ? action.start(2) : action.start(3)));
-				styles.addAll(input.subList(action.start(4), input.size()));
+					styles.add(input.get(styles.size() < verb ? button : action.start(4)));
+				styles.addAll(input.subList(action.start(5), input.size()));
 				return styles;
 			}
 		}
@@ -455,8 +519,8 @@ public final class PackText {
 		new Wrap("Click and hold to reveal|3 rewards and reroll up|to 2 times!", "按住以揭晓|3 项奖励，|最多可重掷 2 次！"),
 		new Wrap("Click and hold to reveal|3 rewards and choose 1!", "按住以揭晓 3 项奖励，|从中选择 1 项！"),
 		new Wrap("Use /g or /gesture to perform|a Gesture", "使用 /g 或 /gesture|做出动作"),
-		new Wrap("Redeem this finish at|Cosmo's Cosmetics store!", "在 Cosmo 外观店|兑换此炫彩！"),
-		new Wrap("Redeem this cosmetic at|Cosmo's Cosmetics store!", "在 Cosmo 外观店|兑换此饰品！"),
+		new Wrap("Redeem this finish at|Cosmo's Cosmetics store!", "在 Cosmo 饰品店|兑换此炫彩！"),
+		new Wrap("Redeem this cosmetic at|Cosmo's Cosmetics store!", "在 Cosmo 饰品店|兑换此饰品！"),
 		new Wrap("Buy a Planter Box from Jeckyl's|barn at Origin Isles to grow|quality crops",
 			"从起源群岛 Jeckyl 的谷仓|购买种植箱，|种出高品质作物。"),
 		new Wrap("Heavenly melodies once played with the|strum of this elegant instrument. It seemed,|for the time, the Aether was truly serene.",
@@ -530,9 +594,9 @@ public final class PackText {
 		new Wrap("Everything Origin Realms has|to offer, one click away",
 			"起源领域的一切，|一键直达"),
 		new Wrap("Incomplete - Put together fragments in an|Archeology Table to complete this Artifact.",
-			"尚未集齐。请在考古台|拼合碎片，还原这件神器。"),
+			"尚未集齐。请在考古台|拼合碎片，还原这件文物。"),
 		new Wrap("Insert Fragments to|restore into Artifacts",
-			"放入碎片，|还原神器"),
+			"放入碎片，|还原文物"),
 		new Wrap("Makes ore drops automatically get|smelted from mined blocks",
 			"挖掘矿石时，|掉落物会自动熔炼"),
 		new Wrap("Pose limbs, equip armor|and paint in any color",
@@ -733,6 +797,19 @@ public final class PackText {
 				? ItemNames.title(id, first) : null;
 			if (zh == null && i == 0 && id.startsWith("minecraft:") && id.substring(10).equals(header.replace(' ', '_'))) {
 				zh = Lang.vanillaName(first);
+			}
+			// A signed map has a separate size line. Never treat "by clicking" in prose as an author.
+			if (i == 1 && lines.size() > 2 && (id.equals("originrealms:framed_map") || id.equals("minecraft:item_frame"))
+					&& ART_SIZE.matcher(lines.get(2)).matches()) {
+				Matcher artist = ARTIST.matcher(raw);
+				if (artist.matches() && plain(input.get(i))) {
+					String credit = Lang.dictionaryExact(raw);
+					if (credit == null) credit = "由 " + artist.group(1) + " 制作";
+					if (out == null) out = new ArrayList<>(input);
+					String source = input.get(i).getString();
+					out.set(i, preserveLabel(rewriteStyled(input.get(i), source, source.replace(raw, credit), artist.group(1))));
+					continue;
+				}
 			}
 			if (ranks && !OriginalLabels.keep(raw) && OriginalLabels.keep("• " + raw)) {
 				if (out == null) out = new ArrayList<>(input);

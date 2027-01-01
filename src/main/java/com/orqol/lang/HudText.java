@@ -7,6 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.PlainTextContents;
 
 /** Local, whole-label lookups for the HUD. Never enqueue arbitrary scoreboard or player text. */
 public final class HudText {
@@ -258,6 +259,7 @@ public final class HudText {
 	public static Component action(Component source) { return translate(source, Surface.ACTION); }
 	public static Component sidebar(Component source) { return translate(source, Surface.SIDEBAR); }
 	public static Component world(Component source) { return translate(source, Surface.WORLD); }
+	public static Component worldDisplay(Component source) { return translate(source, Surface.WORLD, true); }
 	public static Component boss(Component source) { return translate(source, Surface.BOSS); }
 
 	private record Edit(int from, int to, String text) {}
@@ -267,6 +269,10 @@ public final class HudText {
 	}
 
 	private static Component translate(Component source, Surface surface) {
+		return translate(source, surface, false);
+	}
+
+	private static Component translate(Component source, Surface surface, boolean display) {
 		if (source == null || !Lang.translationOn() || PackText.menuLabel(source)
 				|| com.linguafranca.TextTranslator.autoTranslationSuppressed()) return source;
 		String raw = source.getString();
@@ -279,7 +285,12 @@ public final class HudText {
 			while (a < b && edge(raw.charAt(a))) a++;
 			while (b > a && edge(raw.charAt(b - 1))) b--;
 			if (a < b && a - line + end - b <= 12) {
-				Label l = label(raw.substring(a, b), surface);
+				String core = raw.substring(a, b);
+				Label l = label(core, surface);
+				if (display && l == null) {
+					String zh = worldSentence(core);
+					if (zh != null) l = new Label(zh);
+				}
 				if (l != null) {
 					if (edits == null) edits = new ArrayList<>();
 					int cut = l.split < 0 ? b : a + l.split;
@@ -290,6 +301,7 @@ public final class HudText {
 			line = end + 1;
 		}
 		if (edits == null) return source;
+		if (display) return rewriteDisplay(source, raw, edits);
 		if (edits.size() == 1 && edits.getFirst().from == 0 && edits.getFirst().to == raw.length())
 			return PackText.rewrite(source, edits.getFirst().text);
 		// Slice only the replaced ranges. Keep neighbouring price glyphs, names and line breaks exactly as sent.
@@ -304,6 +316,93 @@ public final class HudText {
 		}
 		if (pos < raw.length()) out.append(slice(flat, pos, raw.length()));
 		return out;
+	}
+
+	/** Only a plain, unprotected line may enter the world worker. */
+	public static String worldSentence(String core) {
+		if (core.length() < 3 || protectedText(core) || Lang.keepTranslationOrId(core)
+				|| !core.chars().allMatch(c -> c >= 32 && c <= 126)
+				|| core.chars().noneMatch(Character::isLetter)) return null;
+		String zh = Lang.dictionaryTemplate(core);
+		if (zh == null) zh = Lang.stockLineTranslation(core);
+		if (zh == null) zh = Lang.editionLineTranslation(core);
+		if (zh == null) zh = Lang.petUseTranslation(core);
+		if (zh == null) zh = Lang.otherFormulaTranslation(core);
+		if (zh == null) zh = com.linguafranca.TextTranslator.worldSentence(core);
+		return zh == null || zh.equals(core) || zh.isBlank() || zh.contains("\n") || zh.contains("\r") ? null : zh;
+	}
+
+	// Preserve the exact parent/child structure. A style may be inherited from an empty parent.
+	private static Component rewriteDisplay(Component source, String raw, List<Edit> edits) {
+		StringBuilder target = new StringBuilder();
+		int[] offsets = new int[raw.length() + 1];
+		int pos = 0;
+		for (Edit edit : edits) {
+			while (pos < edit.from) {
+				offsets[pos] = target.length();
+				target.append(raw.charAt(pos++));
+			}
+			int[] cuts = worldCuts(raw.substring(edit.from, edit.to), edit.text);
+			while (pos < edit.to) {
+				offsets[pos] = target.length() + cuts[pos - edit.from];
+				pos++;
+			}
+			target.append(edit.text);
+		}
+		while (pos < raw.length()) {
+			offsets[pos] = target.length();
+			target.append(raw.charAt(pos++));
+		}
+		offsets[pos] = target.length();
+		return rebuild(source, target.toString(), offsets, new int[1]);
+	}
+
+	private static Component rebuild(Component source, String target, int[] offsets, int[] cursor) {
+		String text = ((PlainTextContents) source.getContents()).text();
+		int start = offsets[cursor[0]];
+		cursor[0] += text.length();
+		MutableComponent out = Component.literal(target.substring(start, offsets[cursor[0]])).setStyle(source.getStyle());
+		for (Component child : source.getSiblings()) out.append(rebuild(child, target, offsets, cursor));
+		return out;
+	}
+
+	// Anchor unchanged numbers, then distribute the text between them over the original colour runs.
+	private static final Pattern NUMBER = Pattern.compile("[0-9]+(?:[.,][0-9]+)*");
+	private static int[] worldCuts(String source, String target) {
+		Matcher numbers = NUMBER.matcher(source), translated = NUMBER.matcher(target);
+		int[] cuts = new int[source.length() + 1];
+		int a = 0, b = 0;
+		while (numbers.find() && translated.find() && numbers.group().equals(translated.group())) {
+			mapRange(cuts, a, numbers.start(), b, translated.start());
+			mapRange(cuts, numbers.start(), numbers.end(), translated.start(), translated.end());
+			a = numbers.end();
+			b = translated.end();
+		}
+		mapRange(cuts, a, source.length(), b, target.length());
+		cuts[0] = 0;
+		cuts[source.length()] = target.length();
+		for (int i = 1; i < source.length(); i++)
+			if (cuts[i] < target.length() && Character.isLowSurrogate(target.charAt(cuts[i]))) cuts[i]++;
+		return cuts;
+	}
+
+	public static List<String> worldRuns(List<String> runs, String target) {
+		if (runs.size() == 1) return List.of(target);
+		int[] cuts = worldCuts(String.join("", runs), target);
+		List<String> result = new ArrayList<>(runs.size());
+		int offset = 0, start = 0;
+		for (String run : runs) {
+			offset += run.length();
+			int end = cuts[offset];
+			result.add(target.substring(start, end));
+			start = end;
+		}
+		return result;
+	}
+
+	private static void mapRange(int[] cuts, int from, int to, int left, int right) {
+		for (int i = from; i < to; i++)
+			cuts[i] = left + Math.round((float)(i - from) * (right - left) / (to - from));
 	}
 
 	private static Component slice(List<Component> flat, int from, int to) {

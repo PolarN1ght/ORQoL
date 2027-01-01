@@ -106,6 +106,10 @@ public final class OrqolConfigScreen extends RealmsScreen {
 		list.add(new Toggle("快速连续放置", "贴着起源建筑方块成功放置或显示预览后缩短右键间隔。", () -> OrqolConfig.get().customBlockFastPlace, () -> flip(cfg -> cfg.customBlockFastPlace = !cfg.customBlockFastPlace)));
 		list.add(new Toggle("自定义方块平滑破坏", "按材质和工具显示挖掘裂纹。自定义音符盒等服务器确认后才消失，进度为零时仅估算裂纹。关闭后使用原版逻辑。", () -> OrqolConfig.get().customBlockBreakSmooth, () -> flip(cfg -> cfg.customBlockBreakSmooth = !cfg.customBlockBreakSmooth)));
 		list.add(new Toggle("交互请求提醒", "收到传送、交易、私聊或被人提及时，在右上角显示通知并播放提示音。", () -> OrqolConfig.get().interactionAlerts, () -> flip(cfg -> cfg.interactionAlerts = !cfg.interactionAlerts)));
+		list.add(new Toggle(MenuText.pick("气球宝箱提醒", "Balloon Crate Alerts"),
+			MenuText.pick("给空中的气球宝箱描边，右上角持续显示方位、水平距离和高低差，直到气球被击落或消失。",
+				"Outline airborne balloon crates and show their direction, distance and height until they pop or disappear."),
+			() -> OrqolConfig.get().balloonAlerts, () -> flip(cfg -> cfg.balloonAlerts = !cfg.balloonAlerts)));
 		list.add(new Toggle("聊天频道固定", "记住选中的聊天频道或私聊对象，发言时自动补上对应的命令前缀。", () -> OrqolConfig.get().chatChannelsEnabled, () -> flip(cfg -> cfg.chatChannelsEnabled = !cfg.chatChannelsEnabled)));
 		list.add(new Toggle("邀请确认弹窗", "收到传送、交易、好友、领域或组队邀请时显示确认窗口。", () -> OrqolConfig.get().requestPopupEnabled, () -> flip(cfg -> cfg.requestPopupEnabled = !cfg.requestPopupEnabled)));
 		// —— OR Stash 0.5.9 纯客户端功能 ——

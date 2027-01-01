@@ -2,19 +2,18 @@ package com.orqol.render.avatar;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.PlayerSkinRenderCache;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.core.ClientAsset;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ResolvableProfile;
 
-import java.util.HashMap;
+import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -32,18 +31,50 @@ import java.util.function.Supplier;
  * <p>像素读取顺序：{@link DynamicTexture}（运行时下载的皮肤）→ 资源包里的普通 PNG
  * （默认 Steve/Alex 这类）。这两条路和 {@code StoneTextureCache#pixelsOf} 一致。
  *
- * <p>缓存按「名字 + UUID」做键；翻页/换人后 14×14 是纯数据，不需要像 GPU 纹理那样回收，
- * 但换肤或服务端重新解析时要 {@link #invalidate(ResolvableProfile)}。
+ * <p>先查原版当前的皮肤，再按 profile 和纹理复用合成结果。玩家名不代表皮肤已经加载。
  */
 public final class AvatarTextureResolver {
 
-	/** 解析失败时用的官方默认皮肤（1.21 的 wide/steve）。 */
-	private static final Identifier DEFAULT_SKIN =
-		Identifier.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
-
-	private static final Map<String, int[]> CACHE = new HashMap<>();
+	private record Avatar(Identifier texture, int[] pixels) {}
+	private static final Map<ResolvableProfile, Avatar> CACHE = new LinkedHashMap<>(16, 0.75F, true) {
+		@Override protected boolean removeEldestEntry(Map.Entry<ResolvableProfile, Avatar> eldest) {
+			return size() > 128;
+		}
+	};
 
 	private AvatarTextureResolver() {
+	}
+
+	/** 一张邀请持有一次查询。原版的临时默认皮肤可显示，但不能让它结束查询。 */
+	public static final class Lookup {
+		private final Supplier<PlayerSkin> source;
+		private final Function<Identifier, int[]> compose;
+		private final ResolvableProfile profile;
+		private long retryAt;
+		private int[] pixels;
+
+		public Lookup(ResolvableProfile profile) {
+			this(profile, () -> skin(profile), AvatarTextureResolver::composeOf);
+		}
+
+		Lookup(ResolvableProfile profile, Supplier<PlayerSkin> source, Function<Identifier, int[]> compose) {
+			this.profile = profile;
+			this.source = source;
+			this.compose = compose;
+		}
+
+		public int[] pixels(long now) {
+			if (now < retryAt) return pixels;
+			retryAt = now + 250;
+			PlayerSkin skin = source.get();
+			if (skin == null) return pixels;
+			int[] result = resolve(profile, skin.body().texturePath(), compose);
+			if (result != null) {
+				pixels = result;
+				if (skin.body() instanceof ClientAsset.DownloadedTexture) retryAt = Long.MAX_VALUE;
+			}
+			return pixels;
+		}
 	}
 
 	/** 从物品取 profile 并合成；不是带 profile 的头颅时返回 null。 */
@@ -57,51 +88,46 @@ public final class AvatarTextureResolver {
 
 	/** profile → 14×14 ARGB；解析失败返回 null（不缓存失败，下次还能再试）。 */
 	public static int[] resolve(ResolvableProfile profile) {
-		if (profile == null) {
-			return null;
-		}
-		String key = key(profile);
-		int[] cached = CACHE.get(key);
-		if (cached != null) {
-			return cached;
-		}
-		int[] composed = composeOf(profile);
-		if (composed != null) {
-			CACHE.put(key, composed);
-		}
-		return composed;
+		PlayerSkin skin = skin(profile);
+		return skin == null ? null : resolve(profile, skin.body().texturePath(), AvatarTextureResolver::composeOf);
 	}
 
-	/** 给别处复用的皮肤解析（拿不到时退回默认皮肤）。 */
+	private static int[] resolve(ResolvableProfile profile, Identifier texture, Function<Identifier, int[]> compose) {
+		Avatar cached = CACHE.get(profile);
+		if (cached != null && cached.texture.equals(texture)) return cached.pixels;
+		int[] pixels = compose.apply(texture);
+		if (pixels != null) CACHE.put(profile, new Avatar(texture, pixels));
+		return pixels;
+	}
+
+	/** 在线玩家沿用原版的皮肤校验。跨区玩家只取已完成的结果，不把临时离线 UUID 当作本人。 */
 	public static PlayerSkin skin(ResolvableProfile profile) {
+		if (profile == null) return null;
 		try {
-			// 先按玩家名查在线玩家表（本服在线玩家一定拿得到真实皮肤）。
-			String name = profile == null ? "" : profile.name().orElse("");
-			var connection = Minecraft.getInstance().getConnection();
+			Minecraft mc = Minecraft.getInstance();
+			String name = profile.name().orElse("");
+			var connection = mc.getConnection();
 			if (connection != null && !name.isEmpty()) {
-				var info = connection.getPlayerInfo(name);
-				if (info != null && info.getSkin() != null && info.getSkin().body() != null) {
-					return info.getSkin();
+				var info = connection.getPlayerInfoIgnoreCase(name);
+				if (info != null) {
+					PlayerSkin current = info.getSkin();
+					// 首次 getSkin 会启动下载。等待时先显示首字母，避免为占位图读 PNG、合成头像。
+					if (current.body() instanceof ClientAsset.ResourceTexture
+							&& !mc.getSkinManager().get(info.getProfile()).isDone()) return null;
+					return current;
 				}
 			}
-			PlayerSkinRenderCache cache = Minecraft.getInstance().playerSkinRenderCache();
-			if (cache != null && profile != null) {
-				Supplier<PlayerSkinRenderCache.RenderInfo> lookup = cache.createLookup(profile);
-				PlayerSkinRenderCache.RenderInfo info = lookup.get();
-				if (info != null && info.playerSkin() != null && info.playerSkin().body() != null) {
-					return info.playerSkin();
-				}
-			}
-		} catch (Throwable ignored) {
-			// 未登录/离线/连接已关闭：走默认皮肤。
+			var result = mc.playerSkinRenderCache().lookup(profile).getNow(null);
+			return result == null || result.isEmpty() ? null : result.get().playerSkin();
+		} catch (RuntimeException ignored) {
+			return null;
 		}
-		return null;
 	}
 
 	/** 失效某个 profile（换肤、重新登录、服务端重发时调用）。 */
 	public static void invalidate(ResolvableProfile profile) {
 		if (profile != null) {
-			CACHE.remove(key(profile));
+			CACHE.remove(profile);
 		}
 	}
 
@@ -111,74 +137,23 @@ public final class AvatarTextureResolver {
 
 	// ── 内部 ────────────────────────────────────────────────────────────
 
-	private static int[] composeOf(ResolvableProfile profile) {
-		Identifier texture = DEFAULT_SKIN;
+	private static int[] composeOf(Identifier texture) {
 		try {
-			PlayerSkin skin = skin(profile);
-			if (skin != null && skin.body() != null) {
-				texture = skin.body().texturePath();
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.getTextureManager().getTexture(texture) instanceof DynamicTexture dynamic) {
+				NativeImage image = dynamic.getPixels(); // 由原版持有，不能关闭
+				return image == null || image.isClosed() ? null : compose(image);
 			}
-			NativeImage image = pixels(texture);
-			if (image == null) {
-				return null;
+			try (var stream = mc.getResourceManager().open(texture); var image = NativeImage.read(stream)) {
+				return compose(image);
 			}
-			try {
-				System.out.println("[ORQoL] avatar 使用皮肤纹理: " + texture + " " + image.getWidth() + "x" + image.getHeight());
-			return AvatarCompose.compose(readArgb(image), image.getWidth(), image.getHeight());
-			} finally {
-				if (!(Minecraft.getInstance().getTextureManager().getTexture(texture) instanceof DynamicTexture)) {
-					image.close(); // 自己 new 出来的 NativeImage 要还；动态贴图的那份不能关
-				}
-			}
-		} catch (Throwable ignored) {
+		} catch (IOException | RuntimeException ignored) {
 			return null;
 		}
 	}
 
-	/**
-	 * 取皮肤像素：运行时皮肤是 {@link DynamicTexture}，直接读；默认皮肤是资源包 PNG，走
-	 * ResourceManager。返回 null 表示拿不到（调用方退回物品渲染）。
-	 */
-	private static NativeImage pixels(Identifier texture) {
-		try {
-			AbstractTexture abstractTexture = Minecraft.getInstance().getTextureManager().getTexture(texture);
-			if (abstractTexture instanceof DynamicTexture dynamic) {
-				NativeImage image = dynamic.getPixels();
-				if (image != null) {
-					return image;
-				}
-			}
-		} catch (Throwable ignored) {
-			// 纹理还没注册，继续走资源包。
-		}
-		try {
-			var stack = Minecraft.getInstance().getResourceManager().getResourceStack(texture);
-			if (stack.isEmpty()) {
-				return null;
-			}
-			try (var stream = stack.get(0).open()) {
-				return NativeImage.read(stream);
-			}
-		} catch (Throwable ignored) {
-			return null;
-		}
-	}
-
-	/** NativeImage 是 ABGR（R 在最低字节），转成 ARGB 给 {@link AvatarCompose}。 */
-	private static int[] readArgb(NativeImage image) {
-		int width = image.getWidth();
-		int height = image.getHeight();
-		int[] argb = new int[width * height];
-		for (int y = 0; y < height; y++) {
-			for (int x = 0; x < width; x++) {
-				// 26.3 的 NativeImage.getPixel 已是 ARGB（0xAARRGGBB），再做 R/B 交换会把金发/紫装洗成蓝灰。
-				argb[y * width + x] = image.getPixel(x, y);
-			}
-		}
-		return argb;
-	}
-
-	private static String key(ResolvableProfile profile) {
-		return profile.name().orElse("");
+	private static int[] compose(NativeImage image) {
+		// 26.3 的 getPixels() 已返回 ARGB，不再交换红蓝通道。
+		return AvatarCompose.compose(image.getPixels(), image.getWidth(), image.getHeight());
 	}
 }

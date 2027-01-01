@@ -1,12 +1,16 @@
 package com.orqol.gui;
 
 import com.orqol.config.OrqolConfig;
+import com.orqol.lang.PackText;
+import net.minecraft.network.chat.Component;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Client-owned labels only. Never feed server text, player input or commands to this table. */
@@ -16,6 +20,20 @@ public final class MenuText {
 	public static boolean english() { return !OrqolConfig.get().langEnabled; }
 	public static String pick(String zh, String en) { return english() ? en : zh; }
 	public static String tr(String label) { return english() ? translate(label) : label; }
+
+	/** Already localized. Keep the actual key names and slash commands intact through tooltip rendering. */
+	public static List<Component> navigatorTooltip(NavigatorButtons.Slot slot, boolean quickListEnabled) {
+		List<Component> lines = new ArrayList<>();
+		lines.add(PackText.preserveLabel(Component.literal(tr(slot.title())).withColor(0xFFFFFFFF)));
+		for (String detail : slot.details(quickListEnabled)) {
+			lines.add(PackText.preserveLabel(Component.literal(tr(detail)).withColor(0xFFA0A0A0)));
+		}
+		return lines;
+	}
+
+	public static Component listingSelectionHint(boolean placing) {
+		return PackText.preserveLabel(BeyondNativeText.label(placing ? "点击左格放入物品" : "Shift + 左键选物品"));
+	}
 
 	private static final class Table {
 		private static final Map<String, String> LABELS = load();

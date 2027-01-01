@@ -4,6 +4,7 @@ import com.orqol.blocks.CustomBlockRules;
 import com.orqol.blocks.OrqolBlockRegistry;
 import com.orqol.blocks.CustomBlockRules.Family;
 import com.orqol.client.BlockPlacePredictor;
+import com.orqol.client.CustomBlockItemPredictor;
 import com.orqol.client.MiningFeedback;
 import com.orqol.blocks.MiningMaterials;
 import net.minecraft.SharedConstants;
@@ -222,6 +223,22 @@ public final class BlocksSelfTest {
 	}
 
 	private static void checkHands() {
+		Items.PAPER.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
+		ItemStack paper = new ItemStack(Items.PAPER);
+		paper.set(DataComponents.MAX_STACK_SIZE, 64);
+		expectTrue("paper building carrier", CustomBlockItemPredictor.isPlaceableProxy(paper));
+		ItemStack food = paper.copy();
+		food.set(DataComponents.FOOD, new net.minecraft.world.food.FoodProperties.Builder().nutrition(2).build());
+		expectTrue("food cannot learn", !CustomBlockItemPredictor.isPlaceableProxy(food));
+		ItemStack drink = paper.copy();
+		drink.set(DataComponents.CONSUMABLE, net.minecraft.world.item.component.Consumable.builder().build());
+		expectTrue("consumable cannot learn", !CustomBlockItemPredictor.isPlaceableProxy(drink));
+		CompoundTag pieData = new CompoundTag(), pie = new CompoundTag();
+		pie.putString("id", "originrealms:blueberry_pie");
+		pieData.put("$polymer:stack", pie);
+		paper.set(DataComponents.CUSTOM_DATA, CustomData.of(pieData));
+		expectTrue("server-only pie cannot learn", !CustomBlockItemPredictor.isPlaceableProxy(paper));
+		expectTrue("pie cannot simulate building", !BlockPlacePredictor.isBlock(paper));
 		for (Item item : new Item[]{Items.BUCKET, Items.WATER_BUCKET, Items.COD_BUCKET, Items.SALMON_BUCKET,
 				Items.PUFFERFISH_BUCKET, Items.TROPICAL_FISH_BUCKET, Items.LAVA_BUCKET, Items.MILK_BUCKET,
 				Items.POWDER_SNOW_BUCKET, Items.AXOLOTL_BUCKET, Items.TADPOLE_BUCKET, Items.SULFUR_CUBE_BUCKET,

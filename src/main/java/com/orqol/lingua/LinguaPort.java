@@ -42,6 +42,8 @@ public final class LinguaPort {
 	private static volatile boolean ready;
 	private static LinguaConfig config;
 	private static TranslationEngine activeEngine;
+    private static volatile TranslationCache freeCache;
+    public static TranslationCache freeCache() { return freeCache; }
 
 	private LinguaPort() {
 	}
@@ -66,6 +68,7 @@ public final class LinguaPort {
 		var ours = OrqolConfig.get();
 		clearFailures();
 		applyEnabled(ours.translationEnabled());
+        TextTranslator.invalidateCaches();
 	}
 
 	public static void clearFailures() {
@@ -114,6 +117,9 @@ public final class LinguaPort {
 			Backend backend = new com.linguafranca.DeepSeekBackend();
 			TranslationEngine engine = new TranslationEngine(glossary, cache, backend, 0.75);
 			engine.setSeedGlossary(seed);
+            freeCache = new TranslationCache(cacheDir.resolve("free-cache"), "or-free",
+                    Math.max(1000, cfg.maxCache), LinguaPort::serverScope);
+            engine.setFreeCache(freeCache);
 			TextTranslator.init(cfg, engine);
 			activeEngine = engine;
 			ready = true;
@@ -134,6 +140,21 @@ public final class LinguaPort {
 		} catch (Throwable ignored) {
 			return true;
 		}
+	}
+
+	/** Like NPC fallback, but with a completion callback for an already displayed page. */
+	public static void translateExhibit(String text, java.util.function.Consumer<String> apply) {
+		var engine = activeEngine;
+		var client = Minecraft.getInstance();
+		if (!ready || engine == null || client == null || config == null || !config.enabled
+				|| translationDisabled() || TextTranslator.autoTranslationSuppressed()) return;
+		var connection = client.getConnection();
+		if (connection == null) return;
+		engine.translate(text, com.linguafranca.Channel.UI).whenComplete((result, error) ->
+			client.execute(() -> {
+				if (connection == client.getConnection() && engine == activeEngine && !translationDisabled())
+					apply.accept(error == null && result != null && !result.pending() ? result.text() : null);
+			}));
 	}
 
 	public static String translateString(String text) {
@@ -307,7 +328,7 @@ public final class LinguaPort {
 			for (Map.Entry<String, String> entry : dictionary.entrySet()) {
 				String en = entry.getKey();
 				String zh = entry.getValue();
-				if (en == null || en.isBlank() || zh == null || zh.isBlank() || zh.equals(en)) {
+				if (en == null || en.isBlank() || zh == null || zh.isBlank()) {
 					continue;
 				}
 				glossary.put(en, zh);

@@ -107,7 +107,10 @@ public final class ChatOrigin {
 		if (message == null) {
 			return false;
 		}
-		String flat = message.getString().replace('\n', ' ').trim();
+		String raw = message.getString();
+		// A card's trailing “Next →” is navigation. A final page can have no control at all.
+		if (com.orqol.lang.Lang.isExhibitLayout(raw)) return false;
+		String flat = raw.replace('\n', ' ').trim();
 		if (flat.isEmpty() || flat.length() > 400) {
 			return false;
 		}
@@ -117,7 +120,7 @@ public final class ChatOrigin {
 		}
 		for (String arrow : ARROWS) {
 			int at = rest.indexOf(arrow);
-			if (at > 0) {
+			if (at > 0 && !rest.substring(at + arrow.length()).isBlank()) {
 				String name = lastWord(rest.substring(0, at));
 				if (isPlayerName(name)) {
 					return true;

@@ -1,5 +1,7 @@
 package com.linguafranca;
 
+import com.linguafranca.render.BitmapOverlaySupport;
+
 import com.linguafranca.core.Normalizer;
 import com.linguafranca.mixin.WynnDialogueTextRendererAccessor;
 import java.util.ArrayList;
@@ -41,6 +43,18 @@ import net.minecraft.util.FormattedCharSequence;
  * </ul>
  */
 public final class DialogOverlay {
+    private static final BitmapOverlaySupport.DepthGuard DIALOG_RENDER_DEPTH = new BitmapOverlaySupport.DepthGuard();
+    private static final Map<FormattedCharSequence, ParsedInlineAscii> INLINE_PARSE_CACHE = new IdentityHashMap<>();
+    public static void enterDialogRender() { DIALOG_RENDER_DEPTH.enter(); }
+    public static void exitDialogRender() { DIALOG_RENDER_DEPTH.exit(); }
+    private static final String SPAWN_HISTORY_FONT_PREFIX = "dialogs/spawn_history/k";
+    private static final String CHOOSE_ORIGIN_FONT_PATH = "dialogs/choose_origin";
+    private static final String CHOOSE_ORIGIN_NAME_FONT_PATH = "dialogs/choose_origin_name";
+    private static final String CALENDAR_TEST_FONT_PATH = "calendar/test";
+    private static final String GUIDES_BODY_FONT_PATH = "guides/body";
+    private static final String GUIDES_TITLE_FONT_PATH = "guides/title";
+    private static final String GUIDES_GLYPHS_FONT_PATH = "guides/glyphs";
+
     private static final FontDescription DEFAULT_FONT =
             new FontDescription.Resource(Identifier.withDefaultNamespace("default"));
     private static final String COMPOSER_FONT_PATH = "dialogs/composer";
@@ -66,6 +80,62 @@ public final class DialogOverlay {
 
     /** 仅作用于 DialogScreen / 作曲台语境的专用译名，避免污染原版物品/画质术语。 */
     private static final Map<String, String> DIALOG_TERMS = Map.ofEntries(
+            // LF terms are confined to the dialog renderer. Main dictionary still wins.
+            Map.entry("illager organ", "灾厄村民管风琴"),
+            Map.entry("punk electric guitar", "朋克电吉他"),
+            Map.entry("medieval lute", "中世纪鲁特琴"),
+            Map.entry("index", "目录"),
+            Map.entry("temperate", "温带"),
+            Map.entry("snowy", "雪原"),
+            Map.entry("tempo(bpm)", "速度 (BPM)"),
+            Map.entry("tempo (ticks)", "速度 (刻)"),
+            Map.entry("volume (%)", "音量 (%)"),
+            Map.entry("fade (s)", "淡出 (秒)"),
+            Map.entry("fade (b)", "淡出 (拍)"),
+            Map.entry("fade (beats)", "淡出 (拍)"),
+            Map.entry("a version", "已有版本"),
+            Map.entry("future", "未来"),
+            Map.entry("thomas has filmed origin isles since its very first", "Thomas 从起源群岛建成之初就一直在记录它的变迁。"),
+            Map.entry("build. page through the years with the arrows below", "使用下方箭头翻阅各个年份，点击高亮日期"),
+            Map.entry("and click a highlighted day to see spawn as it was.", "即可重温当年主城的模样。"),
+            Map.entry("january", "一月"),
+            Map.entry("february", "二月"),
+            Map.entry("march", "三月"),
+            Map.entry("april", "四月"),
+            Map.entry("may", "五月"),
+            Map.entry("june", "六月"),
+            Map.entry("july", "七月"),
+            Map.entry("august", "八月"),
+            Map.entry("september", "九月"),
+            Map.entry("october", "十月"),
+            Map.entry("november", "十一月"),
+            Map.entry("december", "十二月"),
+            Map.entry("jan", "1月"),
+            Map.entry("feb", "2月"),
+            Map.entry("mar", "3月"),
+            Map.entry("apr", "4月"),
+            Map.entry("jun", "6月"),
+            Map.entry("jul", "7月"),
+            Map.entry("aug", "8月"),
+            Map.entry("sep", "9月"),
+            Map.entry("sept", "9月"),
+            Map.entry("oct", "10月"),
+            Map.entry("nov", "11月"),
+            Map.entry("dec", "12月"),
+            Map.entry("monday", "周一"),
+            Map.entry("tuesday", "周二"),
+            Map.entry("wednesday", "周三"),
+            Map.entry("thursday", "周四"),
+            Map.entry("friday", "周五"),
+            Map.entry("saturday", "周六"),
+            Map.entry("sunday", "周日"),
+            Map.entry("mon", "一"),
+            Map.entry("tue", "二"),
+            Map.entry("wed", "三"),
+            Map.entry("thu", "四"),
+            Map.entry("fri", "五"),
+            Map.entry("sat", "六"),
+            Map.entry("sun", "日"),
             // 21 种 Origin Realms 乐器
             Map.entry("grand piano", "三角钢琴"),
             Map.entry("electric bass", "电音贝斯"),
@@ -77,7 +147,7 @@ public final class DialogOverlay {
             Map.entry("keyboard piano", "键盘钢琴"),
             Map.entry("organ", "管风琴"),
             Map.entry("guitar", "吉他"),
-            Map.entry("acoustic guitar", "木吉他"),
+            Map.entry("acoustic guitar", "原声吉他"),
             Map.entry("electric guitar", "电吉他"),
             Map.entry("lute", "鲁特琴"),
             Map.entry("lyre", "里拉琴"),
@@ -94,7 +164,7 @@ public final class DialogOverlay {
             Map.entry("jingle bells", "圣诞铃铛"),
             Map.entry("otamatone", "电音蝌蚪"),
             Map.entry("otomatone", "电音蝌蚪"),
-            Map.entry("dj booth", "打碟台"),
+            Map.entry("dj booth", "DJ 台"),
             // 作曲台控件、速度与音符长度档位
             Map.entry("play", "播放"),
             Map.entry("playing", "播放中"),
@@ -190,12 +260,12 @@ public final class DialogOverlay {
             Map.entry("turntable", "打碟机"),
             Map.entry("soundboard", "音效板"),
             // DialogScreen / 已署名乐谱与歌本常见按钮（Sign 在此处是“署名”，不是“告示牌”）
-            Map.entry("sign", "署名"),
+            Map.entry("sign", "签名"),
             Map.entry("signed by", "署名作者"),
-            Map.entry("unsign", "取消署名"),
-            Map.entry("sign and close", "署名并关闭"),
-            Map.entry("sign sheet", "签署乐谱"),
-            Map.entry("sign music sheet", "签署乐谱"),
+            Map.entry("unsign", "取消签名"),
+            Map.entry("sign and close", "签名并关闭"),
+            Map.entry("sign sheet", "签名乐谱"),
+            Map.entry("sign music sheet", "签名乐谱"),
             Map.entry("song title", "歌曲标题"),
             Map.entry("sheet title", "乐谱标题"),
             Map.entry("enter title", "输入标题"),
@@ -273,10 +343,10 @@ public final class DialogOverlay {
             Map.entry("dead", "已阵亡"),
             Map.entry("revive", "复活"),
             Map.entry("heal", "治疗"),
-            Map.entry("to bed", "回窝"),
-            Map.entry("send to bed", "送回窝"),
-            Map.entry("set bed", "设窝"),
-            Map.entry("pet bed", "宠物窝"),
+            Map.entry("to bed", "回宠物床"),
+            Map.entry("send to bed", "送回宠物床"),
+            Map.entry("set bed", "设置床铺"),
+            Map.entry("pet bed", "宠物床"),
             Map.entry("release", "放生"),
             Map.entry("skin", "皮肤"),
             Map.entry("skins", "皮肤"),
@@ -350,7 +420,7 @@ public final class DialogOverlay {
             ActiveTextCollector.Parameters params,
             FormattedCharSequence seq
     ) {
-        if (RENDERING_DEPTH.get() > 0 || collector == null || seq == null || params == null) {
+        if (!DIALOG_RENDER_DEPTH.isActive() || RENDERING_DEPTH.get() > 0 || collector == null || seq == null || params == null) {
             return false;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -368,6 +438,9 @@ public final class DialogOverlay {
             boolean dj = DjBoothText.active(screen);
             if (containsDialogPuaFont(seq)) {
                 return renderDialogPuaLine(collector, font, align, x, y, params, seq, cfg.useDefaultFontForChinese, dj);
+            }
+            if (!dj && containsInlineAsciiDialogFont(seq)) {
+                return renderInlineAsciiDialogLine(collector, font, align, x, y, params, seq, cfg.useDefaultFontForChinese);
             }
             return renderPlainDialogLine(collector, font, align, x, y, params, seq, cfg.useDefaultFontForChinese, dj);
         } catch (Throwable ignored) {
@@ -484,7 +557,7 @@ public final class DialogOverlay {
         boolean[] unsafe = {false};
         seq.accept((index, style, cp) -> {
             Style st = style == null ? Style.EMPTY : style;
-            if (!isDefaultOrUnspecifiedFont(st) || isPrivateGlyph(cp)) {
+            if (!isPlainDialogTextFont(st) || isPrivateGlyph(cp)) {
                 unsafe[0] = true;
                 return false;
             }
@@ -499,7 +572,7 @@ public final class DialogOverlay {
         }
         String raw = sb.toString();
         String trimmed = raw.trim();
-        if (!isTranslatableLabel(trimmed) && !(dj && DjBoothText.shortLabel(trimmed))) {
+        if (NameGuard.isChatLine(trimmed) || (!isTranslatableLabel(trimmed) && !(dj && DjBoothText.shortLabel(trimmed)))) {
             return false;
         }
         String zh = dj ? DjBoothText.label(trimmed) : translateDialogLabel(trimmed);
@@ -515,7 +588,7 @@ public final class DialogOverlay {
 
         RENDERING_DEPTH.set(RENDERING_DEPTH.get() + 1);
         try {
-            collector.accept(align, x, y, params, zhSeq);
+            collector.accept(align, x, isGuidesTitleFont(firstStyle[0] == null ? Style.EMPTY : firstStyle[0]) ? y + 6 : y, params, zhSeq);
         } finally {
             int cur = RENDERING_DEPTH.get();
             RENDERING_DEPTH.set(cur > 0 ? cur - 1 : 0);
@@ -656,7 +729,7 @@ public final class DialogOverlay {
             return null;
         }
         String lower = trimmed.toLowerCase(Locale.ROOT);
-        if (COMPOSER_PROTECTED_LABELS.contains(lower) || NameGuard.isOnlyName(trimmed)) {
+        if (NameGuard.isChatLine(trimmed) || COMPOSER_PROTECTED_LABELS.contains(lower) || NameGuard.isOnlyName(trimmed)) {
             return null;
         }
         String orqol = orqolExact(trimmed);
@@ -931,18 +1004,33 @@ public final class DialogOverlay {
         return longest >= 3;
     }
 
-    private static boolean isDefaultOrUnspecifiedFont(Style style) {
+    private static boolean isPlainDialogTextFont(Style style) {
         FontDescription font = style.getFont();
         if (font == null || font.equals(FontDescription.DEFAULT)) {
             return true;
         }
         if (font instanceof FontDescription.Resource res) {
             Identifier id = res.id();
-            return id == null || ("minecraft".equals(id.getNamespace()) && "default".equals(id.getPath()));
+            if (id == null) {
+                return true;
+            }
+            if (!"minecraft".equals(id.getNamespace())) {
+                return false;
+            }
+            String p = id.getPath();
+            return "default".equals(p) || GUIDES_BODY_FONT_PATH.equals(p) || GUIDES_TITLE_FONT_PATH.equals(p);
         }
         return false;
     }
 
+    private static boolean isGuidesTitleFont(Style style) {
+        FontDescription font = style == null ? null : style.getFont();
+        if (font instanceof FontDescription.Resource res) {
+            Identifier id = res.id();
+            return id != null && "minecraft".equals(id.getNamespace()) && GUIDES_TITLE_FONT_PATH.equals(id.getPath());
+        }
+        return false;
+    }
     private static boolean isPrivateGlyph(int cp) {
         return (cp >= 0xE000 && cp <= 0xF8FF) || cp >= 0xF0000;
     }
@@ -983,7 +1071,7 @@ public final class DialogOverlay {
         }
     }
 
-    interface AdvanceLookup {
+    public interface AdvanceLookup {
         float advance(FontDescription font, int codePoint, boolean bold);
     }
 
@@ -1033,5 +1121,306 @@ public final class DialogOverlay {
     }
 
     private record OverlayDraw(FormattedCharSequence seq, int x, int y) {
+    }
+    private static boolean renderInlineAsciiDialogLine(
+            ActiveTextCollector collector,
+            Font font,
+            TextAlignment align,
+            int x,
+            int y,
+            ActiveTextCollector.Parameters params,
+            FormattedCharSequence seq,
+            boolean useDefaultFont
+    ) {
+        ParsedInlineAscii parsed = getOrParseInlineAscii(font, seq);
+        if (parsed == null || parsed.spans.isEmpty()) {
+            return false;
+        }
+        int left = align.calculateLeft(x, font, seq);
+        BitSet maskedSlots = null;
+        List<OverlayDraw> draws = null;
+        for (InlineAsciiSpan span : parsed.spans) {
+            String zh = translateDialogLabel(span.text);
+            if (zh == null || zh.isBlank() || zh.equalsIgnoreCase(span.text)) {
+                continue;
+            }
+            Style drawStyle = useDefaultFont ? span.style.withFont(DEFAULT_FONT) : span.style;
+            Component zhComp = Component.literal(zh).setStyle(drawStyle);
+            int zhWidth = font.width(zhComp);
+            float visualWidth = span.width();
+            float maxAllowed = Math.max(visualWidth + 32.0f, visualWidth * 1.6f);
+            if (zhWidth > maxAllowed) {
+                continue;
+            }
+            if (maskedSlots == null) {
+                maskedSlots = new BitSet();
+                draws = new ArrayList<>(parsed.spans.size());
+            }
+            for (int slot : span.slots) {
+                maskedSlots.set(slot);
+            }
+            boolean centerSpan = shouldCenterInlineAsciiSpan(span, parsed);
+            int drawX = centerSpan
+                    ? Math.round(left + span.minX + (visualWidth - zhWidth) * 0.5f)
+                    : Math.round(left + span.minX);
+            int drawY = y + (VANILLA_ASCENT - span.ascent);
+            draws.add(new OverlayDraw(zhComp.getVisualOrderText(), drawX, drawY));
+        }
+        if (draws == null || draws.isEmpty()) {
+            return false;
+        }
+        FormattedCharSequence maskedSeq = BitmapOverlaySupport.maskSlots(seq, maskedSlots);
+        RENDERING_DEPTH.set(RENDERING_DEPTH.get() + 1);
+        try {
+            collector.accept(TextAlignment.LEFT, left, y, params, maskedSeq);
+            for (OverlayDraw draw : draws) {
+                collector.accept(TextAlignment.LEFT, draw.x, draw.y, params, draw.seq);
+            }
+        } finally {
+            RENDERING_DEPTH.set(RENDERING_DEPTH.get() - 1);
+        }
+        return true;
+    }
+
+    /** 仅当整行只有单个文本段且其后紧跟的不是横向分割线/右侧图例时居中；图例项与左对齐标题左对齐贴合图标。 */
+    private static boolean shouldCenterInlineAsciiSpan(InlineAsciiSpan span, ParsedInlineAscii parsed) {
+        if (parsed.spans.size() != 1) {
+            return false;
+        }
+        // "Versions by year ────" 左侧标题后跟长分割线时左对齐，避免遮挡右侧线条
+        if (span.followedByInlineGraphic) {
+            return false;
+        }
+        return true;
+    }
+
+    public static int inlineDialogAsciiAscent(FontDescription font) {
+        if (font == null || font.equals(FontDescription.DEFAULT)) {
+            return VANILLA_ASCENT;
+        }
+        if (!(font instanceof FontDescription.Resource res)) {
+            return Integer.MIN_VALUE;
+        }
+        Identifier id = res.id();
+        if (id == null || !"minecraft".equals(id.getNamespace())) {
+            return Integer.MIN_VALUE;
+        }
+        String path = id.getPath();
+        if (path.startsWith(SPAWN_HISTORY_FONT_PREFIX)) {
+            try {
+                int k = Integer.parseInt(path.substring(SPAWN_HISTORY_FONT_PREFIX.length()));
+                if (k >= -1 && k <= 8) {
+                    return VANILLA_ASCENT - k;
+                }
+            } catch (NumberFormatException ignored) {
+            }
+            return Integer.MIN_VALUE;
+        }
+        return switch (path) {
+            case "default", "uniform", GUIDES_BODY_FONT_PATH, CHOOSE_ORIGIN_FONT_PATH -> VANILLA_ASCENT;
+            case CHOOSE_ORIGIN_NAME_FONT_PATH, GUIDES_TITLE_FONT_PATH -> 1;
+            case CALENDAR_TEST_FONT_PATH -> 3;
+            default -> Integer.MIN_VALUE;
+        };
+    }
+
+    private static boolean isSpecialInlineDialogFont(FontDescription font) {
+        if (!(font instanceof FontDescription.Resource res)) {
+            return false;
+        }
+        Identifier id = res.id();
+        if (id == null || !"minecraft".equals(id.getNamespace())) {
+            return false;
+        }
+        String path = id.getPath();
+        return path.startsWith(SPAWN_HISTORY_FONT_PREFIX)
+                || CHOOSE_ORIGIN_FONT_PATH.equals(path)
+                || CHOOSE_ORIGIN_NAME_FONT_PATH.equals(path)
+                || CALENDAR_TEST_FONT_PATH.equals(path);
+    }
+
+    private static boolean containsInlineAsciiDialogFont(FormattedCharSequence seq) {
+        boolean[] hasSpecial = {false};
+        boolean[] hasPua = {false};
+        boolean[] hasPlainAscii = {false};
+        seq.accept((index, style, cp) -> {
+            FontDescription f = style == null ? null : style.getFont();
+            if (isSpecialInlineDialogFont(f)) {
+                hasSpecial[0] = true;
+                return false;
+            }
+            if (isPrivateGlyph(cp)) {
+                hasPua[0] = true;
+            } else if (cp >= 0x21 && cp <= 0x7E && inlineDialogAsciiAscent(f) != Integer.MIN_VALUE) {
+                hasPlainAscii[0] = true;
+            }
+            return true;
+        });
+        return hasSpecial[0] || (hasPua[0] && hasPlainAscii[0]);
+    }
+
+    private static ParsedInlineAscii getOrParseInlineAscii(Font font, FormattedCharSequence seq) {
+        if (INLINE_PARSE_CACHE.containsKey(seq)) {
+            return INLINE_PARSE_CACHE.get(seq);
+        }
+        Font.Provider provider = BitmapOverlaySupport.glyphProvider(font);
+        ParsedInlineAscii parsed = provider == null ? null : parseInlineAscii(seq, new BitmapOverlaySupport.LiveAdvanceLookup(provider)::advance);
+        if (parsed != null && parsed.spans.isEmpty()) {
+            parsed = null;
+        }
+        if (INLINE_PARSE_CACHE.size() >= MAX_PARSE_CACHE) {
+            INLINE_PARSE_CACHE.clear();
+        }
+        INLINE_PARSE_CACHE.put(seq, parsed);
+        return parsed;
+    }
+
+    public static ParsedInlineAscii parseInlineAscii(FormattedCharSequence seq, AdvanceLookup advances) {
+        List<InlineAsciiSpan> spans = new ArrayList<>();
+        float[] cursorX = {0.0f};
+        int[] slotIdx = {0};
+        InlineSpanBuilder[] holder = {null};
+        int[] lastFinishedSpanIdx = {-1};
+
+        seq.accept((index, style, cp) -> {
+            int slot = slotIdx[0]++;
+            Style st = style == null ? Style.EMPTY : style;
+            FontDescription font = st.getFont();
+            boolean bold = st.isBold();
+            float adv = advances.advance(font, cp, bold);
+            float gx = cursorX[0];
+            cursorX[0] = gx + adv;
+
+            if (isInlineSpaceGlyph(cp)) {
+                if (cp == ' ' || (adv > 0.0f && adv <= MAX_WORD_GAP_PX) || (adv <= 0.0f && adv >= -2.0f)) {
+                    return true;
+                }
+                if (holder[0] != null) {
+                    if (finishInlineSpan(holder[0], spans)) {
+                        lastFinishedSpanIdx[0] = spans.size() - 1;
+                    }
+                    holder[0] = null;
+                }
+                return true;
+            }
+            if (adv <= 0.0f && adv >= -2.0f && cp > 0x7E) {
+                return true;
+            }
+            if (adv < -2.0f && cp > 0x7E) {
+                if (holder[0] != null) {
+                    if (finishInlineSpan(holder[0], spans)) {
+                        lastFinishedSpanIdx[0] = spans.size() - 1;
+                    }
+                    holder[0] = null;
+                }
+                return true;
+            }
+
+            int ascent = inlineDialogAsciiAscent(font);
+            boolean isAsciiText = ascent != Integer.MIN_VALUE
+                    && ((cp >= 0x21 && cp <= 0x7E) || cp == '\u2019' || cp == '\u2018')
+                    && adv > 0.0f && adv <= MAX_GLYPH_ADVANCE;
+
+            if (!isAsciiText) {
+                if (holder[0] != null) {
+                    if (finishInlineSpan(holder[0], spans)) {
+                        lastFinishedSpanIdx[0] = spans.size() - 1;
+                    }
+                    holder[0] = null;
+                }
+                // 记录该文本段后是否紧跟同高度水平装饰图（如 Versions by year 后的分割横线 \uE030..\uE036）
+                if (lastFinishedSpanIdx[0] >= 0 && adv >= 1.0f && adv <= 240.0f && isPrivateGlyph(cp)) {
+                    InlineAsciiSpan prev = spans.get(lastFinishedSpanIdx[0]);
+                    if (gx - prev.maxX >= 0.0f && gx - prev.maxX <= 12.0f) {
+                        spans.set(lastFinishedSpanIdx[0], prev.withFollowedByGraphic());
+                    }
+                    lastFinishedSpanIdx[0] = -1;
+                }
+                return true;
+            }
+
+            lastFinishedSpanIdx[0] = -1;
+            InlineSpanBuilder b = holder[0];
+            if (b != null) {
+                float gap = gx - b.lastEndX;
+                if (b.ascent != ascent || gap < MIN_KERNING_GAP_PX || gap > MAX_WORD_GAP_PX) {
+                    finishInlineSpan(b, spans);
+                    b = null;
+                } else if (gap >= SPACE_INSERT_GAP_PX) {
+                    b.text.append(' ');
+                }
+            }
+            if (b == null) {
+                b = new InlineSpanBuilder(ascent, st, gx);
+                holder[0] = b;
+            }
+            b.text.append((cp == '\u2019' || cp == '\u2018') ? '\'' : (char) cp);
+            b.slots.add(slot);
+            if (gx < b.minX) {
+                b.minX = gx;
+            }
+            float endX = gx + adv;
+            if (endX > b.maxX) {
+                b.maxX = endX;
+            }
+            b.lastEndX = endX;
+            return true;
+        });
+
+        if (holder[0] != null) {
+            finishInlineSpan(holder[0], spans);
+        }
+        return new ParsedInlineAscii(seq, spans);
+    }
+
+    private static boolean finishInlineSpan(InlineSpanBuilder b, List<InlineAsciiSpan> out) {
+        String text = b.text.toString().trim();
+        if (!isTranslatableLabel(text)) {
+            return false;
+        }
+        int[] slotArr = new int[b.slots.size()];
+        for (int i = 0; i < b.slots.size(); i++) {
+            slotArr[i] = b.slots.get(i);
+        }
+        out.add(new InlineAsciiSpan(text, b.ascent, b.style, b.minX, b.maxX, slotArr, false));
+        return true;
+    }
+
+    private static boolean isInlineSpaceGlyph(int cp) {
+        return cp == ' ' || cp == 0x200C || cp == 0x200B || cp == 0xC1FA || cp == 0xE040
+                || (cp >= 0xEFE0 && cp <= 0xEFFF)
+                || (cp >= 0xF800 && cp <= 0xF83F);
+    }
+
+    private static final class InlineSpanBuilder {
+        final int ascent;
+        final Style style;
+        final StringBuilder text = new StringBuilder();
+        final List<Integer> slots = new ArrayList<>();
+        float minX;
+        float maxX;
+        float lastEndX;
+
+        InlineSpanBuilder(int ascent, Style style, float startX) {
+            this.ascent = ascent;
+            this.style = style;
+            this.minX = startX;
+            this.maxX = startX;
+            this.lastEndX = startX;
+        }
+    }
+
+    public record InlineAsciiSpan(
+            String text, int ascent, Style style, float minX, float maxX, int[] slots, boolean followedByInlineGraphic) {
+        float width() {
+            return Math.max(0.0f, maxX - minX);
+        }
+
+        InlineAsciiSpan withFollowedByGraphic() {
+            return new InlineAsciiSpan(text, ascent, style, minX, maxX, slots, true);
+        }
+    }
+
+    public record ParsedInlineAscii(FormattedCharSequence seq, List<InlineAsciiSpan> spans) {
     }
 }

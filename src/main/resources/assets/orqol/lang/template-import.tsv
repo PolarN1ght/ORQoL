@@ -39,7 +39,7 @@ time left: # hours	剩余时间：#小时
 # / # left	剩余 #/# 个
 # of # remaining	剩余 #/# 个
 remaining: # / #	剩余 #/# 个
-last online: # hours and # minutes ago	最后在线：#小时#分钟前
+last online: # hours and # minutes ago	上次在线：#小时#分钟前
 joined: # hours and # minutes ago	加入于：#小时#分钟前
 fragments: #	碎片：#
 next reset: # hours and # minutes	下次重置：#小时#分钟
@@ -48,7 +48,7 @@ basic: (#/#)	基础：(#/#)
 playtime: # days and # hours	游戏时长：#天#小时
 # hours and # minute	#小时#分钟
 your planter box must be watered in order for your crop to grow each day at # am.	种植箱浇过水后，作物每天上午 # 点生长。
-crops grow each day at # am in-game time as long as your planter box is watered.	只要你的种植箱浇水了，作物就会在游戏时间每天早上#点生长。
+crops grow each day at # am in-game time as long as your planter box is watered.	只要种植箱浇过水，作物就会在游戏时间每天上午 # 点生长。
 time left: # hour and # minutes	剩余时间：#小时#分钟
 time left: # day and # hours	剩余时间：#天#小时
 online: now joined: # hours and # minutes ago	在线：当前加入：#小时#分钟前
@@ -81,13 +81,13 @@ playtime: # months and # days	游戏时长：#个月#天
 last online: # days and # hours ago	上次在线：#天#小时前
 joined: # hours and # minutes	已加入：#小时#分钟
 gives # items when opened	打开时给予#个物品
-last online: # months and # days ago	最后在线：#个月#天前
+last online: # months and # days ago	上次在线：#个月#天前
 webstore to earn the {{#}} rank.	前往网页商店获取{{#}}等级。
 by {{#}}	由 {{#}} 制作
 world: {{#}}'s realm	世界：{{#}}的领域
 visit {{#}}	访问 {{#}}
 world:{{#}}'s realm	世界：{{#}}的领域
-last seen # days and # hours ago	最后在线：#天#小时前
+last seen # days and # hours ago	上次在线：#天#小时前
 friends with {{#}}	与{{#}}成为好友
 last online: # year and # months ago	上次在线：#年#个月前
 to grow each day at # am.	每天上午#点生长。
@@ -98,7 +98,7 @@ time left: # day and # hour	剩余时间：#天#小时
 joined: # years and # months	加入时间：#年#个月
 # day	#天
 total spent: $#	总花费：$#
-last seen #天#小时 ago	最后在线 #天#小时前
+last seen #天#小时 ago	上次在线：#天#小时前
 last online: # day and # hours ago	上次在线：#天#小时前
 last seen # hours ago	上次在线：#小时前
 intermediate: (#/#)	中级：(#/#)
@@ -108,7 +108,7 @@ playtime: # month and # days	游戏时长：#个月#天
 # rubies	# 红宝石
 # hour and # minute	#小时#分钟
 notes: #/#	音符：#/#
-days until streak resets: #	距连续任务重置还有 # 天
+days until streak resets: #	距连续记录重置还有 # 天
 # minute and # seconds ago	#分#秒前
 # note	# 音符
 # notes	# 个音符
@@ -122,7 +122,7 @@ you've received # rubies from {{#}}!	你收到了 # 颗红宝石，赠送者为 
 you have no teleport requests from {{#}}!	你没有来自 {{#}} 的传送请求！
 you are not friends with {{#}}!	你和 {{#}} 不是好友！
 you invited {{#}} to a party! they have # seconds to accept.	你邀请了 {{#}} 加入队伍！对方有 # 秒时间接受。
-thank you {{#}} for your store purchase. you can support origin realms by visiting	感谢 {{#}} 在商店购物！你也可以访问以下网址支持 Origin Realms
+thank you {{#}} for your store purchase. you can support origin realms by visiting	感谢 {{#}} 在商城购物！你也可以访问以下网址支持起源领域
 catches: # # cm | # cm | # cm # cm | # cm | # cm	渔获：# # 厘米 | # 厘米 | # 厘米 # 厘米 | # 厘米 | # 厘米
 basic: (#/#) time left: # hours and # minutes	基础：(#/#) 剩余时间：#小时#分钟
 use {{#}} to advertise globally!	使用{{#}}进行全服公告！
@@ -138,14 +138,14 @@ watered in order for your crop to grow each day at # am.	浇过水，作物才�
 world: {{#}}'s realm position: #, #, #	世界：{{#}} 的领域　坐标：#, #, #
 lyre (# notes)	里拉琴（#个音符）
 {{#}} cannot teleport to you, you are in a realm they cannot access!	{{#}} 无法传送到你身边，你所在的领域不允许对方进入！
-last seen #	最后在线 #
+last seen #	上次在线：#
 time cost:#d	耗时：#天
 # aether guard	# 天境守卫
 # hour and # minutes ago	#小时#分钟前
 teleport request sent to {{#}}!	已向 {{#}} 发送传送请求！
 challenging: (#/#) time left: # hours and # minutes	挑战：(#/#) 剩余时间：# 小时 # 分钟
 back to normal over the course of # in-game day!	在#个游戏日内恢复正常！
-completed: # days and # hours ago	已完成：#天#小时前
+completed: # days and # hours ago	已完成：# 天 # 小时前
 next cycle: # day and # hours	下个周期：#天#小时
 - time left: # day	- 剩余时间：#天
 # month and # day ago	#个月零#天前
@@ -203,7 +203,6 @@ sold: # months and # day ago	售出：#个月#天前
 playtime: # days and # hour	游戏时长：#天#小时
 sold: # month and # day ago	售出：#个月#天前
 completed: # month and # days ago	已完成：#个月零#天前
-({{#}} find)	({{#}} 次发现)
 its finish slot in {{#}} with it.	在 {{#}} 中点击该宠物的炫彩槽。
 you have #	你有 #
 sold: # second ago	已售出：#秒前
@@ -213,7 +212,6 @@ use {{#}} to view	使用 {{#}} 查看
 playtime: # month	游戏时长：#个月
 sold: # hours ago	售出：#小时前
 completed: # month ago	已完成：#个月前
-({{#}} worlds)	({{#}} 个世界)
 # month ago	#个月前
 # below	低于#
 its skin slot in {{#}} with it.	在 {{#}} 中点击该宠物的皮肤槽。

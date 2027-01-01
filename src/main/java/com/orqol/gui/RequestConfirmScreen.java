@@ -18,8 +18,7 @@ import net.minecraft.world.item.component.ResolvableProfile;
 public final class RequestConfirmScreen {
 	private static final Invitation.Queue REQUESTS = new Invitation.Queue();
 	private static ClientPacketListener connection;
-	private static int[] avatarPixels;
-	private static long retryAvatarAt;
+	private static AvatarTextureResolver.Lookup avatar;
 	private static GateScreen gate;
 
 	private RequestConfirmScreen() {}
@@ -70,7 +69,7 @@ public final class RequestConfirmScreen {
 		long now = System.currentTimeMillis();
 		Invitation expired = REQUESTS.expire(now);
 		if (expired != null) {
-			if (REQUESTS.current() == null) resetAvatar();
+			if (REQUESTS.current() == null) avatar = null;
 			remind(mc, expired);
 		}
 		if (active()) ensureGate(mc);
@@ -86,7 +85,7 @@ public final class RequestConfirmScreen {
 
 	public static void clear() {
 		REQUESTS.clear();
-		resetAvatar();
+		avatar = null;
 		closeGate();
 	}
 
@@ -127,14 +126,10 @@ public final class RequestConfirmScreen {
 	}
 
 	private static void drawAvatar(GuiGraphicsExtractor g, Font font, Box b, String name, long now) {
-		if (!name.isEmpty() && avatarPixels == null && now >= retryAvatarAt) {
-			retryAvatarAt = now + 1000;
-			try {
-				avatarPixels = AvatarTextureResolver.resolve(ResolvableProfile.createUnresolved(name));
-			} catch (RuntimeException ignored) {
-				// 离线或头像加载失败时，仍然显示玩家名和操作按钮。
-			}
+		if (!name.isEmpty() && avatar == null) {
+			avatar = new AvatarTextureResolver.Lookup(ResolvableProfile.createUnresolved(name));
 		}
+		int[] avatarPixels = avatar == null ? null : avatar.pixels(now);
 		DialogUi.fill(g, b, DialogUi.BLACK);
 		DialogUi.fill(g, b.inset(1), DialogUi.WHITE);
 		DialogUi.fill(g, b.inset(2), 0xFF636363);
@@ -186,13 +181,8 @@ public final class RequestConfirmScreen {
 	}
 
 	public static void dismiss() {
-		if (REQUESTS.dismiss() != null) resetAvatar();
+		if (REQUESTS.dismiss() != null) avatar = null;
 		if (!active()) closeGate();
-	}
-
-	private static void resetAvatar() {
-		avatarPixels = null;
-		retryAvatarAt = 0;
 	}
 
 	private static void closeGate() {

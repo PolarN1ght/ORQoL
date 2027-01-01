@@ -102,6 +102,9 @@ public final class TranslationCache implements Closeable {
         }
     }
 
+    private final java.util.concurrent.atomic.AtomicLong revision = new java.util.concurrent.atomic.AtomicLong();
+    public long revision() { return revision.get(); }
+
     public String scope() {
         return scope;
     }
@@ -120,6 +123,7 @@ public final class TranslationCache implements Closeable {
         if (now.equals(scope)) {
             return;
         }
+        revision.incrementAndGet();
         if (!scope.isEmpty()) {
             flushLocked();
         }
@@ -179,6 +183,7 @@ public final class TranslationCache implements Closeable {
                         added++;
                     }
                 }
+                if (added > 0) revision.incrementAndGet();
                 loaded += added;
                 if (pruned) {
                     dirty = true;
@@ -236,6 +241,7 @@ public final class TranslationCache implements Closeable {
             loading = false;
         } catch (IOException ignored) {
         }
+        revision.incrementAndGet();
         return map.size();
     }
 
@@ -263,6 +269,7 @@ public final class TranslationCache implements Closeable {
             return;
         }
         map.put(key, new Entry(cleaned, safeSource));
+        revision.incrementAndGet();
         dirty = true;
         if (map.size() > capacity) {
             int target = capacity * 9 / 10;
@@ -397,9 +404,11 @@ public final class TranslationCache implements Closeable {
                     Entry prev = map.get(key);
                     if (prev == null) {
                         map.put(key, new Entry(zh, src));
+                        revision.incrementAndGet();
                         fAdded++;
                     } else if (!zh.equals(prev.text())) {
                         map.put(key, new Entry(zh, src));
+                        revision.incrementAndGet();
                         fUpdated++;
                     } else {
                         fUnchanged++;

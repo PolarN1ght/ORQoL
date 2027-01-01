@@ -31,7 +31,7 @@ Must be ELITE	必须是 ELITE	服务器
 Must be ULTRA	必须是 ULTRA	服务器
 Must be MYTHIC	必须是 MYTHIC	服务器
 Requires {{0}}	需要 {{0}}	服务器
-Requires ELITE	需要 ELITE	服务器
+Requires ELITE	需要 ELITE 等级	服务器
 Must be {{0}} or higher	必须是 {{0}} 或更高等级	服务器
 Requires {{0}} or higher	需要 {{0}} 或更高等级	服务器
 Aether	天境	服务器
@@ -58,12 +58,12 @@ Keyboard Piano	键盘钢琴	服务器
 Electric Guitar	电吉他	服务器
 Music Sheet	乐谱	服务器
 Blank Music Sheet	空白乐谱	服务器
-#% off the full outfit	整套购买减免#%	服务器
+#% off the full outfit	整套购买可节省 #%	服务器
 #% off full outfit	整套购买减免#%	服务器
 % off the full outfit	%（整套购买折扣）	服务器
-Sneak to exit the wardrobe	按 Shift 退出衣橱	服务器
+Sneak to exit the wardrobe	潜行离开衣橱	服务器
 Sneak to leave the wardrobe	按 Shift 退出衣橱	服务器
-Punch to open catalogue	左键点击打开目录	服务器
+Punch to open catalogue	左键打开目录	服务器
 Punch to open catalog	左键点击打开目录	服务器
-Welcome to the wardrobe! Get started by punching to view our catalog. You can also press shift to leave anytime.	欢迎来到衣橱！左键点击即可查看我们的目录，也可以随时按 Shift 键离开。	服务器
-Welcome to the wardrobe! Get started by punching to view our catalogue. You can also press shift to leave anytime.	欢迎来到衣橱！左键点击即可查看我们的目录，也可以随时按 Shift 键离开。	服务器
+Welcome to the wardrobe! Get started by punching to view our catalog. You can also press shift to leave anytime.	欢迎来到衣橱！左键打开目录，按 Shift 即可离开。	服务器
+Welcome to the wardrobe! Get started by punching to view our catalogue. You can also press shift to leave anytime.	欢迎来到衣橱！左键打开目录，按 Shift 即可离开。	服务器

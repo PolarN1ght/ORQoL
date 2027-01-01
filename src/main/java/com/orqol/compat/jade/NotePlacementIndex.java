@@ -25,13 +25,15 @@ import net.minecraft.world.level.block.state.BlockState;
 /** Joins bundled Polymer IDs to the active pack's item models and note-block states.
  * Rebuilt on resource reload even when neither Jade nor a recipe viewer is installed. */
 final class NotePlacementIndex {
-	static final NotePlacementIndex EMPTY = new NotePlacementIndex(Map.of(), Map.of(), Map.of());
+	static final NotePlacementIndex EMPTY = new NotePlacementIndex(Map.of(), Map.of(), Map.of(), Map.of());
+	private final Map<String, String> learningModels;
 	private final Map<Item, Map<Integer, String>> carriers;
 	private final Map<String, String> items;
 	private final Map<String, Map<Direction, BlockState>> states;
 
-	private NotePlacementIndex(Map<Item, Map<Integer, String>> carriers, Map<String, String> items,
-			Map<String, Map<Direction, BlockState>> states) {
+	NotePlacementIndex(Map<Item, Map<Integer, String>> carriers, Map<String, String> items,
+			Map<String, Map<Direction, BlockState>> states, Map<String,String> learningModels) {
+		this.learningModels = learningModels;
 		this.carriers = carriers;
 		this.items = items;
 		this.states = states;
@@ -127,7 +129,7 @@ final class NotePlacementIndex {
 		fronts.forEach((path,group) -> {
 			if (group.size()==4) combined.put(path,Map.copyOf(group));
 		});
-		return new NotePlacementIndex(Map.copyOf(merged), Map.copyOf(ids), Map.copyOf(combined));
+		return new NotePlacementIndex(Map.copyOf(merged), Map.copyOf(ids), Map.copyOf(combined), Map.of());
 	}
 
 	private static NotePlacementIndex join(ResourceManager manager, Map<String, Map<Direction, BlockState>> states,
@@ -186,7 +188,34 @@ final class NotePlacementIndex {
 		long columns = matched.stream().filter(m -> states.get(m).size() == 3).count();
 		OrQol.LOGGER.info("[ORQoL] placement index: {} ids, {}/{} matching item models, {} columns",
 			ids.size(), matched.size(), available.size(), columns);
-		return new NotePlacementIndex(Map.copyOf(carriers), Map.copyOf(ids), Map.copyOf(states));
+		return new NotePlacementIndex(Map.copyOf(carriers), Map.copyOf(ids), Map.copyOf(states),
+			learningModels(ids, reserved, states.keySet()));
+	}
+
+	// A catalogue item may share a basename with another item's block (ash vs ash_block).
+	// Keep verified aliases, and let new, uncatalogued blocks learn only unique, unclaimed models.
+	static Map<String,String> learningModels(Map<String,String> ids, Set<String> reserved, Set<String> paths) {
+		var models = new HashMap<>(ids);
+		var claimed = Set.copyOf(ids.values());
+		var ambiguous = new HashSet<String>();
+		for (String path : paths) {
+			if (!path.startsWith("originrealms:block/") || claimed.contains(path)) continue;
+			String id = "originrealms:" + path.substring(path.lastIndexOf('/') + 1);
+			if (reserved.contains(id) || ids.containsKey(id)) continue;
+			if (models.putIfAbsent(id, path) != null) ambiguous.add(id);
+		}
+		ambiguous.forEach(models::remove);
+		return Map.copyOf(models);
+	}
+
+	boolean canLearn(ItemStack stack, String id) {
+		// A failed exact lookup with an explicit model must not be bypassed by an old save.
+		return learningModels.containsKey(id) && (!items.containsKey(id) || !stack.has(DataComponents.CUSTOM_MODEL_DATA));
+	}
+
+	boolean matchesLearned(String id, String path) {
+		String model = learningModels.get(id);
+		return model != null && (model.equals(path) || (model + "_1").equals(path));
 	}
 
 	int size() { return items.size(); }

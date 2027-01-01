@@ -179,9 +179,12 @@ public final class ChatOrbLayout {
 		};
 	}
 
+	public static String homeBase(String homeName) {
+		return homeName == null || homeName.isBlank() ? DEFAULT_HOME_NAME : homeName.trim();
+	}
+
 	public static String homeLabel(String homeName, int homeNumber) {
-		String name = homeName == null || homeName.isBlank() ? DEFAULT_HOME_NAME : homeName.trim();
-		return name + clampHomeNumber(homeNumber);
+		return homeBase(homeName) + clampHomeNumber(homeNumber);
 	}
 
 	public static String homeCommand(String label, boolean delete) {

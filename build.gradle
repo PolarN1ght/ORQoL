@@ -21,7 +21,7 @@ processResources {
     filesMatching('fabric.mod.json') { filter { line -> line.replace('${version}', project.version.toString()) } }
 }
 tasks.named('test') { enabled = false }
-['Logic','Blocks','BootsData','Lang','Overlay','Protocol','BeyondSettings','stash.Stash','chat.ChatTranslationRows','render.CityDisplayCache'].each { suite ->
+['Logic','Blocks','BootsData','Lang','Overlay','Protocol','BeyondSettings','stash.Stash','chat.ChatTranslationRows','client.Balloon','render.CityDisplayCache'].each { suite ->
     def run = tasks.register('test' + suite.tokenize('.').last(), JavaExec) {
         dependsOn 'testClasses'
         classpath = files(sourceSets.test.output, sourceSets.main.output, configurations.compileClasspath)

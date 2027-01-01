@@ -21,8 +21,8 @@ Necklace	项链	装备
 Cloak	披风	装备
 Talisman	护符	装备
 Accessory	饰品	装备
-Artifact	神器	装备
-Armor	护甲	装备
+Artifact	文物	考古
+Armor	盔甲	装备
 Weapon	武器	装备
 Pickaxe	镐	装备
 Shovel	锹	装备
@@ -40,7 +40,7 @@ Special	特殊	品质
 Unique	独特	品质
 Exclusive	专属	品质
 Limited	限定	品质
-Festive	节庆	品质
+Festive	节日	品质
 # 材料与货币
 Platinum	铂金	材料
 Titanium	钛	材料
@@ -55,22 +55,22 @@ Obsidian	黑曜石	材料
 Netherite	下界合金	材料
 Emerald	绿宝石	材料
 Diamond	钻石	材料
-Gold	金	材料
+Gold	金色	材料
 Iron	铁	材料
-Copper	铜	材料
-Silver	银	材料
+Copper	铜色	材料
+Silver	银色	材料
 Crystal	水晶	材料
 Dragon	龙	材料
 Shadow	暗影	材料
 Void	虚空	材料
 Celestial	天界	材料
 Frozen	冰封	材料
-Flame	烈焰	材料
+Flame	火矢	材料
 Storm	风暴	材料
 Ancient	远古	材料
 Golden	黄金	材料
 Skin	皮肤	外观
-Crate	补给箱	系统
+Crate	宝箱	系统
 Bundle	礼包	系统
 Key	钥匙	系统
 Token	代币	货币
@@ -137,7 +137,7 @@ In main hand	在主手时	界面
 When held	手持时	界面
 When worn	穿戴时	界面
 On use	使用时	界面
-Click to	点击以	界面
+Click to	点击	界面
 Right-click	右键点击	界面
 Left-click	左键点击	界面
 Shift-click	按住 Shift 点击	界面
@@ -152,12 +152,12 @@ Recipe	配方	界面
 Collection	收藏	界面
 Skills	技能	界面
 Stats	属性	界面
-Profile	档案	界面
+Profile	个人档案	界面
 Party	队伍	界面
 Guild	公会	界面
 Trade	交易	界面
 Auction House	拍卖行	界面
-Bazaar	集市	界面
+Bazaar	宝箱商店	界面
 Shop	商店	界面
 Quest	任务	玩法
 Daily	每日	玩法
@@ -170,13 +170,13 @@ Event	活动	玩法
 Season	赛季	玩法
 Rank	Rank	玩法
 Score	分数	玩法
-Wave	波次	玩法
+Wave	挥手	玩法
 Kills	击杀	玩法
 Deaths	死亡	玩法
 Assists	助攻	玩法
 Victory	胜利	玩法
 Defeat	击败	玩法
-Listings	拍卖列表	界面
+Listings	商品列表	界面
 Seller	卖家	界面
 Price	价格	界面
 Left-click to buy	左键购买	界面
@@ -209,7 +209,7 @@ gl	好运	聊天
 hf	玩得开心	聊天
 sup	咋样	聊天
 rip	节哀	聊天
-completed:	完成：
+completed:	已完成：
 rewards:	奖励：
 completed	已完成
 rewards	奖励
@@ -236,5 +236,5 @@ blighted	腐化	服务器
 deep dark	深暗之域	服务器
 tropical	热带	服务器
 - dr. diggy	— 迪基博士	服务器
-available for a limited time	限时供应	服务器
+available for a limited time	限时上架	服务器
 only with	仅需	服务器

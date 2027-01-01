@@ -86,11 +86,11 @@ public final class ChatAiScreen extends RealmsScreen {
     private void freeControls() {
         int y = top + 26;
         button(left, y, 24, "<", b -> cycleFree(-1));
-        button(left+27, y, span-54, freeService.title, b -> cycleFree(1))
-                .setTooltip(Tooltip.create(Component.literal(MenuText.tr("切换服务商会丢弃未保存的密钥，每家密钥单独保存。"))));
+        button(left+27, y, span-54, MenuText.pick("备选 · ", "Fallback · ") + freeService.title, b -> cycleFree(1))
+                .setTooltip(Tooltip.create(Component.literal(MenuText.tr(freeService.hint) + "\n" + MenuText.tr("切换服务商会丢弃未保存的密钥，每家密钥单独保存。"))));
         button(left+span-24, y, 24, ">", b -> cycleFree(1));
         if (freeService == FreeService.MYMEMORY) {
-            button(left+(span-112)/2, top+108, 112, "服务与隐私条款",
+            button(left+(span-112)/2, top+108, 112, MenuText.pick("备选服务条款", "Fallback terms"),
                     ConfirmLinkScreen.confirmLink(this, URI.create(freeService.link)));
             actions = top+152;
         } else {
@@ -271,7 +271,7 @@ public final class ChatAiScreen extends RealmsScreen {
         testButton.active = false;
         status = "正在测试翻译…";
         var client = minecraft;
-        CompletableFuture.supplyAsync(() -> anonymous ? MyMemory.test() : api.test()).whenComplete((s, ex) -> client.execute(() -> {
+        CompletableFuture.supplyAsync(() -> free ? com.orqol.lang.FreeRoute.test(() -> anonymous ? MyMemory.test() : api.test()) : api.test()).whenComplete((s, ex) -> client.execute(() -> {
             testing = false;
             testButton.active = mode != TranslationMode.LOCAL;
             if (version == revision) status = ex == null ? s : "测试失败，请检查网络";
@@ -307,14 +307,14 @@ public final class ChatAiScreen extends RealmsScreen {
         super.extractRenderState(g, mx, my, tick);
         if (mode == TranslationMode.FREE) {
             boolean anonymous = freeService == FreeService.MYMEMORY;
-            g.centeredText(font, MenuText.tr(freeService.hint), width/2, top+53, 0xFFA2D8FF);
+            g.centeredText(font, MenuText.pick("优先 LF · 必应 → Google → 备选服务", "LF · Bing → Google → Fallback"), width/2, top+53, 0xFFA2D8FF);
             if (anonymous) {
                 g.centeredText(font, MenuText.tr("未命中的聊天、私聊、界面和搜索词会发给第三方。"), width/2, top+71, 0xFFE4E8ED);
-                g.centeredText(font, MenuText.tr("文本可能被长期保存。额度用尽后保留原文。"), width/2, top+88, 0xFFFFD68A);
+                g.centeredText(font, MenuText.pick("文本可能被长期保存。全部失败则保留原文。", "Text may be stored. Original shown if all fail."), width/2, top+88, 0xFFFFD68A);
             } else {
                 g.centeredText(font, MenuText.pick("模型 · ", "Model · ") + freeService.model, width/2, top+69, 0xFFE4E8ED);
-                g.centeredText(font, MenuText.tr("密钥保存在本机，聊天、私聊等待译文本会发给服务商。"), width/2, top+140, 0xFFBCC7CD);
-                g.centeredText(font, MenuText.tr("额度以平台为准，不自动切换服务商。"), width/2, top+153, 0xFFBCC7CD);
+                g.centeredText(font, MenuText.pick("聊天、私聊等发给第三方，密钥仅供备选服务。", "Third parties receive text. Key for fallback only."), width/2, top+140, 0xFFBCC7CD);
+                g.centeredText(font, MenuText.tr(freeService.hint), width/2, top+153, 0xFFBCC7CD);
             }
             if (!status.isEmpty()) g.centeredText(font, font.plainSubstrByWidth(MenuText.tr(status), span), width/2, actions-14,
                     status.startsWith("测试译文") || status.startsWith("翻译成功") ? 0xFF8DE5AE : 0xFFFFD68A);

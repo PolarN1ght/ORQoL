@@ -58,9 +58,9 @@ public final class JadeBlockNames {
 	private static volatile Index index = new Index(Map.of(), Set.of());
 	private static volatile boolean catalogLoaded;
 	// This class loads even without Jade. Behaviour must never depend on a translated name.
-	private record Notes(Map<BlockState, String> models, Set<String> paths, Set<String> items,
+	private record Notes(Map<BlockState, String> models, Set<String> paths,
 			NotePlacementIndex placements) {}
-	private static volatile Notes notesIndex = new Notes(Map.of(), Set.of(), Set.of(), NotePlacementIndex.EMPTY);
+	private static volatile Notes notesIndex = new Notes(Map.of(), Set.of(), NotePlacementIndex.EMPTY);
 
 	public static String noteModel(BlockState state) {
 		return notesIndex.models().get(state);
@@ -70,9 +70,13 @@ public final class JadeBlockNames {
 		return notesIndex.paths().contains(model);
 	}
 
-	/** Exact item/model names are enough for choosing a hand, never for predicting orientation. */
-	public static boolean hasNoteItem(String id) {
-		return notesIndex.items().contains(id);
+	public static boolean canLearnPlacement(ItemStack stack, String id) {
+		return notesIndex.placements().canLearn(stack, id);
+	}
+
+	public static boolean matchesLearnedPlacement(String id, BlockState state) {
+		Notes index = notesIndex;
+		return index.placements().matchesLearned(id, index.models().get(state));
 	}
 
 	public static BlockState placementState(ItemStack stack, String id, Direction face) {
@@ -212,13 +216,8 @@ public final class JadeBlockNames {
 				OrQol.LOGGER.warn("[ORQoL][jade] invalid state file {}", id, e);
 			}
 		}
-		Set<String> items = new HashSet<>();
-		for (String model : notes.values()) {
-			String name = model.substring(model.lastIndexOf('/') + 1);
-			if (model.startsWith("originrealms:block/") && !name.isEmpty()) items.add("originrealms:" + name);
-		}
 		Set<String> paths = Set.copyOf(notes.values());
-		notesIndex = new Notes(notes, paths, Set.copyOf(items), NotePlacementIndex.build(manager, notes, faces, paths));
+		notesIndex = new Notes(notes, paths, NotePlacementIndex.build(manager, notes, faces, paths));
 		MiningMaterials.reload(manager);
 		index = new Index(Map.copyOf(rebuilt), Set.copyOf(upper));
 		ProjectionMaterials.reload(notesIndex.placements().forProjections(manager, leaves, notes, horizontal), manager);

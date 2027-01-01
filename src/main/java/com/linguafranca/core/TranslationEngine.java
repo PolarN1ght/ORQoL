@@ -48,12 +48,52 @@ public final class TranslationEngine implements Closeable {
 
     public void setServerGlossary(Glossary g) {
         this.serverGlossary = g;
+        generation.incrementAndGet();
     }
 
     public void setSeedGlossary(Glossary g) {
         this.seedGlossary = g;
+        generation.incrementAndGet();
     }
     private final TranslationCache cache;
+    private volatile TranslationCache freeCache;
+    private final AtomicLong generation = new AtomicLong();
+
+    public void setFreeCache(TranslationCache free) {
+        freeCache = free;
+        generation.incrementAndGet();
+    }
+
+    public long revision() {
+        var free = freeCache;
+        var scoped = serverGlossary;
+        return generation.get() + cache.revision() + glossary.revision()
+                + (scoped == null ? 0 : scoped.revision()) + (free == null ? 0 : free.revision());
+    }
+
+    private TranslationCache target() {
+        var free = freeCache;
+        return free != null && com.orqol.lang.FreeRoute.active() ? free : cache;
+    }
+
+    /** User overrides, curated terms and the main personal cache retain priority. */
+    private TranslationCache.Entry cached(String key) {
+        var hit = cache.get(key);
+        if (hit != null && freeCache != null && "mymemory".equals(hit.source())
+                && target() == cache && aiAllowed()) return null;
+        return hit != null || target() == cache ? hit : freeCache.get(key);
+    }
+
+    private record Route(TranslationCache store, String scope, String backendId, TranslationFailures failures) {}
+    private Route capture() {
+        var dest = target();
+        return new Route(dest, com.linguafranca.ServerScope.current(), backend.id(), failures);
+    }
+    private boolean current(Route r) {
+        return r.failures == failures && r.store == target() && aiAllowed()
+                && r.scope.equals(com.linguafranca.ServerScope.current());
+    }
+
     private final Backend backend;
     private final double glossaryThreshold;
     private final ExecutorService pool;
@@ -130,13 +170,18 @@ public final class TranslationEngine implements Closeable {
      */
     public Result lookupOnly(String raw, Channel channel) {
         Result result = lookupOnly0(raw, channel);
+        if (channel != Channel.CHAT && channel != Channel.OUTBOUND) {
+            String corrected = TermFix.game(raw, result.text());
+            if (corrected != result.text())
+                result = new Result(result.original(), corrected, result.source(), result.millis(), result.pending());
+        }
         return result;
     }
 
     private Result lookupOnly0(String raw, Channel channel) {
         long t0 = System.nanoTime();
         String clean = Normalizer.clean(raw);
-        if (com.orqol.lang.OriginalLabels.keep(raw)
+        if (com.linguafranca.NameGuard.isInternalOutput(raw) || com.orqol.lang.InputHints.keep(clean) || com.orqol.lang.OriginalLabels.keep(raw)
                 || !clean.equals(raw) && com.orqol.lang.OriginalLabels.keep(clean)) {
             return new Result(clean, raw, Source.GLOSSARY, millis(t0), false);
         }
@@ -147,13 +192,16 @@ public final class TranslationEngine implements Closeable {
         String key = Normalizer.cacheKey(clean);
 
         // 1. 用户手动导入或本地自定义覆盖（import/user/custom/manual）优先级最高，零 token
-        TranslationCache.Entry hit = cache.get(key);
+        TranslationCache.Entry hit = cached(key);
         if (hit != null && TranslationCache.isUserOverride(hit.source())) {
             cacheHits.incrementAndGet();
             return new Result(clean, TermFix.apply(hit.text()), Source.CACHE, millis(t0), false);
         }
 
         // 2. 内置与分服词表优先于旧机翻缓存，更新词表即可纠正历史机翻
+        // A world line may consist of several coloured runs. A high coverage
+        // score is not a sentence hit. Even complete compositions follow exact cache entries.
+        boolean world = channel == Channel.WORLD;
         String templateKey = null;
         Glossary scoped = serverGlossary;
         if (scoped != null) {
@@ -171,8 +219,8 @@ public final class TranslationEngine implements Closeable {
                     return new Result(clean, filled, Source.GLOSSARY, millis(t0), false);
                 }
             }
-            Glossary.Composition serverComposed = scoped.compose(clean);
-            if (serverComposed.coverage() >= glossaryThreshold) {
+            Glossary.Composition serverComposed = world ? null : scoped.compose(clean);
+            if (serverComposed != null && serverComposed.coverage() >= glossaryThreshold) {
                 glossaryHits.incrementAndGet();
                 return new Result(clean, serverComposed.text(), Source.GLOSSARY, millis(t0), false);
             }
@@ -205,8 +253,8 @@ public final class TranslationEngine implements Closeable {
             }
         }
 
-        Glossary.Composition composed = glossary.compose(clean);
-        if (composed.coverage() >= glossaryThreshold) {
+        Glossary.Composition composed = world ? null : glossary.compose(clean);
+        if (composed != null && composed.coverage() >= glossaryThreshold) {
             glossaryHits.incrementAndGet();
             return new Result(clean, composed.text(), Source.GLOSSARY, millis(t0), false);
         }
@@ -234,21 +282,30 @@ public final class TranslationEngine implements Closeable {
             }
         }
 
-        if (failures.blocked(key)) {
+        if (!world && failures.blocked(key)) {
             return new Result(clean, null, Source.NONE, millis(t0), false);
         }
 
         // 4. 数字模板复用（如 "You earned 250 Coins" 复用 "You earned # Coins"），零 token
         if (!templateKey.equals(key)) {
-            TranslationCache.Entry tpl = cache.get(templateKey);
+            TranslationCache.Entry tpl = cached(templateKey);
             if (tpl != null) {
                 String filled = TermFix.apply(fill(tpl.text(), clean));
-                cache.put(key, filled, "template");
+                target().put(key, filled, "template");
                 cacheHits.incrementAndGet();
                 return new Result(clean, filled, Source.CACHE, millis(t0), false);
             }
         }
 
+        if (world) {
+            Glossary.Composition full = scoped == null ? null : scoped.compose(clean);
+            if (full == null || full.coverage() < 1.0) full = glossary.compose(clean);
+            if (full.coverage() >= 1.0) {
+                glossaryHits.incrementAndGet();
+                return new Result(clean, full.text(), Source.GLOSSARY, millis(t0), false);
+            }
+            if (failures.blocked(key)) return new Result(clean, null, Source.NONE, millis(t0), false);
+        }
         pendingCount.incrementAndGet();
         return new Result(clean, null, Source.NONE, millis(t0), backend != null);
     }
@@ -269,7 +326,17 @@ public final class TranslationEngine implements Closeable {
     }
 
     public Result quickWithEnqueue(String raw, Channel channel) {
+        return quickWithEnqueue(raw, channel, null);
+    }
+
+    public Result quickWithEnqueue(String raw, Channel channel, Runnable onReady) {
         Result quick = lookupOnly(raw, channel);
+        if (quick.pending() && onReady != null) {
+            translateFrom(quick).thenAccept(done -> {
+                if (done.text() != null) onReady.run();
+            });
+            return quick;
+        }
         if (quick.pending() && inflight.size() < MAX_INFLIGHT) {
             String key = Normalizer.cacheKey(quick.original());
             CompletableFuture<Result> created = new CompletableFuture<>();
@@ -310,6 +377,7 @@ public final class TranslationEngine implements Closeable {
 
     public void clearApiBackoff() {
         failures = new TranslationFailures();
+        generation.incrementAndGet();
     }
 
     private void submitWorker(Result quick, String key, CompletableFuture<Result> created) {
@@ -324,18 +392,21 @@ public final class TranslationEngine implements Closeable {
             lane = pool;
         }
         final ExecutorService target = lane;
-        TranslationFailures service = failures;
+        Route route = capture();
+        TranslationFailures service = route.failures;
         target.submit(() -> {
             try {
-                String machine = backend.translate(key);
+                if (!current(route)) { created.complete(quick); return; }
+                String machine = TermFix.game(key, backend.translate(key));
+                if (!current(route)) { created.complete(quick); return; }
                 if (machine == null || machine.isBlank()) {
                     service.fail(key);
                     created.complete(new Result(quick.original(), null, Source.NONE, millis(t0), false));
                     return;
                 }
                 service.success(key);
-                cache.put(key, machine, backend.id());
-                saveTemplateIfAligned(key, machine, backend.id());
+                route.store.put(key, machine, route.backendId);
+                saveTemplateIfAligned(route, key, machine, route.backendId);
                 machineHits.incrementAndGet();
                 created.complete(new Result(quick.original(), machine, Source.MACHINE, millis(t0), false));
             } catch (Exception e) {
@@ -393,10 +464,10 @@ public final class TranslationEngine implements Closeable {
         if (batch.isEmpty()) {
             return;
         }
-        TranslationFailures service = failures;
+        Route route = capture();
         contentPool.submit(() -> {
             try {
-                translateBatch(batch, claimedKeys, service, true);
+                translateBatch(batch, claimedKeys, route, true);
             } finally {
                 batchInflight.removeAll(claimedKeys);
             }
@@ -404,19 +475,21 @@ public final class TranslationEngine implements Closeable {
     }
 
     private void translateBatch(List<String> batch, Collection<String> keys,
-                                TranslationFailures service, boolean templates) {
+                                Route route, boolean templates) {
+        if (!current(route)) return;
+        TranslationFailures service = route.failures;
         Set<String> missing = new LinkedHashSet<>(keys);
         try {
             Map<String, String> done = backend.translateBatch(batch);
-            if (done == null) return;
+            if (done == null || !current(route)) return;
             for (var entry : done.entrySet()) {
-                String val = entry.getValue();
+                String val = templates ? TermFix.game(entry.getKey(), entry.getValue()) : entry.getValue();
                 if (val == null || val.isBlank()) continue;
                 String key = Normalizer.cacheKey(entry.getKey());
-                cache.put(key, val, backend.id());
+                route.store.put(key, val, route.backendId);
                 missing.remove(key);
                 service.success(key);
-                if (templates) saveTemplateIfAligned(key, val, backend.id());
+                if (templates) saveTemplateIfAligned(route, key, val, route.backendId);
                 machineHits.incrementAndGet();
             }
         } catch (Exception ignored) {
@@ -435,12 +508,20 @@ public final class TranslationEngine implements Closeable {
             if (clean.isEmpty() || !Normalizer.hasLatinLetter(clean) || Normalizer.isMostlyCjk(clean)) {
                 continue;
             }
-            Result quick = lookupOnly(clean);
+            if (com.linguafranca.NameGuard.isInternalOutput(clean)) continue;
+            Result quick = lookupOnly(clean, Channel.CHAT);
             if (quick.text() != null) {
                 done.put(raw, quick.text());
                 continue;
             }
             String key = Normalizer.cacheKey(clean);
+            if (target() != cache) {
+                String phrase = ChatPhrases.exact(clean);
+                if (phrase != null && !com.linguafranca.NameGuard.isKnownName(clean)) {
+                    done.put(raw, phrase);
+                    continue;
+                }
+            }
             if (failures.blocked(key)) {
                 continue;
             }
@@ -451,15 +532,16 @@ public final class TranslationEngine implements Closeable {
             return CompletableFuture.completedFuture(done);
         }
         java.util.List<String> batch = new java.util.ArrayList<>(missesByKey.values());
-        TranslationFailures service = failures;
+        Route route = capture();
         return CompletableFuture.supplyAsync(() -> {
             java.util.Map<String, String> out = new java.util.LinkedHashMap<>(done);
-            translateBatch(batch, missesByKey.keySet(), service, false);
+            translateBatch(batch, missesByKey.keySet(), route, false);
+            if (!current(route)) return out;
             for (String raw : raws) {
                 if (out.containsKey(raw)) {
                     continue;
                 }
-                TranslationCache.Entry hit = cache.get(Normalizer.cacheKey(Normalizer.clean(raw)));
+                TranslationCache.Entry hit = cached(Normalizer.cacheKey(Normalizer.clean(raw)));
                 if (hit != null) {
                     out.put(raw, TermFix.apply(hit.text()));
                 }
@@ -512,7 +594,7 @@ public final class TranslationEngine implements Closeable {
     }
 
     public String cachedOutbound(String chinese) {
-        TranslationCache.Entry hit = cache.get("out:" + Normalizer.cacheKey(chinese));
+        TranslationCache.Entry hit = cached("out:" + Normalizer.cacheKey(chinese));
         return hit == null ? null : hit.text();
     }
 
@@ -526,11 +608,14 @@ public final class TranslationEngine implements Closeable {
             return CompletableFuture.completedFuture(null);
         }
         String key = "out:" + Normalizer.cacheKey(chinese);
+        Route route = capture();
         return CompletableFuture.supplyAsync(() -> {
             try {
+                if (!current(route)) return null;
                 String en = backend.translateToEnglish(chinese);
+                if (!current(route)) return null;
                 if (en != null && !en.isBlank()) {
-                    cache.put(key, en, "outbound");
+                    route.store.put(key, en, "outbound");
                 }
                 return en;
             } catch (Exception e) {
@@ -560,14 +645,14 @@ public final class TranslationEngine implements Closeable {
     }
 
     /** 仅当原文与译文的数字个数一致（1~3 个）时写入 # 模板，避免错位污染。 */
-    private void saveTemplateIfAligned(String key, String translated, String source) {
+    private void saveTemplateIfAligned(Route route, String key, String translated, String source) {
         String tplKey = Normalizer.templateKey(key);
         if (tplKey.equals(key)) {
             return;
         }
         int srcNums = countNumbers(key);
         if (srcNums >= 1 && srcNums <= 3 && srcNums == countNumbers(translated)) {
-            cache.put(tplKey, asTemplate(translated), source);
+            route.store.put(tplKey, asTemplate(translated), source);
         }
     }
 
@@ -619,5 +704,6 @@ public final class TranslationEngine implements Closeable {
         hudPool.shutdown();
         worldPool.shutdown();
         cache.flush();
+        if (freeCache != null) freeCache.flush();
     }
 }

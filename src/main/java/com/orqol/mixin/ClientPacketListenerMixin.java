@@ -7,10 +7,12 @@ import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
 import com.orqol.client.CustomBlockItemPredictor;
 import com.orqol.client.StreakChestHighlights;
 import com.orqol.client.StreakTasks;
+import com.orqol.net.QuickHomeSync;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
@@ -123,22 +125,33 @@ public abstract class ClientPacketListenerMixin {
 	@Inject(method = "handleContainerContent", at = @At("RETURN"))
 	private void orqol$scanContainerContent(ClientboundContainerSetContentPacket packet, CallbackInfo ci) {
 		StreakChestHighlights.onContentsChanged(packet.containerId(), -1);
+		QuickHomeSync.contents(packet.containerId(), packet.items());
 	}
 
 	@Inject(method = "handleContainerSetSlot", at = @At("RETURN"))
 	private void orqol$scanContainerSlot(ClientboundContainerSetSlotPacket packet, CallbackInfo ci) {
 		StreakChestHighlights.onContentsChanged(packet.getContainerId(), packet.getSlot());
+		QuickHomeSync.slot(packet.getContainerId(), packet.getSlot(), packet.getItem());
 	}
 
 
+	@Inject(method = "handleCommandSuggestions", at = @At("RETURN"))
+	private void orqol$homeSuggestions(ClientboundCommandSuggestionsPacket packet, CallbackInfo ci) {
+		QuickHomeSync.suggestions((ClientPacketListener) (Object) this, packet);
+	}
+
 	@Inject(method = "handleSystemChat", at = @At("RETURN"))
 	private void orqol$streakCompletion(ClientboundSystemChatPacket packet, CallbackInfo ci) {
-		if (!packet.overlay()) StreakTasks.onSystemMessage(packet.content());
+		if (!packet.overlay()) {
+			StreakTasks.onSystemMessage(packet.content());
+			QuickHomeSync.notice(packet.content());
+		}
 	}
 
 	@Inject(method = "handleDisguisedChat", at = @At("RETURN"))
 	private void orqol$streakChatCompletion(ClientboundDisguisedChatPacket packet, CallbackInfo ci) {
 		StreakTasks.onSystemMessage(packet.message());
+		QuickHomeSync.notice(packet.message());
 	}
 
 	/**

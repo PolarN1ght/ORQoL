@@ -45,7 +45,36 @@ public final class ChatTranslationRows {
 
     /** Each wrapped row goes to the same index, just like vanilla's addFirst at index zero. */
     public static int insertionIndex(GuiMessage parent) {
-        return parent.source() == GuiMessageSource.SYSTEM_CLIENT ? INSERT_AT.getOrDefault(parent, 0) : 0;
+        return parent.source() == GuiMessageSource.PLAYER ? 0 : INSERT_AT.getOrDefault(parent, 0);
+    }
+
+    /** Replace only this unsigned server page. Do not replay, log, or reflow adjacent chat. */
+    public static void replaceExhibit(ChatComponentAccessor chat, List<GuiMessage> history, GuiMessage source,
+                                      net.minecraft.network.chat.Component content) {
+        if (source.source() != GuiMessageSource.SYSTEM_SERVER || source.signature() != null) return;
+        int slot = 0;
+        while (slot < history.size() && history.get(slot) != source) slot++;
+        if (slot == history.size()) return; // Cleared, evicted, or already replaced.
+        var display = new GuiMessage(source.addedTime(), content, null, source.source(), source.tag());
+        history.set(slot, display);
+        var rows = chat.orqol$trimmedMessages();
+        int start = 0;
+        while (start < rows.size() && rows.get(start).parent() != source) start++;
+        if (start == rows.size()) return; // Filtered out. A future rewrap will read the updated history.
+        int end = start + 1;
+        while (end < rows.size() && rows.get(end).parent() == source) end++;
+        int scroll = chat.orqol$scrollPosition();
+        int count = rows.size();
+        rows.subList(start, end).clear();
+        INSERT_AT.put(display, start);
+        chat.orqol$scrollPosition(0);
+        try {
+            chat.orqol$displayMessage(display);
+        } finally {
+            INSERT_AT.remove(display);
+            int delta = rows.size() - count;
+            chat.orqol$scrollPosition(scroll >= end ? Math.max(start, scroll + delta) : scroll);
+        }
     }
 
     private static void insert(ChatComponentAccessor chat, GuiMessage source, GuiMessage translation, int index) {

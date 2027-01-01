@@ -187,7 +187,7 @@ public final class AuctionListScreen extends Screen {
 		Box name = layout.name();
 		if (placing || stack.isEmpty()) {
 			DialogUi.label(g, font, name.at(0, 0, layout.quantity().right() - name.x(), name.h()),
-				placing ? "点击左格放入物品" : "Shift + 左键选物品", DialogUi.MUTED, false);
+				MenuText.listingSelectionHint(placing), DialogUi.MUTED, false);
 			return;
 		}
 		String text = stack.getHoverName().getString();

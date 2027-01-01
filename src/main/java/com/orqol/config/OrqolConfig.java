@@ -53,6 +53,7 @@ public final class OrqolConfig {
 	 * 右上角弹一个原版成就样式的提示框并播放提示音。
 	 */
 	public boolean interactionAlerts = true;
+	public boolean balloonAlerts = true;
 
 	/** 聊天频道固定（牌子、菜单、私聊固定、/chat 拦截）。 */
 	public boolean chatChannelsEnabled = true;
@@ -340,9 +341,9 @@ public final class OrqolConfig {
 	private Map<String, Integer> quickHomeNumbers;
 
 	private int quickHomeNumberFor(String region) {
-		if (region == null) return ChatOrbLayout.clampHomeNumber(quickHomeNumber);
+		if (region == null) return OrState.HOMES.number(quickHomeName, quickHomeNumber);
 		Integer saved = quickHomeNumbers == null ? null : quickHomeNumbers.get(region);
-		return saved == null ? ChatOrbLayout.HOME_MIN : ChatOrbLayout.clampHomeNumber(saved);
+		return OrState.HOMES.number(region, saved == null ? ChatOrbLayout.HOME_MIN : saved);
 	}
 
 	public String quickHomeLabel() {
@@ -361,6 +362,7 @@ public final class OrqolConfig {
 			if (quickHomeNumbers == null) quickHomeNumbers = new LinkedHashMap<>();
 			quickHomeNumbers.put(region, next);
 		}
+		OrState.HOMES.select(ChatOrbLayout.homeLabel(region == null ? quickHomeName : region, next));
 		return true;
 	}
 

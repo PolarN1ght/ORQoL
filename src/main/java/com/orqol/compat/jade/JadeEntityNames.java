@@ -113,6 +113,7 @@ public final class JadeEntityNames {
 	/** Called from the existing client-resource reload listener. */
 	public static synchronized void reload(ResourceManager manager) {
 		com.orqol.render.CityTrain.reload(null);
+		com.orqol.client.BalloonModels.clear();
 		try {
 			Map<String, String> names = readEntityNames(manager);
 			List<String> ids = new ArrayList<>(names.keySet());
@@ -533,6 +534,7 @@ public final class JadeEntityNames {
 				JsonElement root = JsonParser.parseReader(reader);
 				JsonObject object = root.isJsonObject() ? root.getAsJsonObject() : null;
 				if (horses != null) com.orqol.render.CityTrain.reload(object);
+				com.orqol.client.BalloonModels.reload(item, object);
 				found.putAll(speciesThresholds(object, ids));
 				collectThresholdKeys(object, allThresholds, horses);
 			}

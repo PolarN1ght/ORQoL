@@ -176,6 +176,7 @@ public final class BlockTooltipOverlay {
             String titleCtx = plainRow(parsed.rows.get(1));
             String prevCtx = line > 1 ? plainRow(parsed.rows.get(line - 1)) : "";
             String nextCtx = line < totalRows ? plainRow(parsed.rows.get(line + 1)) : "";
+            String[] sentence = isJukebox(titleCtx) ? null : sentenceParts(row, protect);
             int partIndex = 0;
             for (RowPart part : row.parts) {
                 int currentPart = ++partIndex;
@@ -205,7 +206,11 @@ public final class BlockTooltipOverlay {
                 } else if (part instanceof TextPart tp) {
                     String original = tp.text;
                     String rendered = original;
-                    if (!tp.obfuscated) {
+                    if (sentence != null) {
+                        rendered = sentence[currentPart - 1];
+                        if (!original.equals(rendered)) anyTranslated = true;
+                        if (rendered.isEmpty()) continue;
+                    } else if (!tp.obfuscated) {
                         String trimmed = original.trim();
                         if (!trimmed.isEmpty()
                                 && !protect.contains(trimmed)
@@ -231,7 +236,7 @@ public final class BlockTooltipOverlay {
                             }
                         }
                     }
-                    if (rendered != null && !rendered.isEmpty()
+                    if (sentence == null && rendered != null && !rendered.isEmpty()
                             && rendered.chars().anyMatch(ch -> ch >= '\u3400' && ch <= '\u9fff')
                             && rendered.chars().anyMatch(ch -> (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z'))) {
                         String fixed = com.orqol.lang.Lang.scrubLeftoverEnglish(rendered);
@@ -297,9 +302,9 @@ public final class BlockTooltipOverlay {
                         (t.obfuscated || protect.contains(t.text.trim()) || NameGuard.isKnownName(t.text.trim())))) {
                 stockRowZh = com.orqol.lang.HudText.worldRow(rowText.trim());
             }
-            if ((rowStillHasEnglish && rowAlreadyTranslated
+            if (sentence == null && ((rowStillHasEnglish && rowAlreadyTranslated
                     && !com.orqol.lang.Lang.isCatchSizeLine(rowCtxText))
-                    || stockRowZh != null) {
+                    || stockRowZh != null)) {
                 String rowTrimmed = rowText.trim();
                 String rowZh;
                 if (stockRowZh != null) {
@@ -567,6 +572,46 @@ public final class BlockTooltipOverlay {
         }
         return out;
     }
+    // A small explicit gap between differently coloured words represents a space
+    // in the lookup key only. The renderer still draws the original GapOp.
+    static String[] sentenceParts(ParsedRow row, Set<String> protect) {
+        List<String> runs = new ArrayList<>();
+        boolean gap = false, boundary = false;
+        for (RowPart part : row.parts) {
+            if (part instanceof TextPart t) {
+                if (boundary || t.obfuscated || protect.contains(t.text.trim())
+                        || NameGuard.isKnownName(t.text.trim()) || hasPrivateGlyph(t.text)) return null;
+                runs.add((gap ? " " : "") + t.text);
+                gap = false;
+            } else if (!runs.isEmpty()) {
+                if (part instanceof GapPart g && g.pixels > 0 && g.pixels < COLUMN_GAP_PX) gap = true;
+                else boundary = true;
+            }
+        }
+        String line = String.join("", runs);
+        if (line.indexOf(' ') < 0 || com.orqol.lang.Lang.isCatchSizeLine(line)
+                || com.orqol.lang.Lang.isSongLineText(line) || TextTranslator.isTooltipAuthor(line)
+                || TextTranslator.isMusicAuthor(line) || TextTranslator.isSongTitle(line)) return null;
+        // Structured fields (owner, click action, stock) already have semantic style boundaries.
+        String zh = com.orqol.lang.HudText.worldRow(line);
+        if (zh != null && runs.size() > 1 && com.orqol.lang.HudText.worldPart(line, runs.getFirst().trim()) != null)
+            return null;
+        if (zh == null) zh = com.orqol.lang.HudText.worldSentence(line);
+        if (zh == null && (!line.matches("[ -~]+") || line.contains(":") || line.contains("/"))) return null;
+        List<String> mapped = zh == null ? runs : com.orqol.lang.HudText.worldRuns(runs, zh);
+        String[] result = new String[row.parts.size()];
+        for (int i = 0, j = 0; i < row.parts.size(); i++) {
+            if (row.parts.get(i) instanceof TextPart t) {
+                String segment = mapped.get(j++);
+                if (zh != null && i > 0 && row.parts.get(i - 1) instanceof GapPart) segment = segment.stripLeading();
+                if (zh != null && i + 1 < row.parts.size() && row.parts.get(i + 1) instanceof GapPart)
+                    segment = segment.stripTrailing();
+                result[i] = zh == null ? t.text : segment;
+            }
+        }
+        return result;
+    }
+
     private static Set<String> buildProtected(ParsedRow row) {
         StringBuilder sb = new StringBuilder();
         for (RowPart part : row.parts) {

@@ -61,6 +61,9 @@ public final class Glossary {
         }
     }
 
+    private final java.util.concurrent.atomic.AtomicLong revision = new java.util.concurrent.atomic.AtomicLong();
+    public long revision() { return revision.get(); }
+
     public void put(String en, String zh) {
         // 词表里可能带 § 颜色代码（历史上从服务器文本学来的），入库前一律剥掉
         if (zh != null && zh.indexOf('\u00a7') >= 0) {
@@ -82,11 +85,13 @@ public final class Glossary {
             });
         }
         map.put(key, zh);
+        revision.incrementAndGet();
     }
 
     public void clear() {
         map.clear();
         phraseLengths.clear();
+        revision.incrementAndGet();
     }
 
     public String exact(String cleaned) {

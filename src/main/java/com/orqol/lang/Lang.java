@@ -64,6 +64,8 @@ public final class Lang {
 	/** 原版物品/生物/方块官方中文名，仅界面通道兜底，避免污染聊天。 */
 	private static final String VANILLA_ZH = "/assets/orqol/lang/vanilla-zh.tsv";
 	private static final java.util.Map<String, String> VANILLA_NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+	private record VanillaReceiptItem(String key, String zh) {}
+	private static final Map<String, VanillaReceiptItem> RECEIPT_ITEMS = new java.util.concurrent.ConcurrentHashMap<>();
 	private static final String DNT_FILE = "/assets/orqol/lang/dnt.txt";
 	private static final java.util.Set<String> DNT = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
@@ -197,6 +199,7 @@ public final class Lang {
 		"Invitation accepted, welcome to the Realm!",
 		"Must hold an item or provide search text!",
 		"Only locked maps can be framed!",
+		"Cannot auction a renamed item!",
 		"Modified member's role!",
 		"Bed set! Use Send to Bed to call your pet home.",
 		"Hold a single Blank Music Sheet to write on it!",
@@ -293,43 +296,179 @@ public final class Lang {
 		return out;
 	}
 
-	private static final java.util.regex.Pattern ARTIFACT_PAGE = java.util.regex.Pattern.compile(
-		"\n(Sands of Time|Holystone Relief|Lost Ark|Infernal Brazier)( \\([12]/2\\))\n"
-		+ "([^\n→]+(?:\n[^\n→]+){0,4})( Next →)?\n");
+	// A card is identified by its layout. The page dictionary is only a translation source.
+	private static final String CARD_TITLE = "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} '.’‘\"&!?,+–—-]{0,79}?";
+	private static final String CARD_COUNTER = "\\([1-9]\\d?/[1-9]\\d?\\)";
+	private static final java.util.regex.Pattern EXHIBIT_HEADER = java.util.regex.Pattern.compile(
+		"^\\n?" + CARD_TITLE + " " + CARD_COUNTER + "\\n");
+	private static final java.util.regex.Pattern EXHIBIT_ENTRY = java.util.regex.Pattern.compile(
+		"^" + CARD_TITLE + " (" + CARD_COUNTER + ") .+$");
+	private static final java.util.regex.Pattern INFORMATION_CARD = java.util.regex.Pattern.compile(
+		"^\\n?(" + CARD_TITLE + ")(?: (" + CARD_COUNTER + "))?\\n"
+		+ "([^\\n→←]+?(?:\\n[^\\n→←]+?){0,11}?)(?:[ \\n]+(Next|Previous|Back|Close)(?:[ \\n]*([→←]))?)?\\n?$");
+	private record ExhibitText(String name, String body) {}
+	private static final Map<String, ExhibitText> EXHIBIT_PAGES = new java.util.concurrent.ConcurrentHashMap<>();
 
-	// These pages have no portrait. Require the title, page number and entire story
-	// to match one entry, independent of where the server wrapped the paragraph.
-	private static Component artifactPage(Component message, String raw) {
-		var page = ARTIFACT_PAGE.matcher(raw);
-		if (!page.matches() || (page.start(4) >= 0 && !page.group(2).equals(" (1/2)"))) return message;
-		String zh = dictionaryExact(raw.substring(1, page.end(3)).replace('\n', ' '));
-		if (zh == null) return message;
-		String counter = page.group(2) + "\n";
-		int at = zh.indexOf(counter);
-		if (at <= 0) return message;
-		var parts = noticeFragments(message);
-		var out = Component.empty();
-		appendRange(out, parts, 0, page.start(1));
-		appendNoticeText(out, zh.substring(0, at), styleAt(parts, page.start(1)).withClickEvent(null).withHoverEvent(null));
-		appendRange(out, parts, page.end(1), page.start(3));
-		appendNoticeText(out, zh.substring(at + counter.length()), styleAt(parts, page.start(3)).withClickEvent(null).withHoverEvent(null));
-		if (page.start(4) >= 0) {
-			int label = page.start(4) + 1;
-			appendRange(out, parts, page.end(3), label);
-			appendNoticeText(out, "下一页", styleAt(parts, label));
-			appendRange(out, parts, label + "Next".length(), raw.length());
-		} else {
-			appendRange(out, parts, page.end(3), raw.length());
+	public static boolean isExhibitLayout(String raw) {
+		return raw != null && raw.indexOf(" (") > 0 && EXHIBIT_HEADER.matcher(raw).find();
+	}
+
+	// Fold quote and line-wrap differences without losing the title, page number or body.
+	private static String exhibitKey(String source) {
+		return normalise(source).toLowerCase(Locale.ROOT).replace('’', '\'').replace('‘', '\'')
+			.replace("…", "...").replaceAll("\\s+", "");
+	}
+
+	private static void indexExhibit(String key, String value) {
+		var entry = EXHIBIT_ENTRY.matcher(key);
+		if (!entry.matches()) return;
+		String marker = " " + entry.group(1) + "\n";
+		int split = value.indexOf(marker);
+		if (split <= 0 || split + marker.length() == value.length()) return;
+		EXHIBIT_PAGES.put(exhibitKey(key), new ExhibitText(value.substring(0, split), value.substring(split + marker.length())));
+	}
+
+	private record InfoCard(String raw, java.util.regex.MatchResult match, List<Fragment> parts, String prose) {
+		String title() { return match.group(1); }
+
+		ExhibitText local() {
+			ensureLoaded();
+			if (match.group(2) != null) {
+				var page = EXHIBIT_PAGES.get(exhibitKey(title() + " " + match.group(2) + " " + prose));
+				if (page != null) return page;
+			}
+			return new ExhibitText(localPart(title()), localPart(prose));
 		}
-		return out;
+
+		private static String localPart(String source) {
+			String hit = dictionaryLoose(source);
+			if (hit == null) hit = com.linguafranca.TextTranslator.lookupLocalOnly(source);
+			return validPart(hit) ? hit.strip() : null;
+		}
+
+		static boolean validPart(String text) {
+			return text != null && containsCjk(text) && !text.contains("→") && !text.contains("←")
+				&& !text.contains("[译]") && !text.contains("/") && !text.contains("§") && !text.contains("\r");
+		}
+
+		Component render(String name, String zh) {
+			var out = Component.empty();
+			appendRange(out, parts, 0, match.start(1));
+			if (name == null) appendRange(out, parts, match.start(1), match.end(1));
+			else appendNoticeText(out, name, styleAt(parts, match.start(1)));
+			appendRange(out, parts, match.end(1), match.start(3));
+			appendNoticeText(out, zh, styleAt(parts, match.start(3)));
+			int end = match.end(3);
+			if (match.group(4) != null) {
+				appendRange(out, parts, end, match.start(4));
+				appendNoticeText(out, switch (match.group(4)) {
+					case "Next" -> "下一页";
+					case "Previous" -> "上一页";
+					case "Close" -> "关闭";
+					default -> "返回";
+				}, styleAt(parts, match.start(4)));
+				end = match.end(4);
+			}
+			appendRange(out, parts, end, raw.length());
+			return out;
+		}
+	}
+
+	private static InfoCard readInformationCard(Component message, String raw) {
+		if (raw.length() > 512 || raw.indexOf('\r') >= 0 || raw.indexOf('<') >= 0 || raw.indexOf('[') >= 0
+				|| raw.indexOf('@') >= 0 || raw.indexOf('§') >= 0 || raw.indexOf('>') >= 0) return null;
+		var m = INFORMATION_CARD.matcher(raw);
+		if (!m.matches()) return null;
+		var parts = noticeFragments(message);
+		String action = m.group(4);
+		if (m.group(2) == null) {
+			// Without a counter, require the actual bold heading and a control or a wrapped description.
+			if (!styleAt(parts, m.start(1)).isBold()
+					|| action == null && m.group(3).lines().filter(l -> l.length() >= 18).count() < 2) return null;
+		} else {
+			String count = m.group(2);
+			int slash = count.indexOf('/');
+			int page = Integer.parseInt(count, 1, slash, 10);
+			int total = Integer.parseInt(count, slash + 1, count.length() - 1, 10);
+			if (page > total || page == total && "Next".equals(action) || page == 1 && "Previous".equals(action))
+				return null;
+		}
+		if (action != null && m.group(5) == null && styleAt(parts, m.start(4)).getClickEvent() == null) return null;
+		String text = m.group(3).replaceAll("\\s+", " ").strip();
+		if (text.isBlank() || text.contains("/") || text.contains("：") || text.contains(":")) return null;
+		// Controls keep the server's exact event spans. Never move an interactive body into a different paragraph.
+		int at = 0;
+		for (var part : parts) {
+			int end = at + part.text().length();
+			if (at >= m.end(3)) break;
+			Style st = part.style();
+			if (end > m.start(1) && end > at && (st.getClickEvent() != null || st.getHoverEvent() != null
+					|| st.getInsertion() != null)) return null;
+			at = end;
+		}
+		return new InfoCard(raw, m.toMatchResult(), parts, text);
+	}
+
+	private static Component informationCard(Component message, String raw) {
+		InfoCard card = readInformationCard(message, raw);
+		if (card == null) return message;
+		var local = card.local();
+		return local.name() != null && local.body() != null ? card.render(local.name(), local.body()) : message;
+	}
+
+	/** Called only for unsigned Origin Realms system messages after vanilla stores them. */
+	public static void requestExhibitPage(Component message, java.util.function.Consumer<Component> apply) {
+		if (!com.orqol.lingua.LinguaPort.ready()) return;
+		requestExhibitPage(message, apply, com.orqol.lingua.LinguaPort::translateExhibit);
+	}
+
+	static void requestExhibitPage(Component message, java.util.function.Consumer<Component> apply,
+			java.util.function.BiConsumer<String, java.util.function.Consumer<String>> translate) {
+		if (!npcLfFallbackAllowed() || !translationOn() || rawMode()) return;
+		String raw = message.getString();
+		if (raw.length() > 512 || containsCjk(raw)) return; // Already localized before storage or not a card.
+		var card = readInformationCard(message, raw);
+		if (card == null || !safeExhibitPart(card.title()) || !safeExhibitPart(card.prose())) return;
+		int epoch = revision;
+		var local = card.local();
+		// Either part may already be cached or arrive first. Commit once, against this exact message.
+		var title = resolveExhibitPart(local.name(), card.title(), translate);
+		var body = resolveExhibitPart(local.body(), card.prose(), translate);
+		title.thenCombine(body, ExhibitText::new).thenAccept(result -> {
+			if (revision == epoch && translationOn() && !rawMode() && result.body() != null)
+				apply.accept(card.render(result.name(), result.body()));
+		});
+	}
+
+	private static boolean safeExhibitPart(String text) {
+		if (containsPlayerName(text) || isCommandOrUrlText(text)) return false;
+		// An unstyled announcement can contain a bare domain in the middle of a sentence.
+		for (String word : text.split("[^A-Za-z0-9.-]+")) {
+			if (word.indexOf('.') < 0) continue;
+			if (word.endsWith(".")) word = word.substring(0, word.length() - 1);
+			if (com.linguafranca.TextTranslator.looksLikeCommandOrUrl(word)) return false;
+		}
+		return true;
+	}
+
+	private static java.util.concurrent.CompletableFuture<String> resolveExhibitPart(String hit, String source,
+			java.util.function.BiConsumer<String, java.util.function.Consumer<String>> translate) {
+		if (hit != null) return java.util.concurrent.CompletableFuture.completedFuture(hit);
+		var result = new java.util.concurrent.CompletableFuture<String>();
+		translate.accept(source, zh -> result.complete(InfoCard.validPart(zh) ? zh.strip() : null));
+		return result;
 	}
 
 	/** Known OR notices only. Never use LF or learn player text here. */
 	public static Component translateServerNotice(Component message) {
 		if (message == null || !translationOn() || rawMode()) return message;
 		String raw = message.getString();
-		if (raw.length() <= 4 || raw.length() > 280 || raw.indexOf('\r') >= 0) return message;
-		if (raw.startsWith("\n")) return artifactPage(message, raw);
+		if (raw.length() <= 4 || raw.length() > 512 || raw.indexOf('\r') >= 0) return message;
+		if (raw.indexOf('\n') >= 0) {
+			Component mapped = informationCard(message, raw);
+			if (mapped != message || raw.startsWith("\n")) return mapped;
+		}
+		if (raw.length() > 280) return message;
 		if (raw.startsWith(PANEL_FRAME)) {
 			if (raw.startsWith(PANEL_FRAME + "\ua369")) return matchNotice(message, raw, 0, STORE_PANELS);
 			return taskPanel(message, raw);
@@ -390,7 +529,8 @@ public final class Lang {
 						while (cut < span.length() && (isIconChar(span.charAt(cut)) || span.charAt(cut) == ' ')) cut++;
 						String name = span.substring(cut);
 						String title = null;
-						if (!containsCjk(name)) title = pet ? mobNameZh(name) : dictionaryExact(name);
+						if (!containsCjk(name)) title = pet ? mobNameZh(name)
+							: noticeItemName(name, fragments, start + cut, null);
 						if (title == null || title.equals(name)) {
 							// A translated component or a custom name can span multiple styles.
 							appendRange(out, fragments, start, prefix + match.end(i));
@@ -409,6 +549,36 @@ public final class Lang {
 			return out;
 		}
 		return message;
+	}
+
+	private static String noticeItemName(String name, List<Fragment> parts, int start, int[] offsets) {
+		if (name.isBlank() || OriginalLabels.keep(name) || hasOrBitVariant(name)) return null;
+		String exact = dictionaryExact(name);
+		VanillaReceiptItem vanilla = RECEIPT_ITEMS.get(name);
+		if (exact == null && vanilla == null) return null;
+		// A song title or renamed stack can look like a dictionary entry. Never
+		// collapse distinct styles or extend a hover action across the item name.
+		Style style = styleAt(parts, offsets == null ? start : offsets[start]);
+		if (style.isItalic() || style.getInsertion() != null) return null;
+		for (int i = 1; i < name.length(); i++) {
+			int pos = offsets == null ? start + i : offsets[start + i];
+			// NPC rows can split a single item name.
+			if (pos != 0 && !style.equals(styleAt(parts, pos))) return null;
+		}
+		if (style.getHoverEvent() instanceof net.minecraft.network.chat.HoverEvent.ShowItem hover) {
+			var item = hover.item();
+			if (item.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME) != null) return null;
+			if (vanilla != null) {
+				var label = item.get(net.minecraft.core.component.DataComponents.ITEM_NAME);
+				if (!vanilla.key().equals(item.item().value().getDescriptionId())) return null;
+				if (label != null && (!label.getSiblings().isEmpty()
+						|| !(label.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents key)
+						|| !vanilla.key().equals(key.getKey()))) return null;
+			}
+		} else if (exact == null && style.getHoverEvent() != null) {
+			return null;
+		}
+		return exact != null ? exact : vanilla.zh();
 	}
 
 	private static Component fixedNotice(Component message, String body, int prefix) {
@@ -447,9 +617,9 @@ public final class Lang {
 		+ NEXT_ROW + ")visiting (store\\.originrealms\\.com *\n\uf821 *)";
 	private static final List<NoticeRule> STORE_PANELS = List.of(
 		new NoticeRule(STORE_FRAME + "Thank you " + NOTICE_PLAYER + " for your(" + NEXT_ROW + ")store purchase\\." + STORE_FOOTER,
-			"#感谢 ##在商城购物！#想支持 Origin Realms，#请访问 #"),
+			"#感谢 ##在商城购物！#想支持起源领域，#请访问 #"),
 		new NoticeRule(STORE_FRAME + "Congrats " + NOTICE_PLAYER + " on upgrading(" + NEXT_ROW + ")to ([\ua400-\ua4ff]\uf801) rank\\." + STORE_FOOTER,
-			"#恭喜 ##晋升至 #！#想支持 Origin Realms，#请访问 #")
+			"#恭喜 ##晋升至 #！#想支持起源领域，#请访问 #")
 	);
 
 	// These optional groups are rendered separately from the required body fields.
@@ -462,6 +632,7 @@ public final class Lang {
 
 	private static NoticeRule request(String source, String zh, String menu) {
 		var body = new NoticeRule(source, zh);
+		if (menu.equals("Social")) menu = "Social(?: Menu)?";
 		String hint = "(?:(?<hintGap>" + ACTION_GAP + ")(?i:or use|use) "
 			+ ACTION_KEY + " to view in (?<menu>" + menu + ")[.!]?)?";
 		return new NoticeRule(java.util.regex.Pattern.compile(source + ACTION_BUTTON + hint), body.parts());
@@ -486,7 +657,7 @@ public final class Lang {
 
 	private static final List<NoticeRule> REQUEST_NOTICES = List.of(
 		request(NOTICE_PLAYER + " invited you to (?:join )?their Realm!", "# 邀请你加入对方的领域！", "Realm Menu"),
-		request("You received a friend invite from " + NOTICE_PLAYER + "!", "你收到了来自 # 的好友邀请！", "Social"),
+		request("You received a [Ff]riend invite from " + NOTICE_PLAYER + "!", "你收到了来自 # 的好友邀请！", "Social"),
 		request(NOTICE_PLAYER + " (?:sent you a friend request|wants to be your friend)!", "# 想加你为好友！", "Social"),
 		request("Friend request from " + NOTICE_PLAYER + "!?", "# 想加你为好友！", "Social"),
 		request(NOTICE_PLAYER + " would like to teleport to you!", "# 想传送到你身边！", "Social"),
@@ -496,10 +667,12 @@ public final class Lang {
 		request(NOTICE_PLAYER + " invited you to (?:join their|their|a) Party!", "# 邀请你组队！", "Social"),
 		request(NOTICE_PLAYER + " sent you a trade request, you have (\\d+) seconds? to accept!",
 			"# 向你发起交易，请在 # 秒内接受！", "Social"),
-		request(NOTICE_PLAYER + " (?:would like to trade with you|sent you a trade request)!", "# 想与你交易！", "Social"),
+		request(NOTICE_PLAYER + " (?:(?:would like|wants) to trade with you|sent you a trade request)!", "# 想与你交易！", "Social"),
+		new NoticeRule("(\uf821\ua479\uf801 )" + NOTICE_PLAYER + " was kicked from the Party, so it was disbanded!",
+			"## 被移出队伍，队伍已解散！"),
 		new NoticeRule("You invited " + NOTICE_PLAYER + " to a [Pp]arty! They have (\\d+) seconds? to accept[.!]",
 			"你邀请了 # 加入队伍！对方可在 # 秒内接受邀请。"),
-		new NoticeRule("You sent a friend invite to " + NOTICE_PLAYER + "!", "已向 # 发送好友邀请！"),
+		new NoticeRule("You sent a [Ff]riend invite to " + NOTICE_PLAYER + "!", "已向 # 发送好友邀请！"),
 		new NoticeRule("You sent a trade request to " + NOTICE_PLAYER + "!", "已向 # 发送交易请求！"),
 		new NoticeRule("You have no teleport requests from " + NOTICE_PLAYER + "!", "你没有收到来自 # 的传送请求！"),
 		new NoticeRule(NOTICE_PLAYER + " cannot teleport to you, you are in a [Rr]ealm they cannot access!",
@@ -507,6 +680,7 @@ public final class Lang {
 		new NoticeRule(NOTICE_PLAYER + " has friend invites disabled!", "# 已关闭好友邀请！")
 	);
 	private static final List<NoticeRule> NOTICE_RULES = List.of(
+		new NoticeRule("You are now [Ff]riends with " + NOTICE_PLAYER + ", GG!", "你和 # 现在是好友了！"),
 		new NoticeRule("(?i)(?:Your friend |Friend )" + NOTICE_PLAYER + " (?:has joined the server|joined the server|is (?:now )?online|has come online|(?:has )?logged in)[!.]?", "好友 # 已上线！"),
 		new NoticeRule("(?i)(?:Your friend |Friend )" + NOTICE_PLAYER + " (?:(?:has )?left the server|is (?:now )?offline|has gone offline|went offline|(?:has )?logged out|(?:has )?disconnected)[!.]?", "好友 # 已下线！"),
 		new NoticeRule("(?i)Your friend " + NOTICE_PLAYER + " teleported to you!", "好友 # 已传送到你身边！"),
@@ -632,6 +806,7 @@ public final class Lang {
 
 
 	public static synchronized void reload() {
+        com.linguafranca.core.ChatPhrases.reload(dictionaryPath().resolveSibling("orqol-lf-chat.tsv"));
 		clearInputFailures();
 		revision++;
 		DRAWN_CACHE.clear();
@@ -739,6 +914,8 @@ public final class Lang {
 	/** 加载原版官方中文名；只做界面兜底，不进入通用词典。 */
 	private static void loadVanillaNames() {
 		VANILLA_NAMES.clear();
+		RECEIPT_ITEMS.clear();
+		var itemKey = java.util.regex.Pattern.compile("(?:item|block)\\.minecraft\\.[a-z0-9_]+");
 		try (InputStream in = Lang.class.getResourceAsStream(VANILLA_ZH)) {
 			if (in == null) {
 				return;
@@ -758,6 +935,10 @@ public final class Lang {
 				if (!en.isEmpty() && !zh.isEmpty()) {
 					VANILLA_NAMES.putIfAbsent(en, zh);
 					VANILLA_NAMES.putIfAbsent(en.toLowerCase(java.util.Locale.ROOT), zh);
+					// Keep canonical spelling only. Exclude attributes, UI and banner patterns.
+					String key = trimmed.substring(second + 1).strip();
+					if (itemKey.matcher(key).matches())
+						RECEIPT_ITEMS.putIfAbsent(en, new VanillaReceiptItem(key, zh));
 				}
 			}
 		} catch (Exception e) {
@@ -922,7 +1103,7 @@ public final class Lang {
 	}
 
 	// Component translation can be followed by a second pass over the rendered glyphs.
-	// Keep only complete, mixed-language outputs. A substring must never exempt a new line.
+	// Keep complete mixed-language outputs and verbatim labels. Never exempt substrings.
 	private static volatile Set<String> translatedLabels = Set.of();
 
 	private static void rebuildOrder() {
@@ -935,6 +1116,8 @@ public final class Lang {
 		Set<String> labels = new java.util.HashSet<>();
 		for (Map.Entry<String, String> entry : DICTIONARY.entrySet()) {
 			String value = entry.getValue();
+			// A verbatim entry is also final. Do not offer it to LF again on the glyph pass.
+			if (entry.getKey().equals(value) && !value.isBlank()) labels.add(value);
 			if (value != null && containsAsciiLetter(value) && containsCjk(value)) {
 				String label = value.trim();
 				if (!DICTIONARY.containsKey(label)) {
@@ -1148,6 +1331,8 @@ public final class Lang {
 			return null;
 		}
 		String base = matcher.group(1).trim();
+		// Acoustic alone is a sound type. The wardrobe label denotes the guitar.
+		if (base.equalsIgnoreCase("Acoustic")) base = "Acoustic Guitar";
 		String translated = translateFinishBase(base);
 		if (translated == null || !containsCjk(translated)) {
 			translated = vanillaName(base);
@@ -1214,6 +1399,19 @@ public final class Lang {
 			return null;
 		}
 		String base = key.substring(0, cut).trim();
+		// A finish has its own name (Floral Finish = 繁花炫彩). Do not infer it from
+		// the first word alone (Floral = 花卉), or from the colour of the item.
+		int split = base.indexOf(' ');
+		if (split > 0) {
+			String finish = lookupLooseCase(base.substring(0, split) + " Finish");
+			String item = lookupLooseCase(base.substring(split + 1));
+			if (finish != null && finish.endsWith("炫彩") && finish.length() > 2 && item != null && containsCjk(item))
+				return finish.substring(0, finish.length() - 2) + "·" + item + "·炫彩代币";
+		}
+		// Keep a known uncoloured name intact, e.g. Jade Crown and Ghost Balloon.
+		String known = lookupLooseCase(base);
+		if (known != null && !known.contains("令牌") && !known.endsWith("炫彩代币"))
+			return "炫彩·" + known + "·炫彩代币";
 		String rebuilt = translateFinishBase(base);
 		if (rebuilt != null && containsCjk(rebuilt)) {
 			String formatted = formatFinishToken(rebuilt);
@@ -1683,8 +1881,8 @@ public final class Lang {
 	/** "Playtime: 12 days" style labels that carry numbers, so an exact entry can never match. */
 	private static final String[][] PREFIX_LABELS = {
 		{"Playtime: ", "游戏时长："},
-		{"Streak Highscore: ", "连胜最高："},
-		{"Streak: ", "连胜："},
+		{"Streak Highscore: ", "连续记录最高分："},
+		{"Streak: ", "连续记录："},
 		{"Join date: ", "加入日期："},
 		{"Created: ", "创建于："},
 		{"Progress: ", "进度："},
@@ -2580,6 +2778,7 @@ public final class Lang {
 		CI_INDEX.clear();
 		DIALOG_BY_SENTENCE.clear();
 		DIALOG_PROSE.clear();
+		EXHIBIT_PAGES.clear();
 		for (java.util.Map.Entry<String, String> entry : DICTIONARY.entrySet()) {
 			String key = entry.getKey();
 			if (key == null || entry.getValue() == null) {
@@ -2587,6 +2786,7 @@ public final class Lang {
 			}
 			CI_INDEX.putIfAbsent(key.toLowerCase(java.util.Locale.ROOT), entry.getValue());
 			if (key.indexOf('→') >= 0 && key.indexOf('\n') < 0) indexDialogProse(key, entry.getValue());
+			if (key.contains(" (") && entry.getValue().contains(")\n")) indexExhibit(key, entry.getValue());
 		}
 	}
 
@@ -2719,6 +2919,17 @@ public final class Lang {
 		if (isStructuredInfoTooltip(lines)) {
 			return lines;
 		}
+        // Only expand the existing plain-line path for actual colour changes.
+        if (!rawMode() && !com.linguafranca.TextTranslator.isSongbookOpen() && hasMixedLore(lines)) {
+            lines = com.linguafranca.world.LoreParagraphTranslator.rewriteTooltipParagraphs(lines, phrase -> {
+                String zh = dictionaryExact(phrase);
+                if (zh == null) zh = Translator.lookup(phrase);
+                return zh != null ? zh : com.linguafranca.TextTranslator.translateTooltipSegment(phrase, java.util.Set.of());
+            }, token -> {
+                String zh = dictionaryExact(token);
+                return zh != null ? zh : com.linguafranca.TextTranslator.lookupLocalOnly(token);
+            });
+        }
 		java.util.List<net.minecraft.network.chat.Component> out = new java.util.ArrayList<>(lines.size());
 		int index = 0;
 		boolean changed = false;
@@ -2827,6 +3038,22 @@ public final class Lang {
 		return raw != null && raw.matches("(?i)^.*\\(\\s*\\d+(?:\\.\\d+)?\\s*cm\\s*\\)\\s*$");
 	}
 
+    // Row zero is the item title. A different title colour alone is not a mixed paragraph.
+    private static boolean hasMixedLore(List<Component> lines) {
+        if (lines.size() < 3) return false;
+        Style previous = null;
+        for (int i = 1; i < lines.size(); i++) {
+            Component line = lines.get(i);
+            if (line == null) { previous = null; continue; }
+            if (!line.getSiblings().isEmpty()) return true;
+            if (line.getString().isBlank()) { previous = null; continue; }
+            Style current = line.getStyle();
+            if (previous != null && !java.util.Objects.equals(previous.getColor(), current.getColor())) return true;
+            previous = current;
+        }
+        return false;
+    }
+
 	/** 图鉴/容器信息面板：固定「标签: 值」结构或多行尺寸表，不允许整句合并。 */
 	private static boolean isStructuredInfoTooltip(java.util.List<net.minecraft.network.chat.Component> lines) {
 		// 结构化行是「屏障」，不是整份 tooltip 的全局否决：
@@ -2859,7 +3086,7 @@ public final class Lang {
 	}
 
 	private static boolean isPlainDescriptionLine(net.minecraft.network.chat.Component line) {
-		if (line == null) {
+		if (line == null || PackText.menuLabel(line)) {
 			return false;
 		}
 		String raw = line.getString().trim();
@@ -4368,8 +4595,8 @@ public final class Lang {
 		java.util.Map.entry("Balloon", "气球"), java.util.Map.entry("Prop", "道具"),
 		java.util.Map.entry("Back Swag", "背饰"), java.util.Map.entry("Badge", "徽章"),
 		java.util.Map.entry("Hat", "帽子"), java.util.Map.entry("Pet", "宠物"),
-		java.util.Map.entry("Wings", "翅膀"), java.util.Map.entry("Gesture", "手势"),
-		java.util.Map.entry("Finish", "炫彩"), java.util.Map.entry("Skin", "外观"),
+		java.util.Map.entry("Wings", "翅膀"), java.util.Map.entry("Gesture", "动作"),
+		java.util.Map.entry("Finish", "炫彩"), java.util.Map.entry("Skin", "皮肤"),
 		java.util.Map.entry("Cosmetic", "饰品"), java.util.Map.entry("Cosmetic Slot", "饰品槽"),
 		java.util.Map.entry("Emote", "表情"), java.util.Map.entry("Trail", "尾迹"),
 		java.util.Map.entry("Mount", "坐骑"), java.util.Map.entry("Aura", "光环"),
@@ -4849,7 +5076,7 @@ public final class Lang {
 		java.util.Map.entry("Preview", "预览"),
 		java.util.Map.entry("Customize", "自定义"),
 		java.util.Map.entry("Save to Slot", "保存到槽位"),
-		java.util.Map.entry("Open Listing", "打开挂单"),
+		java.util.Map.entry("Open Listing", "打开商品"),
 		java.util.Map.entry("Edit Member", "编辑成员"),
 		java.util.Map.entry("Add Badge", "添加徽章"),
 		java.util.Map.entry("Change Badge", "更换徽章"),
@@ -4863,17 +5090,17 @@ public final class Lang {
 		java.util.Map.entry("Delete", "删除"),
 		java.util.Map.entry("Remove", "移除"),
 		java.util.Map.entry("Visit", "访问"),
-		java.util.Map.entry("Pin", "固定"),
+		java.util.Map.entry("Pin", "置顶"),
 		java.util.Map.entry("Equip", "装备"),
 		java.util.Map.entry("Unequip", "卸下"),
 		java.util.Map.entry("Teleport", "传送"),
 		java.util.Map.entry("View Profile", "查看资料"),
 		java.util.Map.entry("View Crate", "查看宝箱"),
 		java.util.Map.entry("View Cosmetic", "查看饰品"),
-		java.util.Map.entry("View Gesture", "查看手势"),
+		java.util.Map.entry("View Gesture", "查看动作"),
 		java.util.Map.entry("Change Hat", "更换帽子"),
 		java.util.Map.entry("Change Prop", "更换道具"),
-		java.util.Map.entry("Invite to Party", "邀请组队"),
+		java.util.Map.entry("Invite to Party", "邀请加入队伍"),
 		java.util.Map.entry("Gift to a Friend", "赠送给好友"),
 		java.util.Map.entry("Select Balloon", "选择气球"),
 		java.util.Map.entry("Rename Outfit", "重命名套装"),
@@ -5105,15 +5332,7 @@ public final class Lang {
 			return clicked;
 		}
 
-		java.util.regex.Matcher finishToken = FINISH_TOKEN_LINE.matcher(text);
-		if (finishToken.matches()) {
-			String base = finishToken.group(1).trim();
-			String translatedBase = translateFinishBase(base);
-			if (translatedBase != null && containsCjk(translatedBase)) {
-				return formatFinishToken(translatedBase);
-			}
-			return null;
-		}
+		if (FINISH_TOKEN_LINE.matcher(text).matches()) return canonicalFinishTokenName(text);
 		java.util.regex.Matcher comesWith = COMES_WITH_COSMETIC.matcher(text.trim());
 		if (comesWith.matches()) {
 			String canonical = canonicalComesWithCosmetic(text, null);
@@ -5139,7 +5358,7 @@ public final class Lang {
 			return date.group(3) + " 年 " + month + " " + date.group(2) + " 日" + rest;
 		}		java.util.regex.Matcher lastOnline = LAST_ONLINE_LINE.matcher(text);
 		if (lastOnline.matches()) {
-			return "最后在线：" + innerTranslated(lastOnline.group(1).trim());
+			return "上次在线：" + innerTranslated(lastOnline.group(1).trim());
 		}
 		java.util.regex.Matcher joined = JOINED_LINE.matcher(text);
 		if (joined.matches()) {
@@ -5168,7 +5387,7 @@ public final class Lang {
 		if (exclusive.matches()) {
 			String inner = exclusive.group(1).trim();
 			String translated = innerTranslated(inner);
-			return translated + "专属";
+			return translated + "限定";
 		}
 		java.util.regex.Matcher linkedGesture = LINKED_GESTURE_LINE.matcher(text);
 		if (linkedGesture.matches()) {
@@ -5286,7 +5505,7 @@ public final class Lang {
 		if (text == null || text.isEmpty()) return false;
 		if (isNamespaceId(text)) return true;
 		String label = text.trim();
-		if (translatedLabels.contains(label)) return true;
+		if (translatedLabels.contains(label) || InputHints.keep(label)) return true;
 		if (label.length() > 2 && label.charAt(0) >= '\ua470' && label.charAt(0) <= '\ua47f'
 				&& label.charAt(1) == ' ' && translatedLabels.contains(label.substring(2))) return true;
 		// Some tooltip paths join the localized title and ID, with or without a space.
@@ -5331,10 +5550,12 @@ public final class Lang {
 		return null;
 	}
 	public static String dictionaryExact(String key) {
-		if (OriginalLabels.keep(key) || hasOrBitVariant(key)) {
+		if (key == null || OriginalLabels.keep(key) || hasOrBitVariant(key)) {
 			return null;
 		}
 		ensureLoaded();
+		String anniversary = PackText.anniversaryLabel(key);
+		if (anniversary != null) return anniversary;
 		String hit = DICTIONARY.get(key);
 		return hit != null && containsCjk(hit) ? normaliseBrandTerms(hit) : null;
 	}
@@ -6368,7 +6589,7 @@ public final class Lang {
 		RAW_MODE.set(raw);
 	}
 
-	static boolean rawMode() {
+	public static boolean rawMode() {
 		return RAW_MODE.get();
 	}
 
@@ -6892,10 +7113,9 @@ public final class Lang {
 
 
 			if (plainRaw.endsWith(" Finish Token")) {
-				String tokenBase = plainRaw.substring(0, plainRaw.length() - " Finish Token".length()).trim();
-				String tokenTranslated = translateFinishBase(tokenBase);
-				if (tokenTranslated != null && containsCjk(tokenTranslated)) {
-					out.add(literalWith(formatFinishToken(tokenTranslated), textLeafStyle(lines.get(index))));
+				String tokenTranslated = canonicalFinishTokenName(plainRaw);
+				if (tokenTranslated != null) {
+					out.add(literalWith(tokenTranslated, textLeafStyle(lines.get(index))));
 					index++;
 					continue;
 				}
@@ -8204,9 +8424,16 @@ public final class Lang {
 		// side. The received buttons (and only those buttons) determine the actions.
 		if (hit == null) hit = DIALOG_PROSE.get(normalise(name + " " + prose).toLowerCase(Locale.ROOT));
 		if (hit == null && containsCjk(name)) hit = dialogProseBySentence(prose);
-		if (hit == null && name.equalsIgnoreCase("Auctioneer") && prose.endsWith(" ruby listing fee!")) {
-			hit = dictionaryTemplate("Auctioneer " + prose);
-			if (hit == null) hit = auctionProse(prose);
+		DialogItem itemLine = null;
+		if (name.equalsIgnoreCase("Auctioneer") && prose.endsWith(" ruby listing fee!")) {
+			if (hit == null) hit = dictionaryTemplate("Auctioneer " + prose);
+			itemLine = auctionProse(prose, fragments, sourceOffsets, hit != null);
+		} else if (hit == null && name.equalsIgnoreCase("0R-Bit") && prose.endsWith(" Badge.")) {
+			itemLine = badgeProse(prose, fragments, sourceOffsets);
+		}
+		if (itemLine != null) {
+			hit = itemLine.text();
+			wholeEntry = false;
 		}
 		// Production keeps the approved dictionary path only. The probe/development jars
 		// may collect missing NPC lines through LF; the result is rebuilt into the same
@@ -8257,17 +8484,7 @@ public final class Lang {
 		// Multiple choices need their own rows so their click targets cannot merge.
 		var actions = buttons.stream().map(b -> b.render(fragments, sourceOffsets)).toList();
 		Style[] styles = dialogStyles(prose, paragraph, sourceOffsets, fragments, textStyle);
-		if (name.equalsIgnoreCase("Auctioneer")) {
-			var offer = AUCTION_PROSE.matcher(prose);
-			if (offer.matches()) {
-				int title = paragraph.indexOf("“" + offer.group(2) + "”");
-				if (title >= 0) {
-					for (int i = 0; i < offer.group(2).length(); i++) {
-						styles[title + 1 + i] = styleAt(fragments, sourceOffsets[offer.start(2) + i]);
-					}
-				}
-			}
-		}
+		if (itemLine != null) itemLine.applyStyles(styles, sourceOffsets, fragments);
 		MutableComponent out = Component.empty();
 		appendRange(out, fragments, 0, prefixEnd);
 		// 每行都自己带一遍头像串：聊天框在 x=0 处折行，不带头像串的续行会整段压在头像上。
@@ -8333,22 +8550,64 @@ public final class Lang {
 		return hit;
 	}
 
+	private static final String DIALOG_ITEM = "(?<icon>[\ua470-\ua47f] )?(?<title>[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._’'+-]{0,63})";
+	private static final String AUCTION_LOT = "([0-9][0-9,]*)x " + DIALOG_ITEM + " for (?<price>[0-9][0-9,]*) rubies";
+	private static final String LISTING_FEE = " a (?<fee>[0-9][0-9,]*) ruby listing fee!";
 	private static final java.util.regex.Pattern AUCTION_PROSE = java.util.regex.Pattern.compile(
-		"([0-9][0-9,]*)x ([\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} ._’'+-]{0,63}) for ([0-9][0-9,]*) rubies, is it\\? "
-		+ "There is a ([0-9][0-9,]*) ruby listing fee!");
+		AUCTION_LOT + ", is it\\? There is" + LISTING_FEE);
+	private static final java.util.regex.Pattern AUCTION_QUESTION = java.util.regex.Pattern.compile(
+		"Looking to auction " + AUCTION_LOT + ", are you\\? This requires" + LISTING_FEE);
 
-	// Keep player-chosen item titles verbatim. Known items with specific classifiers
-	// have already gone through the approved templates.
-	private static String auctionProse(String prose) {
-		var match = AUCTION_PROSE.matcher(prose);
-		if (!match.matches()) return null;
-		return match.group(1) + " 件“" + match.group(2) + "”，卖 " + match.group(3)
-			+ " 颗红宝石，对吧？上架费为 " + match.group(4) + " 颗红宝石！";
+	private record DialogItem(String prefix, String icon, String title, String suffix, int start, boolean translated) {
+		String text() { return prefix + icon + title + suffix; }
+
+		void applyStyles(Style[] styles, int[] offsets, List<Fragment> parts) {
+			for (int i = 0; i < icon.length(); i++)
+				styles[prefix.length() + i] = styleAt(parts, offsets[start - icon.length() + i]);
+			for (int i = 0; i < title.length(); i++) {
+				int index = start + (translated ? 0 : i);
+				Style style = styleAt(parts, offsets[index] == 0 ? offsets[index - 1] : offsets[index]);
+				styles[prefix.length() + icon.length() + i] = translated ? style.withFont(translationFont(style.getFont())) : style;
+			}
+		}
+	}
+
+	private static DialogItem auctionProse(String prose, List<Fragment> parts, int[] offsets, boolean hasTemplate) {
+		var m = (prose.startsWith("Looking to auction ") ? AUCTION_QUESTION : AUCTION_PROSE).matcher(prose);
+		if (!m.matches()) return null;
+		String name = m.group("title");
+		// The auction title is free text. A general UI dictionary hit alone
+		// does not identify a product (a song can be called "Menu").
+		String zh = hasTemplate || m.group("icon") != null || RECEIPT_ITEMS.containsKey(name)
+			? noticeItemName(name, parts, m.start("title"), offsets) : null;
+		// Preserve approved classifiers unless the item carries custom styling.
+		if (hasTemplate && (zh != null || containsCjk(name))) return null;
+		String icon = m.group("icon") == null ? "" : m.group("icon");
+		return new DialogItem(m.group(1) + " 件“", icon, zh == null ? name : zh,
+			"”，卖 " + m.group("price") + " 颗红宝石，对吧？上架费为 " + m.group("fee") + " 颗红宝石！",
+			m.start("title"), zh != null);
+	}
+
+	private static final String BADGE_REWARD = "([0-9,]+\ue001), ([0-9,]+\ue000) and " + DIALOG_ITEM;
+	private static final java.util.regex.Pattern BADGE_EARNED = java.util.regex.Pattern.compile(
+		"You earned " + BADGE_REWARD + "! You completed the (?<badge>.{1,96}) Badge\\.");
+	private static final java.util.regex.Pattern BADGE_GRANTED = java.util.regex.Pattern.compile(
+		"You have been rewarded " + BADGE_REWARD + "! Good job for completing the (?<badge>.{1,96}) Badge\\.");
+
+	private static DialogItem badgeProse(String prose, List<Fragment> parts, int[] offsets) {
+		var m = (prose.startsWith("You earned ") ? BADGE_EARNED : BADGE_GRANTED).matcher(prose);
+		if (!m.matches()) return null;
+		String name = m.group("title");
+		String zh = noticeItemName(name, parts, m.start("title"), offsets);
+		String badge = dictionaryExact(m.group("badge"));
+		String icon = m.group("icon") == null ? "" : m.group("icon");
+		return new DialogItem("你获得了 " + m.group(1) + "、" + m.group(2) + " 和", icon, zh == null ? name : zh,
+			"！你完成了“" + (badge == null ? m.group("badge") : badge) + "”徽章。", m.start("title"), zh != null);
 	}
 
 	// Parse from right to left. Each option keeps offsets into the original components.
 	private static final java.util.regex.Pattern DIALOG_BUTTON = java.util.regex.Pattern.compile(
-		"(?iU)(?<!\\S)(?:(Menu|Next(?:\\s+Page)?)(?:\\s*(→))?|(?:(→)\\s*)?(Click\\s+to\\s+(?:(?!\\sClick\\s+to\\s)[^→\\n])+)"
+		"(?iU)(?<!\\S)(?:(Menu|Next(?:\\s+Page)?)(?:\\s*(→))?|(?:(→)\\s*)?(Equip Glowstick|Click\\s+to\\s+(?:(?!\\sClick\\s+to\\s)[^→\\n])+)"
 		+ "|(Read the (?:cosmetics|furniture) guide))$");
 	private static final Map<String, String> DIALOG_PROSE = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -8444,7 +8703,7 @@ public final class Lang {
 
 	// 只为译文中原样保留的数字、图标和链接恢复各自的样式，不按中英文长度猜测着色区间。
 	private static final java.util.regex.Pattern DIALOG_TOKEN = java.util.regex.Pattern.compile(
-		"(?:www\\.)?originrealms\\.com(?:/[a-zA-Z0-9_/-]*)?|/store|/discord|[0-9]+(?:[,.][0-9]+)*|[\ue000\ue001]");
+		"(?:www\\.)?originrealms\\.com(?:/[a-zA-Z0-9_/-]*)?|/store|/discord|/wardrobe|[0-9]+(?:[,.][0-9]+)*|[\ue000\ue001]");
 
 	private static Style[] dialogStyles(String source, String text, int[] sourceOffsets, List<Fragment> fragments,
 			Style base) {

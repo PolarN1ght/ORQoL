@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.linguafranca.core.Backend;
 import com.orqol.lang.TranslationApi;
 import com.orqol.lang.MyMemory;
+import com.orqol.lang.FreeRoute;
 
 /** DeepSeek / 任意 OpenAI 兼容接口。 */
 public final class DeepSeekBackend implements Backend {
@@ -12,17 +13,21 @@ public final class DeepSeekBackend implements Backend {
             "规则：",
             "1. 只输出译文，不要解释、不要引号、不要加原文；",
             "2. 保留数字、百分号、颜色代码（§a 之类）、占位符（%s、{0}、{{0}}）原样，绝不要删除或改动 {{0}}；",
-            "3. 游戏术语用大陆玩家通用译名（例如 Enchant 附魔、Crate 宝箱/补给箱、Aether 天境、Rank 等级；饰品/商店语境中 Finish/Finishes 译为炫彩、Finish Chance 译为炫彩几率）；",
+            "3. 游戏术语用大陆玩家通用译名（例如 Artifact/Artifacts 文物、Staff Pick 官方精选、Enchant 附魔、Crate 宝箱/补给箱、Aether 天境、Rank 等级；饰品/商店语境中 Finish/Finishes 译为炫彩、Finish Chance 译为炫彩几率）；",
             "4. 名词短语保持简洁，适合直接显示在物品提示框里；",
             "5. 玩家名、公会名、服务器专有名词、会员等级名（VIP/PRO/MVP/ELITE/ULTRA/MYTHIC 保留大写英文，勿译成精英/神话/超级/专业）、网址/域名、@提及以及 / 开头的游戏命令及子命令（如 /realm invite、/ah、/msg）保持英文原文，不要意译（命令后的 [name]/[price] 参数说明可译为 [名称]/[价格]）。");
 
     @Override
     public String id() {
-        return MyMemory.active() ? "mymemory" : "openai-compatible";
+        return FreeRoute.active() ? "lf-free" : "openai-compatible";
     }
 
     @Override
     public String translate(String english) throws Exception {
+        return FreeRoute.single(english, false, this::translateSelected);
+    }
+
+    private String translateSelected(String english) throws Exception {
         if (MyMemory.active()) return MyMemory.translate(english, false);
         String text = TranslationApi.current().translate(SYSTEM, english, 800, 30);
         if (text == null || text.isEmpty() || text.equalsIgnoreCase(english)) {
@@ -33,6 +38,10 @@ public final class DeepSeekBackend implements Backend {
 
     @Override
     public java.util.Map<String, String> translateBatch(java.util.List<String> texts) throws Exception {
+        return FreeRoute.batch(texts, false, this::translateBatchSelected);
+    }
+
+    private java.util.Map<String, String> translateBatchSelected(java.util.List<String> texts) throws Exception {
         if (texts != null && MyMemory.active()) return MyMemory.batch(texts);
         var api = TranslationApi.current();
         if (!api.problem().isEmpty()) return null;
@@ -59,6 +68,10 @@ public final class DeepSeekBackend implements Backend {
 
     @Override
     public String translateToEnglish(String chinese) throws Exception {
+        return FreeRoute.single(chinese, true, this::translateToEnglishSelected);
+    }
+
+    private String translateToEnglishSelected(String chinese) throws Exception {
         String system = String.join("\n",
                 "把玩家输入的中文翻译成西方玩家日常网络聊天用的英文（Minecraft / Discord 聊天口吻）。",
                 "硬性风格要求：",

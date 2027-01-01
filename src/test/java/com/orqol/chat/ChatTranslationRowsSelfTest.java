@@ -91,6 +91,26 @@ public final class ChatTranslationRowsSelfTest implements ChatComponentAccessor 
         for (String next : List.of("one", "two", "three")) chat.orqol$displayMessage(message(next, false));
         ChatTranslationRows.attach(chat, oldest, message("late\nreply", true));
         chat.expect("one", "two", "three");
+        var cards = new ChatTranslationRowsSelfTest();
+        var first = new GuiMessage(7, Component.literal("English\nbody"), null, GuiMessageSource.SYSTEM_SERVER, null);
+        var repeated = new GuiMessage(7, first.content(), null, GuiMessageSource.SYSTEM_SERVER, null);
+        var history = new ArrayList<>(List.of(repeated, b, first));
+        cards.orqol$displayMessage(first);
+        cards.orqol$displayMessage(b);
+        cards.orqol$displayMessage(repeated);
+        // The neighboring player already has its own attached translation.
+        cards.expect("English", "body", "B", "乙", "English", "body");
+        int beforeReplace = cards.wrapped;
+        cards.scroll = 1;
+        ChatTranslationRows.replaceExhibit(cards, history, first, Component.literal("标题\n正文\n末句"));
+        ChatTranslationRows.replaceExhibit(cards, history, first, Component.literal("stale"));
+        ChatTranslationRows.replaceExhibit(cards, history, b, Component.literal("player"));
+        cards.expect("标题", "正文", "末句", "B", "乙", "English", "body");
+        if (history.getLast().addedTime()!=7 || cards.logged!=0 || cards.scroll!=1 || cards.wrapped!=beforeReplace + 1)
+            throw new AssertionError("card timing, duplicate or viewport");
+        cards.rows.clear();
+        for (GuiMessage stored : history.reversed()) cards.orqol$displayMessage(stored);
+        cards.expect("标题", "正文", "末句", "B", "乙", "English", "body");
         System.out.println("Chat row checks passed: order, scroll, wrapping, expiry, identity and history limit");
     }
 }

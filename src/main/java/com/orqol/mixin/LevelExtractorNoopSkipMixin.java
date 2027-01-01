@@ -189,6 +189,7 @@ public abstract class LevelExtractorNoopSkipMixin {
 			&& !entity.shouldRender(camX, camY, camZ) && !entity.isVehicle()) {
 			return true;
 		}
+		if (orqol$hiZScan && com.orqol.client.BalloonAlerts.highlighted(entity)) return false;
 		return orqol$hiZScan && orqol$hiZHidden.contains(entity.getId());
 	}
 }

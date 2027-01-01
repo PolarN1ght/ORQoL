@@ -41,11 +41,23 @@ public abstract class ChatTranslateMixin {
 		com.orqol.client.AuctionPing.inspect(message);
 	}
 
+	@org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final
+	private java.util.List<GuiMessage> allMessages;
+
 	// All three entry points converge here once, after cancellation, filtering and storage.
 	@Inject(method = "addMessageToQueue", at = @At("TAIL"))
 	private void orqol$translateStored(GuiMessage stored, CallbackInfo ci) {
 		Component message = stored.content();
-		if (!Lang.isNpcDialogueBlock(message.getString())
+		String raw = message.getString();
+		if (stored.source() == net.minecraft.client.multiplayer.chat.GuiMessageSource.SYSTEM_SERVER
+				&& raw.indexOf('\n') >= 0 && !Lang.isNpcDialogueBlock(raw)) {
+			if (stored.signature() == null && com.orqol.blocks.OrqolGate.isOriginRealms()) {
+				Lang.requestExhibitPage(message, translated -> ChatTranslationRows.replaceExhibit(
+					(ChatComponentAccessor) (Object) this, allMessages, stored, translated));
+			}
+			if (Lang.isExhibitLayout(raw)) return;
+		}
+		if (!Lang.isNpcDialogueBlock(raw)
 				&& (stored.source() == net.minecraft.client.multiplayer.chat.GuiMessageSource.PLAYER
 				|| com.orqol.client.ChatOrigin.isPlayerSpeech(message))) {
 			TextTranslator.onStoredChat((ChatComponent) (Object) this, stored);

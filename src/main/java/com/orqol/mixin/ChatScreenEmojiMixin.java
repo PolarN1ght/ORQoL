@@ -143,6 +143,7 @@ public abstract class ChatScreenEmojiMixin {
 	@Inject(method = "removed", at = @At("TAIL"), require = 0)
 	private void orqol$closeOrbPickerOnRemoved(CallbackInfo ci) {
 		OrbChatState.setPickerOpen(false);
+		com.orqol.net.OrState.HOMES.select(null);
 	}
 
 	@Inject(method = "extractRenderState", at = @At("TAIL"), require = 0)
