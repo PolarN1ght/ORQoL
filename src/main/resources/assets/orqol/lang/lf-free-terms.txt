@@ -38,6 +38,8 @@ Enchanted Book
 Fabrick Furniture
 Fabrick's Furniture
 Festive Crate
+Festive Ringleader
+Festive Ringleader Bundle
 Finish Chance
 Finish Token
 Forsaken Slate
@@ -46,6 +48,10 @@ Frigid Alloy
 Funfair Crate
 Garden Crate
 Garland Streamer
+Gesture
+Gesture Token
+Gesture Tokens
+Gestures
 Gilded Metal
 Gleaming Aercloud
 Gothic Crate
@@ -82,6 +88,16 @@ Planter Box
 Punk Guitar
 Punk Hat
 Rainbow Aura
+Ringleader
+Ringleader Bundle
+Ringleader Epaulettes
+Ringleader Fireworks
+Ringleader Hat
+Ringleader Skin
+Ringleader Staff
+Rocket Volley
+Rocket Volley Gesture
+Rocket Volley Gesture Token
 rubies
 Ruby
 Ruby Exchange

@@ -257,7 +257,7 @@ public final class OrqolConfig {
 	 */
 	public boolean neutralizeFireworkTint = false;
 	/**
-	 * 服务端动作（手势）身体部件的微调量，单位是方块。
+	 * 服务端动作身体部件的微调量，单位是方块。
 	 *
 	 * <p>服务端把每截身体编码成 item_display 的平移量，客户端只能自己把模型摆回身上；
 	 * 不同动作/资源包版本的手感可能差一点，这里是玩家自己微调用的。
@@ -321,7 +321,7 @@ public final class OrqolConfig {
 
 	/** 堆叠物品的 tooltip 在 Price 行后面追加单价。 */
 	public boolean pricePerItem = true;
-	/** 手势代币的 tooltip 显示该手势是否已经拥有（用 /gesture 的命令补全判断）。 */
+	/** 动作代币的 tooltip 显示该动作是否已经拥有（用 /gesture 的命令补全判断）。 */
 	public boolean gestureLore = true;
 	/** 从衣橱同步饰品的拥有状态。 */
 	public boolean cosmeticLore = true;
@@ -449,7 +449,8 @@ public final class OrqolConfig {
 			}
 		}
 		OrqolConfig defaults = new OrqolConfig();
-		defaults.translationMode = TranslationMode.LOCAL;
+		// Only first launch opts into the free route. A read error must not enable online translation.
+		defaults.translationMode = Files.notExists(path) ? TranslationMode.FREE : TranslationMode.LOCAL;
 		defaults.save();
 		return defaults;
 	}

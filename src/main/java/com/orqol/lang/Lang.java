@@ -1157,6 +1157,7 @@ public final class Lang {
 			return exact;
 		}
 
+		if (exact.equalsIgnoreCase("gesture") || exact.equalsIgnoreCase("gestures")) return "动作";
 		if (exact.equalsIgnoreCase("cosmetic") || exact.equalsIgnoreCase("cosmetics")) {
 			return "饰品";
 		}
@@ -4551,7 +4552,7 @@ public final class Lang {
 	/** 宝箱内容提示：{@code "Gives 3 items when opened"}。 */
 	private static final java.util.regex.Pattern GIVES_ITEMS =
 		java.util.regex.Pattern.compile("^Gives\\s+(\\d+)\\s+items?\\s+when\\s+opened$");
-	/** 手势收藏提示：{@code "- Right-Click to Change Favorite 3"}（序号可变）。 */
+	/** 动作收藏提示：{@code "- Right-Click to Change Favorite 3"}（序号可变）。 */
 	private static final java.util.regex.Pattern CHANGE_FAVORITE =
 		java.util.regex.Pattern.compile("^- (Left|Right|Shift)-Click to Change Favorite\\s*(\\d*)$");
 	/** 装扮来源行：{@code "2023 Spring Exclusive" / "Business Crate Exclusive"}。 */
@@ -4560,15 +4561,15 @@ public final class Lang {
 	/** 来源说明行：{@code "Comes with the Flute cosmetic"}（the 可省）。 */
 	private static final java.util.regex.Pattern COMES_WITH_COSMETIC =
 		java.util.regex.Pattern.compile("(?i)^Comes with (?:the )?(.+?) cosmetic$");
-	/** 当前佩戴手势：{@code "Currently: ꑲ Banished"}。 */
+	/** 当前佩戴动作：{@code "Currently: ꑲ Banished"}。 */
 	private static final java.util.regex.Pattern CURRENTLY_LINE =
 		java.util.regex.Pattern.compile("^Currently:\\s*(.+)$");
 	private static final java.util.regex.Pattern LINKED_GESTURE_LINE =
 		java.util.regex.Pattern.compile("^Linked Gesture:\\s*(.+)$");
-	/** 手势收藏槽位标头：{@code "Favorite 5"}。 */
+	/** 动作收藏槽位标头：{@code "Favorite 5"}。 */
 	private static final java.util.regex.Pattern FAVORITE_SLOT =
 		java.util.regex.Pattern.compile("^Favorite\\s+(\\d+)$");
-	/** 停止更换手势：{@code "- Left-Click to Stop Changing"}。 */
+	/** 停止更换动作：{@code "- Left-Click to Stop Changing"}。 */
 	private static final java.util.regex.Pattern STOP_CHANGING =
 		java.util.regex.Pattern.compile("^- (Left|Right|Shift)-Click to Stop Changing$");
 	/** 设为收藏：{@code "- Left-Click to Set as Favorite 1"}（序号可变）。 */
@@ -5047,7 +5048,7 @@ public final class Lang {
 	private static final java.util.regex.Pattern RECIPE_VALUE =
 		java.util.regex.Pattern.compile("(?i)^(?:Cooks in (\\d+(?:\\.\\d+)?)s|Gives (\\d+(?:\\.\\d+)?) experience)$");
 	private static final java.util.regex.Pattern DURATION_MINUTES =
-		java.util.regex.Pattern.compile("^(\\d+)\\s+minutes?$");	/** 手势名后的槽位标记：{@code "气球浮空 (Slot 2)"}。 */
+		java.util.regex.Pattern.compile("^(\\d+)\\s+minutes?$");	/** 动作名后的槽位标记：{@code "气球浮空 (Slot 2)"}。 */
 	private static final java.util.regex.Pattern SLOT_SUFFIX =
 		java.util.regex.Pattern.compile("^(.+?)\\s*\\(Slot\\s*(\\d+)\\)$");
 	/** 不带按键前缀的提示：{@code "Click to Purchase"}。 */
@@ -5557,6 +5558,7 @@ public final class Lang {
 		String anniversary = PackText.anniversaryLabel(key);
 		if (anniversary != null) return anniversary;
 		String hit = DICTIONARY.get(key);
+		if (hit == null) hit = PackText.promotionLabel(key, Lang::lookupLooseCase);
 		return hit != null && containsCjk(hit) ? normaliseBrandTerms(hit) : null;
 	}
 

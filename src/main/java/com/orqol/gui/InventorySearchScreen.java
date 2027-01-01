@@ -21,12 +21,11 @@ import net.minecraft.network.chat.Component;
  * <p>输入回车后发送服务器命令（{@code /ah find <text>} 或 {@code /profile <user>}），
  * 然后关闭弹窗回到原背包界面；X 或 ESC 只关闭弹窗。
  *
- * <p>拍卖行搜索只支持英文，本类在 ITEM 模式下先按 OR+ 词典把中文精确反查成英文；
- * 词典没有时，若配置了 AI 接口就异步翻译，否则在弹窗底部提示接入翻译 API。搜索框下方
- * 常驻“建议使用英文搜索”的提示。
+ * <p>拍卖行中文搜索复用图鉴的英文关键词和物品候选。没有候选时，提交后再查
+ * 拍卖词典，必要时使用已配置的在线翻译。英文输入直接提交。
  */
 public final class InventorySearchScreen extends Screen {
-	/** 图鉴使用本地中英文词库。拍卖行和玩家资料沿用各自的搜索流程。 */
+	/** 玩家名与拍卖行英文原文不参与选词。 */
 	public enum Mode {
 		CATALOG("搜索物品图鉴", "中文或英文名称", "catalog search", "回车搜索 · ↑↓ 选词"),
 		ITEM("搜索拍卖行", "输入物品名…", "ah find", "建议使用英文搜索"),
@@ -58,6 +57,11 @@ public final class InventorySearchScreen extends Screen {
 
 		public String searchTip() {
 			return searchTip;
+		}
+
+		public java.util.List<CatalogSearch.Choice> choices(String text) {
+			return this == CATALOG || (this == ITEM && Lang.hasCjk(text))
+				? CatalogSearch.choices(text) : java.util.List.of();
 		}
 	}
 
@@ -109,11 +113,9 @@ public final class InventorySearchScreen extends Screen {
 			this.statusColor = 0;
 			this.waitingForTranslation = false;
 			this.requestSerial++;
-			if (mode == Mode.CATALOG) {
-				choices = CatalogSearch.choices(value);
-				selected = CatalogSearch.initialSelection(choices);
-				if (!value.isBlank()) showChoice();
-			}
+			choices = mode.choices(value);
+			selected = CatalogSearch.initialSelection(choices);
+			if (!value.isBlank() && (mode == Mode.CATALOG || !choices.isEmpty())) showChoice();
 		});
 		addRenderableWidget(this.input);
 		setInitialFocus(this.input);
@@ -208,14 +210,12 @@ public final class InventorySearchScreen extends Screen {
 			submit();
 			return true;
 		}
-		if (mode == Mode.CATALOG) {
-			if (!choices.isEmpty() && (event.key() == InputConstants.KEY_UP || event.key() == InputConstants.KEY_DOWN)) {
-				boolean down = event.key() == InputConstants.KEY_DOWN;
-				if (selected < 0) selected = down ? 0 : choices.size() - 1;
-				else selected = Math.floorMod(selected + (down ? 1 : -1), choices.size());
-				showChoice();
-				return true;
-			}
+		if (!choices.isEmpty() && (event.key() == InputConstants.KEY_UP || event.key() == InputConstants.KEY_DOWN)) {
+			boolean down = event.key() == InputConstants.KEY_DOWN;
+			if (selected < 0) selected = down ? 0 : choices.size() - 1;
+			else selected = Math.floorMod(selected + (down ? 1 : -1), choices.size());
+			showChoice();
+			return true;
 		}
 		return super.keyPressed(event);
 	}
@@ -257,7 +257,7 @@ public final class InventorySearchScreen extends Screen {
 		if (text.isEmpty()) {
 			return;
 		}
-		if (this.mode == Mode.CATALOG) {
+		if (this.mode == Mode.CATALOG || !choices.isEmpty()) {
 			if (selected >= 0) sendAndClose(choices.get(selected).english());
 			else showChoice();
 			return;

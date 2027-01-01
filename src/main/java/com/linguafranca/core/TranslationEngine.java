@@ -170,8 +170,9 @@ public final class TranslationEngine implements Closeable {
      */
     public Result lookupOnly(String raw, Channel channel) {
         Result result = lookupOnly0(raw, channel);
-        if (channel != Channel.CHAT && channel != Channel.OUTBOUND) {
-            String corrected = TermFix.game(raw, result.text());
+        if (channel != Channel.OUTBOUND) {
+            String corrected = channel == Channel.CHAT
+                    ? TermFix.cosmetics(raw, result.text()) : TermFix.game(raw, result.text());
             if (corrected != result.text())
                 result = new Result(result.original(), corrected, result.source(), result.millis(), result.pending());
         }
@@ -483,7 +484,8 @@ public final class TranslationEngine implements Closeable {
             Map<String, String> done = backend.translateBatch(batch);
             if (done == null || !current(route)) return;
             for (var entry : done.entrySet()) {
-                String val = templates ? TermFix.game(entry.getKey(), entry.getValue()) : entry.getValue();
+                String val = templates ? TermFix.game(entry.getKey(), entry.getValue())
+                        : TermFix.cosmetics(entry.getKey(), entry.getValue());
                 if (val == null || val.isBlank()) continue;
                 String key = Normalizer.cacheKey(entry.getKey());
                 route.store.put(key, val, route.backendId);

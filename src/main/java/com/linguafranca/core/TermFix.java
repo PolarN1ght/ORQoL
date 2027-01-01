@@ -58,6 +58,25 @@ public final class TermFix {
     private static final java.util.regex.Pattern STAFF_PICK = java.util.regex.Pattern.compile(
             "(?i)(?<![a-z0-9_])staff\\s*pick(?![a-z0-9_])");
 
+    private static final java.util.regex.Pattern GESTURE = java.util.regex.Pattern.compile(
+            "(?i)(?<![a-z0-9_/@])gestures?(?![a-z0-9_])");
+    private static final java.util.regex.Pattern RINGLEADER = java.util.regex.Pattern.compile(
+            "(?i)(?<![a-z0-9_/@])ringleader(?![a-z0-9_])");
+
+    private static final java.util.regex.Pattern RINGLEADER_OFFER = java.util.regex.Pattern.compile(
+            "(?i)(?:festive\\s+ringleader|ringleader\\s+(?:bundle|hat|staff|epaulettes|fireworks|skin|promo|stuff)\\b)");
+
+    // Only repair translations paired with the English game term, never rendered Chinese,
+    // usernames, commands or outbound messages. Covers fresh machine text and old LF caches.
+    public static String cosmetics(String source, String value) {
+        if (source == null || value == null) return value;
+        if (value.contains("手势") && GESTURE.matcher(source).find()) value = value.replace("手势", "动作");
+        if ((value.contains("头目") || value.contains("马戏团主") || value.contains("领队"))
+                && RINGLEADER.matcher(source).find() && RINGLEADER_OFFER.matcher(source).find())
+            value = value.replace("马戏团主", "团长").replace("头目", "团长").replace("领队", "团长");
+        return value;
+    }
+
     private static final java.util.regex.Pattern CREDIT = java.util.regex.Pattern.compile(
             "由\\h*([A-Za-z0-9_]{3,16})\\h*(?:制作|绘制)");
 
@@ -73,7 +92,7 @@ public final class TermFix {
         if (value.contains("神器") && ARTIFACT.matcher(source).find()) value = value.replace("神器", "文物");
         if ((value.contains("精选法杖") || value.contains("员工精选")) && STAFF_PICK.matcher(source).find())
             value = value.replace("精选法杖", "官方精选").replace("员工精选", "官方精选");
-        return value;
+        return cosmetics(source, value);
     }
 
     private TermFix() {

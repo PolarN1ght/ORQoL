@@ -310,8 +310,8 @@ OR+ 连接/断开界面	OR+ Connection
 收到传送、交易、好友、领域或组队邀请时显示确认窗口。	Show a confirmation for teleport, trade, friend, realm and party requests.
 单价 Lore	Unit Prices
 在成组物品的价格下方显示每件的平均价格，方便比较。	Show the average price per item for stacks.
-手势拥有提示	Gesture Status
-在手势代币说明中标注是否已拥有，依据服务器返回的手势命令补全判断。	Check server command suggestions to show which gestures you own.
+动作拥有提示	Gesture Status
+在动作代币说明中标注是否已拥有，依据服务器返回的 /gesture 命令补全判断。	Check server command suggestions to show which gestures you own.
 饰品拥有提示	Cosmetic Status
 在饰品说明中标注是否已拥有，结果取决于已读取的饰品信息。	Use known cosmetic data to show which items you own.
 作物星级	Crop Stars

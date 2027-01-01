@@ -75,13 +75,13 @@ public final class TranslationStore {
 		}
 		Entry exact = MEMORY.get(key(clean));
 		if (exact != null) {
-			return exact.text();
+			return com.linguafranca.core.TermFix.game(clean, exact.text());
 		}
 		String template = templateKey(clean);
 		if (!template.equals(clean)) {
 			Entry tpl = MEMORY.get(key(template));
 			if (tpl != null && tpl.text() != null) {
-				return fill(tpl.text(), clean);
+				return com.linguafranca.core.TermFix.game(clean, fill(tpl.text(), clean));
 			}
 		}
 		return null;

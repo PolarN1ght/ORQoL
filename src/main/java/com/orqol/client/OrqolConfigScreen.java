@@ -114,7 +114,7 @@ public final class OrqolConfigScreen extends RealmsScreen {
 		list.add(new Toggle("邀请确认弹窗", "收到传送、交易、好友、领域或组队邀请时显示确认窗口。", () -> OrqolConfig.get().requestPopupEnabled, () -> flip(cfg -> cfg.requestPopupEnabled = !cfg.requestPopupEnabled)));
 		// —— OR Stash 0.5.9 纯客户端功能 ——
 		list.add(new Toggle("单价 Lore", "在成组物品的价格下方显示每件的平均价格，方便比较。", () -> OrqolConfig.get().pricePerItem, () -> flip(cfg -> cfg.pricePerItem = !cfg.pricePerItem)));
-		list.add(new Toggle("手势拥有提示", "在手势代币说明中标注是否已拥有，依据服务器返回的手势命令补全判断。", () -> OrqolConfig.get().gestureLore, () -> flip(cfg -> cfg.gestureLore = !cfg.gestureLore)));
+		list.add(new Toggle("动作拥有提示", "在动作代币说明中标注是否已拥有，依据服务器返回的 /gesture 命令补全判断。", () -> OrqolConfig.get().gestureLore, () -> flip(cfg -> cfg.gestureLore = !cfg.gestureLore)));
 		list.add(new Toggle("饰品拥有提示", "在饰品说明中标注是否已拥有，结果取决于已读取的饰品信息。", () -> OrqolConfig.get().cosmeticLore, () -> flip(cfg -> cfg.cosmeticLore = !cfg.cosmeticLore)));
 		list.add(new Toggle("作物星级", "在物品格左上角用星星显示作物品质。", () -> OrqolConfig.get().cropStars, () -> flip(cfg -> cfg.cropStars = !cfg.cropStars)));
 		list.add(new Toggle("特殊颜色 Lore", "在可染色物品的说明中标明是否为特殊颜色。", () -> OrqolConfig.get().specialColorLore, () -> flip(cfg -> cfg.specialColorLore = !cfg.specialColorLore)));

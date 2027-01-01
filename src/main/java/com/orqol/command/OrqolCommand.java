@@ -218,7 +218,7 @@ public final class OrqolCommand {
 			.executes(context -> setFinish(context, false)));
 		root.then(finish);
 
-		// 服务端动作（手势）身体部件的微调
+		// 服务端动作身体部件的微调
 		LiteralArgumentBuilder<FabricClientCommandSource> gesture =
 			LiteralArgumentBuilder.literal("gesture");
 		gesture.executes(OrqolCommand::gestureStatus);
@@ -319,7 +319,7 @@ public final class OrqolCommand {
 			"statue on|off — 光影下命名雕像修复（位置 + 石灰材质）",
 			"tint on|off — 主城展示方块免染色",
 			"finish on|off — 炫彩相关显示兼容",
-			"gesture offset|scale|reset — 手势渲染的位置与缩放微调",
+			"gesture offset|scale|reset — 动作渲染的位置与缩放微调",
 		};
 		for (String line : lines) {
 			context.getSource().sendFeedback(Component.literal(line));

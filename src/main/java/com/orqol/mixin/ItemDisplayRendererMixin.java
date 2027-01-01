@@ -25,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *
  * <p><b>5.9.7 性能</b>：这个接缝在主城每 5 秒被调用 60 万次。
  * <ul>
- *   <li>先用一次 {@link #orqol$isPlayerHead} 预筛：不是玩家头颅就完全不进两个手势函数
+ *   <li>先用一次 {@link #orqol$isPlayerHead} 预筛：不是玩家头颅就完全不进两个动作函数
  *       （它们本来也会立刻返回 false，但每次都要取 itemRenderState + 两次 instanceof）；</li>
  *   <li>计时改用 {@link com.orqol.Prof.Hook} 槽位对象，热路径不再做字符串 map 查找。</li>
  * </ul>
@@ -61,7 +61,7 @@ public abstract class ItemDisplayRendererMixin {
 			}
 	}
 
-	/** 两个手势函数共同的前置条件：这一格是不是带皮肤 profile 的玩家头颅。 */
+	/** 两个动作函数共同的前置条件：这一格是不是带皮肤 profile 的玩家头颅。 */
 	private static boolean orqol$isPlayerHead(Display.ItemDisplay entity) {
 		Display.ItemDisplay.ItemRenderState itemState = entity.itemRenderState();
 		if (itemState == null) {

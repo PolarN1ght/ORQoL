@@ -145,7 +145,7 @@ public final class ChatAi {
 		String key = routeKey("ui:" + text);
 		String hit = readCache(key);
 		if (hit != null) {
-			String styled = OutboundStyle.casualize(hit);
+			String styled = OutboundStyle.casualize(com.linguafranca.core.TermFix.game(text, hit));
 			onMain(() -> onResult.accept(styled));
 			return;
 		}
@@ -159,18 +159,19 @@ public final class ChatAi {
 					return;
 				}
 				StringBuilder prompt = new StringBuilder(UI_PROMPT);
-		java.util.List<String> hints = Lang.terminologyHints(text, 24);
-		if (!hints.isEmpty()) {
-			prompt.append("已有术语必须沿用（英文=中文）：");
-			for (int hi = 0; hi < hints.size(); hi++) {
-				if (hi > 0) {
-					prompt.append("；");
+				java.util.List<String> hints = Lang.terminologyHints(text, 24);
+				if (!hints.isEmpty()) {
+					prompt.append("已有术语必须沿用（英文=中文）：");
+					for (int hi = 0; hi < hints.size(); hi++) {
+						if (hi > 0) {
+							prompt.append("；");
+						}
+						prompt.append(hints.get(hi));
+					}
+					prompt.append("。\n");
 				}
-				prompt.append(hints.get(hi));
-			}
-			prompt.append("。\n");
-		}
-		String translated = FreeRoute.single(text, false, part -> MyMemory.active() ? MyMemory.translate(part, false) : request(prompt.append(part).toString()));
+				String machine = FreeRoute.single(text, false, part -> MyMemory.active() ? MyMemory.translate(part, false) : request(prompt.append(part).toString()));
+				String translated = com.linguafranca.core.TermFix.game(text, machine);
 				if (translated != null && !translated.isBlank()) {
 					service.success(key);
 					putCache(key, translated);
@@ -460,7 +461,7 @@ public final class ChatAi {
 			var done = translateChatLines(batch);
 			for (String raw : batch) {
 				String zh = done.get(raw);
-				if (zh != null) onMain(() -> display(zh));
+				if (zh != null) onMain(() -> display(com.linguafranca.core.TermFix.cosmetics(raw, zh)));
 			}
 			return;
 		}
@@ -501,7 +502,7 @@ public final class ChatAi {
 				if (zh != null && !zh.isBlank()) {
 					String use = zh.equals(batch.get(i)) ? shortChatGloss(batch.get(i)) : zh;
 					if (use != null && !use.isBlank()) {
-						final String shown = use;
+						final String shown = com.linguafranca.core.TermFix.cosmetics(batch.get(i), use);
 						onMain(() -> display(shown));
 					}
 				}
@@ -510,7 +511,7 @@ public final class ChatAi {
 		}
 		for (String body : batch) {
 			try {
-				String zh = request(CHAT_PROMPT + body);
+				String zh = com.linguafranca.core.TermFix.cosmetics(body, request(CHAT_PROMPT + body));
 				if (zh != null && !zh.isBlank() && !zh.equals(body)) {
 					onMain(() -> display(zh));
 				}
@@ -697,7 +698,7 @@ public final class ChatAi {
 		}
 		loadCache();
 		String routed = routeKey(text);
-        String hit = readCache(routed);
+		String hit = com.linguafranca.core.TermFix.cosmetics(text, readCache(routed));
 		if (hit != null) {
 			display(hit);
 			return;
@@ -710,7 +711,8 @@ public final class ChatAi {
 				if (!allow()) {
 					return;
 				}
-				String translated = FreeRoute.single(text, false, part -> MyMemory.active() ? MyMemory.translate(part, false) : request(UI_PROMPT + part));
+				String machine = FreeRoute.single(text, false, part -> MyMemory.active() ? MyMemory.translate(part, false) : request(UI_PROMPT + part));
+				String translated = com.linguafranca.core.TermFix.cosmetics(text, machine);
 				if (translated != null && !translated.isBlank() && !translated.equals(text)) {
 					putCache(routed, translated);
 					display(translated);

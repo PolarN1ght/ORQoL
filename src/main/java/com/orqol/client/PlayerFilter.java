@@ -7,7 +7,7 @@ import java.util.UUID;
 /**
  * 社交界面过滤：去掉服务器塞进来的「表情/NPC」假玩家，只留真人。
  *
- * <p>Origin Realms 会把这些东西也注册成玩家（名字以 {@code :} 开头、或固定的手势相机 UUID），
+ * <p>Origin Realms 会把这些东西也注册成玩家（名字以 {@code :} 开头、或固定的动作相机 UUID），
  * 在社交列表里显得杂乱。实现同 Origins Enhanced 的 PlayerFilterHelper。
  */
 public final class PlayerFilter {

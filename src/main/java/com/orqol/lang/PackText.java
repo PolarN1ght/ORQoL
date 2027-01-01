@@ -97,10 +97,79 @@ public final class PackText {
 		return (m.group(1) == null ? "" : m.group(1)) + year + name + (m.group(5) == null ? "" : "（未解锁）");
 	}
 
+	// Server bundle rows split the badge, name and lock into separate runs, sometimes
+	// losing the space at a seam. Accept only complete, reviewed item names.
+	private static final Map<String, String> PROMO_NAMES = java.util.stream.Stream.of(
+		"Festive Ringleader", "Festive Ringleader Bundle", "Ringleader Bundle", "Ringleader Hat",
+		"Ringleader Epaulettes", "Ringleader Staff", "Ringleader Fireworks", "Ringleader Skin",
+		"Rocket Volley", "Rocket Volley Gesture", "Rocket Volley Gesture Token", "Winter Crate"
+	).collect(java.util.stream.Collectors.toUnmodifiableMap(
+		name -> name.replace(" ", "").toLowerCase(Locale.ROOT), Function.identity()));
+	private static final Pattern PROMO_ROW = Pattern.compile(
+		"(?i)((?:[+•\ua470-\ua47f]\\h*){0,3})(Previewing\\s*)?"
+		+ "(" + PROMO_NAMES.values().stream().map(name -> name.replace(" ", "\\s*"))
+			.collect(java.util.stream.Collectors.joining("|")) + ")"
+		+ "(?:\\s*(Skin|Finish\\s*Token))?(?:\\s*(\\(Locked\\)))?");
+	private static final Pattern WEAR_PROMO = Pattern.compile(
+		"(?i)(Comes with the|This gesture requires wearing)?\\s*(Ringleader\\s*(?:Hat|Staff|Epaulettes|Fireworks))"
+		+ "\\s*(cosmetic|to perform)");
+	private static final Pattern NEW_YEAR = Pattern.compile(
+		"(?i)(?:(20\\d\\d)\\s*New\\s*Year['’]?s\\s*Exclusive\\s*)?"
+		+ "(?:(Linked\\s*Gesture:\\s*)([\ua470-\ua47f]\\h*)?(Rocket\\s*Volley))?");
+	private static final Pattern SEAM = Pattern.compile("\\s+");
+
+	static String promotionLabel(String key, Function<String, String> lookup) {
+		if (key.length() < 11 || key.length() > 112 || (key.indexOf('r') < 0 && key.indexOf('R') < 0)) return null;
+		char first = key.charAt(0);
+		if (first == '2' || key.regionMatches(true, 0, "Linked", 0, 6)) {
+			Matcher event = NEW_YEAR.matcher(key);
+			if (!event.matches()) return null;
+			String action = null;
+			if (event.group(2) != null) {
+				String label = lookup.apply("Linked Gesture:");
+				String name = lookup.apply("Rocket Volley");
+				if (label == null || name == null) return null;
+				action = label + (event.group(3) == null ? "" : event.group(3)) + name;
+			}
+			if (event.group(1) == null) return action;
+			String season = lookup.apply("New Years Exclusive");
+			if (season == null) return null;
+			return event.group(1) + " " + season + (action == null ? "" : " · " + action);
+		}
+		if (key.regionMatches(true, 0, "Comes with", 0, 10) || key.regionMatches(true, 0, "This gesture", 0, 12)
+				|| key.regionMatches(true, 0, "Ringleader", 0, 10) && key.regionMatches(true, key.length() - 7, "perform", 0, 7)) {
+			Matcher wear = WEAR_PROMO.matcher(key);
+			if (!wear.matches()) return null;
+			String base = PROMO_NAMES.get(SEAM.matcher(wear.group(2)).replaceAll("").toLowerCase(Locale.ROOT));
+			String item = base == null ? null : lookup.apply(base);
+			if (item == null) return null;
+			if (wear.group(3).equalsIgnoreCase("cosmetic"))
+				return "Comes with the".equalsIgnoreCase(wear.group(1)) ? "附带" + item + "饰品" : null;
+			if (wear.group(1) == null) return item + "才能做出该动作";
+			return "This gesture requires wearing".equalsIgnoreCase(wear.group(1)) ? "装备" + item + "后才能做出此动作。" : null;
+		}
+		if ("RrFfPpWw•+".indexOf(first) < 0 && (first < '\ua470' || first > '\ua47f')) return null;
+		Matcher row = PROMO_ROW.matcher(key);
+		if (!row.matches()) return null;
+		String compact = SEAM.matcher(row.group(3)).replaceAll("").toLowerCase(Locale.ROOT);
+		String name = PROMO_NAMES.get(compact);
+		if (name == null || PlayerNames.isKnown(key)) return null;
+		String title = lookup.apply(name);
+		if (title == null) return null;
+		if (row.group(4) != null) {
+			if (!name.startsWith("Ringleader ") || name.endsWith("Bundle") || name.endsWith("Skin")) return null;
+			title = "Skin".equalsIgnoreCase(row.group(4)) ? title + "皮肤" : "炫彩·" + title + "·炫彩代币";
+		}
+		return row.group(1) + (row.group(2) == null ? "" : "正在预览") + title
+			+ (row.group(5) == null ? "" : "（未解锁）");
+	}
+
 	/** Resolve the complete sentence before either translation path splits a localized name. */
 	public static String namedFormula(String text, Function<String, String> lookup) {
 		if (text == null || text.length() > 320) return null;
 		String key = text.strip();
+		String promo = promotionLabel(key, lookup);
+		if (promo != null) return promo;
 		String anniversary = anniversaryLabel(key);
 		if (anniversary != null) return anniversary;
 		if (key.regionMatches(true, 0, "Use this on your ", 0, 17)
@@ -339,6 +408,39 @@ public final class PackText {
 				return styles;
 			}
 		}
+		if (target.contains("附带动作：") && target.stripTrailing().endsWith("火箭齐射")) {
+			Matcher event = NEW_YEAR.matcher(raw);
+			if (event.matches() && event.group(2) != null && target.strip().equals(promotionLabel(raw, Lang::lookupLooseCase))) {
+				int offset = source.length() - source.stripLeading().length();
+				int label = target.indexOf("附带动作：");
+				styles.addAll(input.subList(0, offset));
+				styles.addAll(java.util.Collections.nCopies(label - offset, input.get(offset)));
+				styles.addAll(java.util.Collections.nCopies("附带动作：".length(), input.get(offset + event.start(2))));
+				if (event.group(3) != null) styles.addAll(input.subList(offset + event.start(3), offset + event.end(3)));
+				styles.addAll(java.util.Collections.nCopies("火箭齐射".length(), input.get(offset + event.start(4))));
+				styles.addAll(input.subList(offset + raw.length(), input.size()));
+				if (styles.size() == target.length()) return styles;
+				styles.clear();
+			}
+		}
+		if (target.contains("团长") || target.contains("火箭齐射") || target.contains("冬季宝箱")) {
+			Matcher row = PROMO_ROW.matcher(raw);
+			if (row.matches()) {
+				int offset = source.length() - source.stripLeading().length();
+				int prefix = offset + row.end(1);
+				int title = prefix + (row.group(2) == null ? 0 : "正在预览".length());
+				int lock = row.start(5) < 0 ? target.stripTrailing().length() : target.lastIndexOf("（未解锁）");
+				if (lock >= title && target.startsWith(row.group(1), offset)) {
+					styles.addAll(input.subList(0, prefix));
+					styles.addAll(java.util.Collections.nCopies(title - prefix, input.get(prefix)));
+					styles.addAll(java.util.Collections.nCopies(lock - title, input.get(offset + row.start(3))));
+					if (row.start(5) >= 0)
+						styles.addAll(java.util.Collections.nCopies("（未解锁）".length(), input.get(offset + row.start(5))));
+					styles.addAll(input.subList(offset + raw.length(), input.size()));
+					return styles;
+				}
+			}
+		}
 		if (source.indexOf('-', 2) >= 0) {
 			Matcher action = ACTION.matcher(source);
 			if (action.matches() && target.startsWith(action.group(1))) {
@@ -519,6 +621,7 @@ public final class PackText {
 		new Wrap("Click and hold to reveal|3 rewards and reroll up|to 2 times!", "按住以揭晓|3 项奖励，|最多可重掷 2 次！"),
 		new Wrap("Click and hold to reveal|3 rewards and choose 1!", "按住以揭晓 3 项奖励，|从中选择 1 项！"),
 		new Wrap("Use /g or /gesture to perform|a Gesture", "使用 /g 或 /gesture|做出动作"),
+		new Wrap("Redeem this gesture at|Jester in Cosmo's!", "到科斯莫店里找小丑|兑换这个动作！"),
 		new Wrap("Redeem this finish at|Cosmo's Cosmetics store!", "在 Cosmo 饰品店|兑换此炫彩！"),
 		new Wrap("Redeem this cosmetic at|Cosmo's Cosmetics store!", "在 Cosmo 饰品店|兑换此饰品！"),
 		new Wrap("Buy a Planter Box from Jeckyl's|barn at Origin Isles to grow|quality crops",
